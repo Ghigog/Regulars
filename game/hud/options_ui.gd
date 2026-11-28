@@ -14,7 +14,7 @@ func _init(hud_: Hud) -> void:
 const OPTIONS_FILE := "user://regulars_options.cfg"
 static var options_path := OPTIONS_FILE   # tests point this at a temporary file
 ## walk_learned / stick_learned: the walk keycaps over the chef are retired for good (PRD: teach in place).
-var options := {"sfx": 0.8, "music": 0.8, "tilt_shift": true, "walk_learned": false, "stick_learned": false}
+var options := {"sfx": 0.8, "music": 0.8, "tilt_shift": true, "quality": "high", "walk_learned": false, "stick_learned": false}
 var _options_card: Control
 var _options_body: VBoxContainer
 var _options_tab := "audio"
@@ -47,6 +47,9 @@ func apply_options() -> void:
 		return   # called deferred from Hud.setup; a test may free the hud first
 	hud.game.audio.set_volumes(float(options.sfx), float(options.music))
 	hud.game.audio.set_tilt_shift(bool(options.tilt_shift))
+	if str(options.quality) not in GameWorld.QUALITIES:
+		options.quality = "high"
+	hud.game.world.apply_quality(str(options.quality))
 
 
 # ---------------------------------------------------------------- title screen
@@ -199,6 +202,10 @@ func _show_options_tab(tab: String) -> void:
 			"Tilt-shift (miniature look):  %s" % ("On" if options.tilt_shift else "Off"), _toggle_tilt_shift))
 		var note := hud._label(_options_body, 15, "Blurs the near and far edges so the town looks like a model.")
 		note.modulate.a = 0.7
+		_options_rows.append(hud.receipt_ui._button(_options_body,
+			"Quality:  %s" % str(options.quality).capitalize(), _cycle_quality))
+		var qnote := hud._label(_options_body, 15, "Lower quality softens shadows and shading for a smoother frame rate.")
+		qnote.modulate.a = 0.7
 	_options_rows.append(_options_done)
 	_options_done.text = "Done" + hud.hints_ui._key_note("back")
 	var touch := hud._mode() == "touch"
@@ -222,6 +229,15 @@ func _toggle_tilt_shift() -> void:
 	options.tilt_shift = not options.tilt_shift
 	apply_options()
 	_show_options_tab("graphics")
+
+
+## High, medium, low, and round again.
+func _cycle_quality() -> void:
+	var at := GameWorld.QUALITIES.find(str(options.quality))
+	options.quality = GameWorld.QUALITIES[posmod(at + 1, GameWorld.QUALITIES.size())]
+	apply_options()
+	if _options_body != null:
+		_show_options_tab("graphics")
 
 
 func _options_pick(i: int) -> void:

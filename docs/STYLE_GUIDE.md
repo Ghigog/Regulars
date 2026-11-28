@@ -57,6 +57,8 @@ Implementers should follow these, not the individual drawings.
 
 ## As built
 
+- **Graphics quality option.** Options, Graphics tab: Quality High / Medium / Low (`GameWorld.apply_quality`, saved as `quality`). High is the look this guide describes (4x MSAA, high SSAO, ultra-soft shadows on an 8192 map, glow). Medium uses 2x MSAA, low SSAO, medium-soft shadows on a 4096 map. Low drops MSAA, SSAO and glow and uses low-soft shadows. Measured at 2880x1800: about 14, 9 and 6 ms a frame. Screenshot: `REGULARS_DEMO=options_gfx`, at about 2 s.
+
 - Won card (T-118): the closed-down tent card with a coral "FIVE STARS" ribbon, the same ornament rules and centred lines, and the town grade as a 64 px coral-dark letter over "TOWN RATING: n"; the closed-down card shows the same grade.
 
 - **Hob keeps one pan (T-117).** The stove is named "Hob" and keeps its sheet-8 steel body for every heat job: grill, fry and boil all sit in the one pan at `Build.PAN` under the hob's own dial (boil keeps its ring gauge). It never takes a fryer's well, basket or drain rack. Screenshot: `REGULARS_DEMO=hob_fry`, at about 3 s.

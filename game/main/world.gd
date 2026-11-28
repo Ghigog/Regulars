@@ -15,6 +15,35 @@ func _init(game_: Game) -> void:
 
 # ---------------------------------------------------------------- world
 
+const QUALITIES := ["high", "medium", "low"]
+
+
+## The room's render quality, from the options' Graphics tab. High is the look in the
+## style guide (grain-free soft shadows and contact shading: the default filters dither);
+## medium and low trade that for frame rate on slower machines or fast screens. Measured
+## on a 2880x1800 room: high about 14 ms a frame, medium about 9, low about 6.
+func apply_quality(level: String) -> void:
+	var vp := game.get_viewport()
+	var rs := RenderingServer
+	match level:
+		"low":
+			vp.msaa_3d = Viewport.MSAA_DISABLED
+			rs.directional_soft_shadow_filter_set_quality(rs.SHADOW_QUALITY_SOFT_LOW)
+			rs.directional_shadow_atlas_set_size(4096, true)
+		"medium":
+			vp.msaa_3d = Viewport.MSAA_2X
+			rs.directional_soft_shadow_filter_set_quality(rs.SHADOW_QUALITY_SOFT_MEDIUM)
+			rs.directional_shadow_atlas_set_size(4096, true)
+			rs.environment_set_ssao_quality(rs.ENV_SSAO_QUALITY_LOW, true, 0.5, 2, 50, 300)
+		_:
+			vp.msaa_3d = Viewport.MSAA_4X
+			rs.directional_soft_shadow_filter_set_quality(rs.SHADOW_QUALITY_SOFT_ULTRA)
+			rs.directional_shadow_atlas_set_size(8192, true)
+			rs.environment_set_ssao_quality(rs.ENV_SSAO_QUALITY_HIGH, false, 0.5, 3, 50, 300)
+	if game._env != null:
+		game._env.ssao_enabled = level != "low"
+		game._env.glow_enabled = level != "low"
+
 func _build_scenery() -> void:
 	if GameSession.theme_forced():  # a developer's switch: skips the theme card (see choose_theme)
 		Scenery.theme_id = OS.get_environment("REGULARS_THEME")
@@ -39,11 +68,7 @@ func _build_scenery() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.05
 	game._env = env
-	game.get_viewport().msaa_3d = Viewport.MSAA_4X
-	# Grain-free soft shadows and contact shading: the default filters dither.
-	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)
-	RenderingServer.directional_shadow_atlas_set_size(8192, true)
-	RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_HIGH, false, 0.5, 3, 50, 300)
+	apply_quality("high")   # the options' Quality setting lowers this once they load
 	var we := WorldEnvironment.new()
 	we.environment = env
 	game.add_child(we)

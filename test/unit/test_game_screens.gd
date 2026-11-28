@@ -386,3 +386,29 @@ func test_pause_menu_wraps_past_both_ends():
 	assert_eq(pause.sel, pause.buttons.size() - 1, "the confirm card wraps too")
 	pause.action("down")
 	assert_eq(pause.sel, 0)
+
+
+func test_quality_option_cycles_and_lowers_the_render():
+	var ui = game.hud.options_ui
+	var saved: Dictionary = ui.options.duplicate()
+	ui.options.quality = "high"
+	ui.apply_options()
+	assert_eq(game.get_viewport().msaa_3d, Viewport.MSAA_4X, "high keeps the style guide's look")
+	assert_true(game._env.ssao_enabled)
+	ui._cycle_quality()
+	assert_eq(ui.options.quality, "medium")
+	assert_eq(game.get_viewport().msaa_3d, Viewport.MSAA_2X)
+	assert_true(game._env.ssao_enabled, "medium keeps a lighter SSAO")
+	ui._cycle_quality()
+	assert_eq(ui.options.quality, "low")
+	assert_eq(game.get_viewport().msaa_3d, Viewport.MSAA_DISABLED)
+	assert_false(game._env.ssao_enabled, "low drops SSAO")
+	assert_false(game._env.glow_enabled, "and glow")
+	ui._cycle_quality()
+	assert_eq(ui.options.quality, "high", "and round again")
+	assert_true(game._env.glow_enabled)
+	ui.options.quality = "ultra"   # an unknown value in an old settings file
+	ui.apply_options()
+	assert_eq(ui.options.quality, "high")
+	ui.options.merge(saved, true)
+	ui.apply_options()
