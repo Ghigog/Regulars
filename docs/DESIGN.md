@@ -749,7 +749,7 @@ Win by earning five stars from the critic; lose when the reputation meter hits 0
   they carry goes on the nearest free counter (or is lost), a moved piece goes back, a
   piece picked from the shop costs nothing since it was never paid for; if player one
   leaves, the other becomes player one and is dressed in coral. Seats last over a
-  restart within a launch, not between runs. *Together*: `act(1, ...)` is chef 2 only;
+  restart within a launch, not between runs. The last chef cannot leave: their controller, unplugged and plugged back in (same device id or a new one), resumes as Chef 1 with "Controller reconnected." and no join offer. *Together*: `act(1, ...)` is chef 2 only;
   two chefs at one station, the first Use wins. Chefs pass through each other. Two
   build hands and ghosts; a spot taken by one shows the other's cross; nobody can wall
   the other chef in (every chef's cell must stay reachable). *Shared*: the shop is
