@@ -77,6 +77,8 @@ var used_any := false           # a device has been used: it is player one's, an
 const LEAVE_HOLD := 1.0          # seconds Start is held to leave
 const JOIN_NOTE_GAP := 4.0       # seconds between join notes for one pad
 var _join_noted := {}           # pad source -> when it was last told to press Start
+var _lost_pad := -1             # the only chef whose pad was unplugged: the next pad to connect is theirs
+var _lost_seated := false       # ...and that pad was seated to them
 var join_offer := ""            # a stranger pad that was plugged in or pressed and can press Start to join
 var _start_held := {}           # pad source -> seconds Start has been held (-1 once it left)
 var _fingers := {}              # touch index -> what it holds: "stick" or [button id, action]
@@ -394,18 +396,40 @@ func _on_joy_connection(device: int, connected: bool) -> void:
 		join_offer = ""
 		_refresh_pause()
 	if connected:
-		if used_any and not seats.has(source) and players[0].source != source:
+		if _lost_pad >= 0 and _lost_pad < players.size() and game.chefs.size() == 1 and not seats.has(source):
+			_reclaim_pad(source)
+		elif used_any and not seats.has(source) and players[0].source != source:
 			_offer_join(source)
 		return
-	if not seats.has(source):
+	if not seats.has(source) and players[0].source != source:
 		return
 	var p := owner_of(source)
+	var was_seated := seats.has(source)
 	for q: PlayerInput in players:
 		q.let_go(source)
 	if game.chefs.size() > 1:
-		game.coop.leave(p)
+		if was_seated:
+			game.coop.leave(p)
 	else:
+		_lost_pad = p
+		_lost_seated = was_seated
 		_refresh_pause()
+
+
+## The last chef's controller came back, under the same device id or a new one: it is theirs again.
+func _reclaim_pad(source: String) -> void:
+	var p := _lost_pad
+	var was_seated := _lost_seated
+	_lost_pad = -1
+	_lost_seated = false
+	if join_offer == source:
+		join_offer = ""
+	if was_seated:
+		seat(source, p)
+	players[p].source = source
+	set_mode("pad", p)
+	game.hud.day_ui.say("Controller reconnected.")
+	_refresh_pause()
 
 
 func _pad_axis(e: InputEventJoypadMotion) -> void:
