@@ -247,7 +247,7 @@ Win by earning five stars from the critic, then choose to stop (Play again) or k
   every piece in the category. The row slides so the selected piece is always in the
   middle, much bigger than the small ones either side (about five show each way), on a
   soft white disc, lifted, tipped and spinning slowly, with its price underneath and its
-  name and a few words on what it does on the line below. Left and right browse (wrapping), up and down change
+  name and a few words on what it does on the line below. Left and right browse (wrapping), LB and RB (Z and X on the keyboard) change
   category (Kitchen, Dining, Decor, Build, Extras, centred under the row; there is no
   "All"), E buys, F or / types in the search box at the bottom left. A search looks
   through every category, and picking a category ends it. A bought piece goes into the chef's hands
