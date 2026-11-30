@@ -465,7 +465,7 @@ static func _base_marks(n: Node3D, base: String, dz := 0.0) -> void:
 			# left, swings open) and the white door filling that opening, 4 mm proud of the
 			# frame. The body's front is at z 0.47 (plain counter) or 0.54 (pass, 1.08 deep).
 			var fz := 0.47 + (dz - 0.02 if dz > 0.0 else 0.0)
-			Build.box(n, Vector3(0, 0.16, fz - 0.005), Vector3(0.86, 0.58, 0.01), "#2b4a52")
+			Build.box(n, Vector3(0, 0.16, fz - 0.004), Vector3(0.86, 0.58, 0.01), "#2b4a52")
 			for e: Array in [[0.0, 0.74, 0.90, 0.02], [0.0, 0.14, 0.90, 0.02], [-0.44, 0.14, 0.02, 0.62], [0.44, 0.14, 0.02, 0.62]]:
 				Build.box(n, Vector3(e[0], e[1], fz - 0.002), Vector3(e[2], e[3], 0.008), "#c9d0d1")
 			var door := hinge(n, Vector3(-0.43, 0.0, fz))

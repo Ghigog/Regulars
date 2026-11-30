@@ -245,7 +245,7 @@ func test_service_quit_leaves_the_save_alone():
 func test_pause_quit_label_differs_by_phase():
 	game.phase = Game.Phase.BUILD
 	game.hud.options_ui.toggle_pause()
-	assert_eq(game.hud.options_ui.pause.buttons[2].text, "Save and quit")
+	assert_eq(game.hud.options_ui.pause.buttons[3].text, "Save and quit")
 	game.hud.options_ui.toggle_pause()
 	game.phase = Game.Phase.SERVICE
 	game.hud.options_ui.toggle_pause()
