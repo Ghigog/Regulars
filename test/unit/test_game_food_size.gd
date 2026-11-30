@@ -83,3 +83,68 @@ func test_the_pop_starts_at_four_tenths_of_full_size() -> void:
 	assert_almost_eq(st._item_node.scale.x, 0.4 * full, 0.001)
 	game.player.set_held("raw:patty")
 	assert_almost_eq(game.player._held_size, 0.4, 0.001)
+
+
+## The ground footprint of `n`'s meshes as a Rect2 (x, z), from their world AABBs.
+func _foot(n: Node3D) -> Rect2:
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	var meshes := n.find_children("*", "MeshInstance3D", true, false)
+	if n is MeshInstance3D:
+		meshes.append(n)
+	for m: Node in meshes:
+		var mi := m as MeshInstance3D
+		for i in 8:
+			var p := mi.global_transform * mi.mesh.get_aabb().get_endpoint(i)
+			lo = Vector2(minf(lo.x, p.x), minf(lo.y, p.z))
+			hi = Vector2(maxf(hi.x, p.x), maxf(hi.y, p.z))
+	return Rect2(lo, hi - lo)
+
+
+func _plates(n: int) -> Array:
+	var out := []
+	for i in n:
+		out.append(Dish.make(Dish.PLATE))
+	return out
+
+
+func test_two_carried_dishes_overlap_by_less_than_a_third_of_their_width() -> void:
+	var c := BuildFood.carried(_plates(2), false)
+	add_child_autofree(c)
+	var a := _foot(c.get_child(0))
+	var b := _foot(c.get_child(1))
+	var overlap := a.intersection(b)
+	assert_gt(overlap.size.x, 0.0, "slightly overlapped")
+	assert_lt(overlap.size.x, a.size.x / 3.0)
+
+
+func test_a_tray_of_four_keeps_every_dish_on_the_board() -> void:
+	var c := BuildFood.carried(_plates(4), true)
+	add_child_autofree(c)
+	var board := _foot(c.get_child(0))   # the board: its plank and four rim pieces come first
+	for i in range(1, 5):
+		board = board.merge(_foot(c.get_child(i)))
+	for i in range(c.get_child_count() - 4, c.get_child_count()):
+		var f := _foot(c.get_child(i))
+		assert_true(board.grow(0.01).encloses(f), "dish %d inside the board %s" % [i, board])
+
+
+func test_two_guests_at_one_table_keep_their_settings_apart_and_on_the_table() -> void:
+	var t := Tray.new()
+	t.assign(-1, [{"course": "main", "ingredients": ["patty", "bun"]}, {"course": "side", "ingredients": ["potato"]}, {"course": "drink", "ingredients": ["cola"]}])
+	for l in t.lines:
+		for k in l.have.size():
+			l.have[k] = 1.0
+	# Two guests face each other across a table tile centred on the origin, 1 cell from it.
+	var feet := []
+	for facing in [0.0, PI]:
+		var root := Node3D.new()
+		add_child_autofree(root)
+		root.rotation.y = facing
+		var m := BuildFood.meal(t)
+		m.position = Vector3(0, 0, -1.0 + 0.5)   # the tile edge by the chair, as Guest._set_meal puts it
+		root.add_child(m)
+		var f := _foot(m)
+		assert_true(Rect2(-0.5, -0.5, 1.0, 1.0).encloses(f), "setting on the table tile")
+		feet.append(f)
+	assert_false(feet[0].intersects(feet[1]), "settings do not meet")

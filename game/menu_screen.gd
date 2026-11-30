@@ -344,9 +344,10 @@ func _show_stack() -> void:
 		for k in l.have.size():
 			l.have[k] = 1.0
 	var n := BuildFood.tray(t)
-	n.scale = Vector3.ONE * 2.7
+	var piece: Array = BuildFood.MEAL_SPOTS[_edit.course]
+	n.scale = Vector3.ONE * 2.7 * BuildFood.SPAN / float(piece[1])   # the piece shown as large as before
 	# Centre the item, not the tray: see where BuildFood.tray puts each course.
-	var spot: Vector3 = {"main": Vector3(-0.1, 0, 0), "side": Vector3(0.18, 0, 0.11), "drink": Vector3(0.2, 0, -0.11)}[_edit.course]
+	var spot := Vector3(float(piece[0]), 0, 0)
 	n.position = -spot * n.scale.x + Vector3(0, 0.2, 0)
 	_view.spin.add_child(n)
 
