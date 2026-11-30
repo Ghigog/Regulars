@@ -400,9 +400,10 @@ func _close_down() -> void:
 	game.audio.sfx("fail")
 
 
-## The critic's five stars end the run as won (the receipt has been read first).
+## The critic's five stars win the run (the receipt has been read first): the card offers
+## Keep playing (endless) or Play again, which ends the run.
 func win() -> void:
-	_end_run()
+	game.won_pending = true   # the run goes on until Play again; Keep playing carries on in endless mode
 	game.audio.play_music("title")
 	var days := game.ledger.day
 	var earned := game.ledger.lifetime_earnings()
@@ -431,6 +432,12 @@ func load_best() -> Dictionary:
 		if data is Dictionary and data.has("days") and data.has("earned"):
 			best = data
 	return best
+
+
+## Play again on the won card: the run ends here, then a new one starts.
+func play_again() -> void:
+	_end_run()
+	restart()
 
 
 func restart() -> void:
