@@ -71,6 +71,21 @@ static func tolerance_scale(tol: int) -> float:
 	return lerpf(1.0, TOL_EASY_SCALE, (t - 3) / 2.0)
 
 
+## Dear menus make guests pickier, richer ones most. A factor on food, service and clean
+## (never wealth: read_prices has its own Dear hit), 1.0 until `apply_price_pressure`.
+var price_pressure := 1.0
+const PRICE_PRESSURE := 0.08       # tunable: extra scale at an all-Dear menu, per unit of wealth weight
+const WEALTH_WEIGHT_POOR := 0.5    # tunable: wealth weight at wealth 1
+const WEALTH_WEIGHT_RICH := 1.5    # tunable: wealth weight at wealth 5
+const PRICE_PRESSURE_THOUGHT := "At these prices it had better be good"
+
+
+## `dearness` is Menu.dearness of tonight's menu, 0 or more.
+func apply_price_pressure(dearness: float) -> void:
+	var weight := lerpf(WEALTH_WEIGHT_POOR, WEALTH_WEIGHT_RICH, (clampi(wealth, 1, 5) - 1) / 4.0)
+	price_pressure = 1.0 + PRICE_PRESSURE * maxf(0.0, dearness) * weight
+
+
 ## From the seat (Seating): anger (service) and disgust (clean) hit harder above 1.0.
 var seat_tolerance := 1.0
 ## From the seat: a factor on the tip.
@@ -79,6 +94,8 @@ var seat_tip := 1.0
 
 func scale_for(topic: String) -> float:
 	var s := tolerance_scale(_tol(topic))
+	if topic != "wealth":
+		s *= price_pressure
 	return s * seat_tolerance if topic == "service" or topic == "clean" else s
 
 
@@ -107,6 +124,8 @@ func react(topic: String) -> String:
 	if reacted.has(topic):
 		return ""
 	reacted.append(topic)
+	if price_pressure > 1.0 and topic != "wealth":
+		think(PRICE_PRESSURE_THOUGHT)   # once per visit: think ignores a repeat
 	var tol := _tol(topic)
 	if tol == 3:
 		return ""
