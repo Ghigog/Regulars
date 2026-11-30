@@ -460,15 +460,18 @@ static func _base_marks(n: Node3D, base: String, dz := 0.0) -> void:
 				Build.box(n, Vector3(sx * 0.225, 0.06, 0.47 + dz), Vector3(0.4, 0.08, 0.03), _tint(Build.CABINET, 0.07))
 				Build.box(n, Vector3(sx * 0.225, 0.07, 0.49 + dz), Vector3(0.14, 0.03, 0.03), "#d9a441", 0.0, Build.R_WOOD)
 		"fridge":
-			# A cold dark inside, seen when the door (hinged on the left) swings open.
-			Build.box(n, Vector3(0, 0.15, 0.455 + dz), Vector3(0.84, 0.58, 0.02), "#2b4a52")
-			# A thin grey seam round the white door, so it reads against the white body.
-			for e: Array in [[0.0, 0.75, 0.94, 0.02], [0.0, 0.11, 0.94, 0.02], [-0.46, 0.11, 0.02, 0.66], [0.46, 0.11, 0.02, 0.66]]:
-				Build.box(n, Vector3(e[0], e[1], 0.47 + dz), Vector3(e[2], e[3], 0.02), "#c9d0d1")
-			var door := hinge(n, Vector3(-0.45, 0.0, 0.47 + dz))
-			Build.box(door, Vector3(0.45, 0.13, 0), Vector3(0.9, 0.62, 0.04), "#eef3f4", 0.0, Build.R_GLOSS)
-			Build.box(door, Vector3(0.45, 0.66, 0.03), Vector3(0.6, 0.045, 0.04), "#c9d0d1", 0.0, Build.R_WOOD)
-			Build.cyl(door, Vector3(0.75, 0.32, 0.02), 0.07, 0.02, "#8fc3cf").rotation.x = PI / 2
+			# The door sits flush in the body face: a grey seam frame 2 cm in from the body
+			# outline, a cold dark inside in its opening (seen when the door, hinged on the
+			# left, swings open) and the white door filling that opening, 4 mm proud of the
+			# frame. The body's front is at z 0.47 (plain counter) or 0.54 (pass, 1.08 deep).
+			var fz := 0.47 + (dz - 0.02 if dz > 0.0 else 0.0)
+			Build.box(n, Vector3(0, 0.16, fz - 0.005), Vector3(0.86, 0.58, 0.01), "#2b4a52")
+			for e: Array in [[0.0, 0.74, 0.90, 0.02], [0.0, 0.14, 0.90, 0.02], [-0.44, 0.14, 0.02, 0.62], [0.44, 0.14, 0.02, 0.62]]:
+				Build.box(n, Vector3(e[0], e[1], fz - 0.002), Vector3(e[2], e[3], 0.008), "#c9d0d1")
+			var door := hinge(n, Vector3(-0.43, 0.0, fz))
+			Build.box(door, Vector3(0.43, 0.16, 0), Vector3(0.86, 0.58, 0.012), "#eef3f4", 0.0, Build.R_GLOSS)
+			Build.box(door, Vector3(0.43, 0.66, 0.009), Vector3(0.6, 0.045, 0.012), "#c9d0d1", 0.0, Build.R_WOOD)
+			Build.cyl(door, Vector3(0.72, 0.32, 0.012), 0.07, 0.02, "#8fc3cf").rotation.x = PI / 2
 		"tall_fridge", "glass_fridge":
 			Build.box(n, Vector3(0, 0.0, 0), Vector3(0.96, 2.1, 0.94), "#eef3f4", 0.0, Build.R_GLOSS)
 			if base == "glass_fridge":   # seen through: no door to swing (PRD 8 fixes)
