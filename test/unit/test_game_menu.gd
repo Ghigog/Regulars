@@ -297,6 +297,7 @@ func test_the_picker_sets_the_theme_and_remembers_it():
 	_tap(KEY_DOWN)
 	assert_eq(game.hud.options_ui.title.theme_ids[game.hud.options_ui.title.sel], "seaside")
 	_tap(KEY_ENTER)
+	_tap(KEY_ENTER)   # the difficulty card
 	assert_eq(Scenery.theme_id, "seaside", "the theme holds for the run")
 	assert_eq(game.phase, game.Phase.BUILD)
 	assert_eq(game.session.remembered_theme(), "seaside")

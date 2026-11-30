@@ -126,6 +126,9 @@ func test_title_play_starts_the_first_night_from_the_keyboard():
 	assert_true(game.hud.options_ui.title.themes_open, "the theme card")
 	assert_eq(game.hud.options_ui.title.theme_ids[game.hud.options_ui.title.sel], "diner")
 	_tap(KEY_ENTER)
+	assert_true(game.hud.options_ui.title.difficulty_open, "the theme is kept and the difficulty card opens")
+	assert_eq(game.phase, game.Phase.TITLE)
+	_tap(KEY_ENTER)
 	assert_false(game.hud.options_ui.title_open())
 	assert_eq(game.phase, game.Phase.BUILD, "the night before day 1")
 	assert_false(game.door_open)
@@ -137,8 +140,54 @@ func test_title_play_with_a_controller():
 	_tap_pad(JOY_BUTTON_A)
 	assert_true(game.hud.options_ui.title.themes_open, "A presses Play")
 	_tap_pad(JOY_BUTTON_A)
-	assert_false(game.hud.options_ui.title_open(), "and A picks the theme")
+	assert_true(game.hud.options_ui.title.difficulty_open, "A picks the theme")
+	_tap_pad(JOY_BUTTON_A)
+	assert_false(game.hud.options_ui.title_open(), "and A picks the difficulty")
 	assert_eq(game.phase, game.Phase.BUILD)
+
+
+func test_difficulty_card_lists_goals_starts_on_the_remembered_one_and_backs_out():
+	game.theme_path = "user://test_difficulty_card.cfg"
+	game.goals.choose_difficulty("medium")
+	game.session.open_title()
+	game.session.play()
+	var t: Title = game.hud.options_ui.title
+	t.press_id("theme:seaside")
+	assert_true(t.difficulty_open)
+	assert_eq(t.difficulty_ids, ["easy", "medium", "hard"] as Array[String])
+	assert_eq(t.buttons.size(), 4, "a row a difficulty and Back")
+	assert_eq(t.buttons[0].text, "Easy\nGet 5 stars")
+	assert_true(t.buttons[1].text.contains("Get 5 stars"))
+	assert_true(t.buttons[1].text.contains("serve 10 people"))
+	assert_true(t.buttons[1].text.contains("10 people at once"))
+	assert_true(t.buttons[2].text.contains("Reputation above 90%"))
+	assert_false(t.buttons[1].text.contains("Reputation"))
+	assert_eq(t.sel, 1, "Medium is remembered")
+	_tap(KEY_DOWN)
+	assert_eq(t.sel, 2)
+	_tap_pad(JOY_BUTTON_DPAD_UP)
+	assert_eq(t.sel, 1)
+	_tap(KEY_ESCAPE)
+	assert_true(t.themes_open, "Back: the theme card")
+	assert_eq(t.theme_ids[t.sel], "seaside", "with that theme chosen")
+	t.press_id("theme:diner")
+	t.press_id("back")
+	assert_true(t.themes_open)
+	assert_eq(t.theme_ids[t.sel], "diner")
+	DirAccess.remove_absolute(game.theme_path)
+
+
+func test_tapping_hard_opens_the_first_night_as_a_hard_run():
+	game.theme_path = "user://test_difficulty_card.cfg"
+	game.session.open_title()
+	game.session.play()
+	var t: Title = game.hud.options_ui.title
+	t.press_id("theme:" + Scenery.theme_id)
+	t.press_id("difficulty:hard")
+	assert_eq(game.phase, game.Phase.BUILD, "the night before day 1")
+	assert_eq(game.goals.remembered_difficulty(), "hard")
+	assert_eq(Game._difficulty, "hard")
+	DirAccess.remove_absolute(game.theme_path)
 
 
 

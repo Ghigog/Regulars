@@ -197,6 +197,7 @@ func choose_theme(id: String) -> void:
 	if game.phase != Game.Phase.TITLE or not Scenery.THEMES.has(id):
 		return
 	var cfg := ConfigFile.new()
+	cfg.load(game.theme_path)   # keeps the difficulty saved beside it
 	cfg.set_value("run", "theme", id)
 	cfg.save(game.theme_path)
 	Game._theme_picked = true
