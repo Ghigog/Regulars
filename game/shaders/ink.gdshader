@@ -6,7 +6,13 @@ uniform vec3 albedo : source_color = vec3(1.0);
 uniform float width = 0.011;
 
 void vertex() {
-	VERTEX += NORMAL * width;
+	// Lathed meshes carry a smooth push direction in CUSTOM0 (their NORMAL is
+	// split at crisp rims, which would tear the hull); others use NORMAL.
+	vec3 push = NORMAL;
+	if (dot(CUSTOM0.xyz, CUSTOM0.xyz) > 0.25) {
+		push = normalize(MODEL_NORMAL_MATRIX * CUSTOM0.xyz);
+	}
+	VERTEX += push * width;
 }
 
 void fragment() {
