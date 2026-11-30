@@ -288,54 +288,9 @@ func _use_station(st: Station, dry_run := false, ch: Player = null) -> String:
 			act = r[0]
 			why = r[1]
 		"dish_rack", "cups":
-			# One plate or cup a press; two in the hands, four on a tray. An empty one in
-			# hand goes back. The rack keeps plates, the cup stack cups.
-			var v := Dish.PLATE if st.type == "dish_rack" else Dish.CUP
-			var noun := "plate" if v == Dish.PLATE else "cup"
-			var spare := _empty_in_hand(ch, v)
-			if spare != null:
-				if st.type == "dish_rack" and st.count >= Station.RACK_CAPACITY:
-					why = "The rack is full"
-				else:
-					act = "Put back"
-					if not dry_run:
-						st.count += 1
-						ch.drop_dish(spare)
-			elif st.type == "dish_rack" and _empty_in_hand(ch, Dish.CUP) != null:
-				why = "Cups go on the cup stack"
-			elif st.count > 0 and _loose_in_hand(ch, v) != null:
-				# A loose stack in hand is plated in place: no extra hand slot.
-				act = "Plate it" if v == Dish.PLATE else "Pour into cup"
-				if not dry_run:
-					var loose := _loose_in_hand(ch, v)
-					var d := Dish.make(v)
-					st.count -= 1
-					d.take_all(loose)
-					var i := ch.dishes.find(loose)
-					ch.dishes[i] = d
-					ch.show_held()
-			elif st.count > 0 and held in ["", "tray", "dishes"] and ch.has_room():
-				act = "Take %s" % noun
-				if not dry_run:
-					st.count -= 1
-					ch.take_dish(Dish.make(v))
-			elif st.count > 0 and not held_ing.is_empty() and held_ing.state != "burnt":
-				# Food in hand goes straight onto a plate (or into a cup) off the stack.
-				var d := Dish.make(v)
-				why = d.refusal(held, game.menu.items)
-				if why == "":
-					act = "Plate it" if v == Dish.PLATE else "Pour into cup"
-					if not dry_run:
-						st.count -= 1
-						d.add(held, q, ch.held_marinated)
-						ch.set_held("")
-						ch.take_dish(d)
-			elif st.count <= 0 and held in ["", "tray", "dishes"]:
-				why = "No clean %ss. Wash some up" % noun
-			elif held == "dishes":
-				why = "Your hands are full"
-			if not dry_run:
-				st.refresh()
+			var r := _use_dishes(st, dry_run, ch)
+			act = r[0]
+			why = r[1]
 		"tray_stack":
 			# A tray takes four plates or cups instead of two.
 			if not ch.on_tray and st.count > 0 and held in ["", "dishes", "dirty_dishes"]:
@@ -465,13 +420,88 @@ func _finish_use(st: Station, r: Array, dry_run: bool, ch: Player) -> String:
 	return act
 
 
+## A rack's plates or a cup stack's cups, standing on its own cell or kept in a slot: one
+## set of rules for both. `home` is the Station or the DishSlot. Returns [action, refusal].
+func _use_dishes(home: Variant, dry_run: bool, ch: Player) -> Array:
+	var held := ch.held
+	var q := ch.held_quality
+	var held_ing := Tray.parse(held)
+	var act := ""
+	var why := ""
+	# One plate or cup a press; two in the hands, four on a tray. An empty one in
+	# hand goes back. The rack keeps plates, the cup stack cups.
+	var v := Dish.PLATE if home.type == "dish_rack" else Dish.CUP
+	var noun := "plate" if v == Dish.PLATE else "cup"
+	var spare := _empty_in_hand(ch, v)
+	if spare != null:
+		if GameWorld._dish_full(home):
+			why = "The rack is full" if home.type == "dish_rack" else "The cup stack is full"
+		else:
+			act = "Put back"
+			if not dry_run:
+				home.count += 1
+				ch.drop_dish(spare)
+	elif home.type == "dish_rack" and _empty_in_hand(ch, Dish.CUP) != null:
+		why = "Cups go on the cup stack"
+	elif home.count > 0 and _loose_in_hand(ch, v) != null:
+		# A loose stack in hand is plated in place: no extra hand slot.
+		act = "Plate it" if v == Dish.PLATE else "Pour into cup"
+		if not dry_run:
+			var loose := _loose_in_hand(ch, v)
+			var d := Dish.make(v)
+			home.count -= 1
+			d.take_all(loose)
+			var i := ch.dishes.find(loose)
+			ch.dishes[i] = d
+			ch.show_held()
+	elif home.count > 0 and held in ["", "tray", "dishes"] and ch.has_room():
+		act = "Take %s" % noun
+		if not dry_run:
+			home.count -= 1
+			ch.take_dish(Dish.make(v))
+	elif home.count > 0 and not held_ing.is_empty() and held_ing.state != "burnt":
+		# Food in hand goes straight onto a plate (or into a cup) off the stack.
+		var d := Dish.make(v)
+		why = d.refusal(held, game.menu.items)
+		if why == "":
+			act = "Plate it" if v == Dish.PLATE else "Pour into cup"
+			if not dry_run:
+				home.count -= 1
+				d.add(held, q, ch.held_marinated)
+				ch.set_held("")
+				ch.take_dish(d)
+	elif home.count <= 0 and held in ["", "tray", "dishes"]:
+		why = "No clean %ss. Wash some up" % noun
+	elif held == "dishes":
+		why = "Your hands are full"
+	if not dry_run:
+		home.refresh()
+	return [act, why]
+
+
 ## The storage under a cell (PRD 8.4). Empty hands take its first kind; holding a kind
 ## as it came out of a box here, each use swaps it for the next kind, or with one kind
 ## puts it back. Returns [action, refusal].
 func _use_storage(st: Station, dry_run: bool, ch: Player) -> Array:
 	var stock: Dictionary = game.kitchen.take_stock(st.cell)   # a hung piece keeps its own boxes: Reach takes those
 	var layer: Array = stock.get("high", []) if game.highs.get(st.cell) == st else stock.get("base", [])
-	var boxes := layer.filter(func(b: String) -> bool: return not Kitchen.is_cleaning(b))
+	var boxes := layer.filter(func(b: String) -> bool: return not Kitchen.is_cleaning(b) and not Kitchen.is_dish(b))
+	var r := _use_boxes(st, boxes, dry_run, ch)
+	if r[0] != "" or r[1] != "":
+		return r
+	# A rack or cup stack kept here works as the standing piece does (`use` swings the door).
+	var best := ["", ""]
+	for id: String in layer.filter(func(b: String) -> bool: return Kitchen.is_dish(b)):
+		var rd := _use_dishes(DishSlot.new(game, id, st.cell), dry_run, ch)
+		if rd[0] != "":
+			return rd
+		if best[1] == "":
+			best = rd
+	return best
+
+
+## The ingredient boxes in a cell's storage. Returns [action, refusal].
+func _use_boxes(st: Station, boxes: Array, dry_run: bool, ch: Player) -> Array:
 	if boxes.is_empty():
 		return ["", ""]
 	var held := ch.held

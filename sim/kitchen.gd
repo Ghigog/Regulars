@@ -454,12 +454,20 @@ func remove(cell: Vector2i, layer: String) -> Dictionary:
 	if layer == "high":
 		tools.erase(cell)
 	var held: Array = []
+	var dishes := {}
 	if c.stock.has(layer):
 		held = c.stock[layer]
 		c.stock[layer] = []
+		for b: String in held:
+			if is_dish(b):
+				dishes[b] = dishes_at(cell, b, layer)
+				_set_dishes(cell, b, layer, -1)
 	if c.base == "" and c.high == "":
 		cells.erase(cell)
-	return {"id": id, "stock": held}
+	var out := {"id": id, "stock": held}
+	if not dishes.is_empty():
+		out["dishes"] = dishes   # clean plates or cups of a stored rack or cup stack
+	return out
 
 
 ## Whether a hood hangs over this cell (PRD 9 reads it: a hood cuts a stove's grease).
@@ -589,7 +597,7 @@ func store_refusal(cell: Vector2i, kind: String, loose := false) -> String:
 		return "No chemicals in a fridge" if not plain else "No free slot"
 	if holds_cleaning(cell):
 		return "No food with chemicals"
-	if holds_kind(cell, Pantry.kind_of(kind)):
+	if holds_kind(cell, kind_key(kind)):
 		return "One of each a cell"
 	if loose:
 		return "No free slot"
@@ -625,7 +633,7 @@ func store_layer(cell: Vector2i, kind: String, loose := false) -> String:
 	if cleaning:
 		if holds_food(cell) or stock(cell).has(kind):
 			return ""
-	elif holds_cleaning(cell) or holds_kind(cell, Pantry.kind_of(kind)):
+	elif holds_cleaning(cell) or holds_kind(cell, kind_key(kind)):
 		return ""
 	var chilled := is_chilled(kind) or is_frozen(kind)
 	var best := ""
@@ -672,6 +680,7 @@ func unstore(cell: Vector2i, kind: String, only := "") -> bool:
 			continue
 		if cells[cell].stock[layer].has(kind):
 			cells[cell].stock[layer].erase(kind)
+			_set_dishes(cell, kind, layer, -1)
 			return true
 	return false
 
@@ -708,10 +717,105 @@ func out_of_cold() -> Array[String]:
 	return out
 
 
+# ---------------------------------------------------------------- dishes in storage
+
+## A dish rack or cup stack kept in a slot like a box. It counts as food for the cell's
+## rules and is never chilled. Its clean plates or cups are counted per cell, layer and
+## piece in the stock itself, so they travel with take_stock / give_stock.
+const DISH_CAPACITY := {"dish_rack": 8, "cups": 6}   # Station.PLATES and Station.CUPS
+
+
+static func is_dish(id: String) -> bool:
+	return DISH_CAPACITY.has(id)
+
+
+## What a stocked id counts as for "one of each a cell": the ingredient, or the dish itself.
+static func kind_key(box: String) -> String:
+	return box if is_dish(box) else Pantry.kind_of(box)
+
+
+func _dish_key(id: String, layer: String) -> String:
+	return "%s/%s" % [layer, id]
+
+
+## Writes a stored piece's count; a negative count forgets it.
+func _set_dishes(cell: Vector2i, id: String, layer: String, n: int) -> void:
+	if not is_dish(id) or not cells.has(cell):
+		return
+	var held: Dictionary = cells[cell].stock.get("dishes", {})
+	if n < 0:
+		held.erase(_dish_key(id, layer))
+	else:
+		held[_dish_key(id, layer)] = n
+	if held.is_empty():
+		cells[cell].stock.erase("dishes")
+	else:
+		cells[cell].stock["dishes"] = held
+
+
+## The layer holding this dish rack or cup stack, "" if the cell has none.
+func dish_layer(cell: Vector2i, id: String) -> String:
+	if cells.has(cell):
+		for layer: String in ["base", "high"]:
+			if cells[cell].stock[layer].has(id):
+				return layer
+	return ""
+
+
+## Clean plates or cups in the stored piece (0 when none is stored).
+func dishes_at(cell: Vector2i, id: String, layer := "") -> int:
+	if layer == "":
+		layer = dish_layer(cell, id)
+	if layer == "" or not cells.has(cell):
+		return 0
+	return int((cells[cell].stock.get("dishes", {}) as Dictionary).get(_dish_key(id, layer), 0))
+
+
+## Stores a rack or cup stack with `n` clean in it; false when no slot takes it.
+func store_dish(cell: Vector2i, id: String, n: int) -> bool:
+	var layer := store_layer(cell, id)
+	if layer == "" or not store(cell, id):
+		return false
+	_set_dishes(cell, id, layer, clampi(n, 0, DISH_CAPACITY[id]))
+	return true
+
+
+## Sets the count of a stored piece (clamped to what it holds).
+func set_dishes(cell: Vector2i, id: String, n: int) -> void:
+	var layer := dish_layer(cell, id)
+	if layer != "":
+		_set_dishes(cell, id, layer, clampi(n, 0, DISH_CAPACITY[id]))
+
+
+## Takes one clean dish out of the stored piece.
+func take_dish(cell: Vector2i, id: String) -> bool:
+	var layer := dish_layer(cell, id)
+	var n := dishes_at(cell, id, layer)
+	if n <= 0:
+		return false
+	_set_dishes(cell, id, layer, n - 1)
+	return true
+
+
+## Puts one clean dish back; false when there is none stored there or it is full.
+func return_dish(cell: Vector2i, id: String) -> bool:
+	var layer := dish_layer(cell, id)
+	var n := dishes_at(cell, id, layer)
+	if layer == "" or n >= DISH_CAPACITY[id]:
+		return false
+	_set_dishes(cell, id, layer, n + 1)
+	return true
+
+
+## The cells keeping a stored rack (or cup stack).
+func cells_with_dishes(id: String) -> Array[Vector2i]:
+	return cells_with(id)
+
+
 ## Whether a cell holds a box of this ingredient kind, ready-made or not.
 func holds_kind(cell: Vector2i, kind: String) -> bool:
 	for b: String in stock(cell):
-		if not is_cleaning(b) and Pantry.kind_of(b) == kind:
+		if not is_cleaning(b) and kind_key(b) == kind:
 			return true
 	return false
 
@@ -746,12 +850,12 @@ func give_stock(cell: Vector2i, held: Dictionary) -> void:
 		cells[cell].stock = held
 
 
-## Every box stocked anywhere in the kitchen, each once.
+## Every food or chemical box stocked anywhere in the kitchen, each once.
 func stocked() -> Array[String]:
 	var out: Array[String] = []
 	for cell: Vector2i in cells:
 		for kind: String in stock(cell):
-			if not out.has(kind):
+			if not out.has(kind) and not is_dish(kind):   # racks and cup stacks stock no food
 				out.append(kind)
 	return out
 

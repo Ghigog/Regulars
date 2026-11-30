@@ -52,10 +52,11 @@ func _tidy_dish(d: Dish, from: Vector3) -> void:
 		_to_stack("cups", from)
 
 
-func _nearest(type: String, from: Vector3) -> Station:
-	var best: Station = null
-	for st: Station in game.menu_stock.stations_of(type):
-		if type == "dish_rack" and st.count >= Station.RACK_CAPACITY:
+func _nearest(type: String, from: Vector3) -> Variant:
+	var best: Variant = null
+	var homes: Array = game.world.dish_homes(type) if type in Kitchen.DISH_CAPACITY else game.menu_stock.stations_of(type)
+	for st: Variant in homes:
+		if type in Kitchen.DISH_CAPACITY and GameWorld._dish_full(st):
 			continue   # a full rack takes no more
 		if best == null or st.global_position.distance_squared_to(from) < best.global_position.distance_squared_to(from):
 			best = st
@@ -63,7 +64,7 @@ func _nearest(type: String, from: Vector3) -> Station:
 
 
 func _to_stack(type: String, from: Vector3) -> void:
-	var st := _nearest(type, from)
+	var st: Variant = _nearest(type, from)
 	if st == null:
 		return
 	st.count += 1
@@ -72,7 +73,7 @@ func _to_stack(type: String, from: Vector3) -> void:
 
 
 func _to_bin(from: Vector3, look: String) -> void:
-	var bin := _nearest("bin", from)
+	var bin: Variant = _nearest("bin", from)
 	if bin == null:
 		return   # no bin in the room: the food is simply cleared
 	bin.count += 1   # may overflow past the limit
@@ -84,14 +85,14 @@ func _to_bin(from: Vector3, look: String) -> void:
 func play() -> void:
 	var i := 0
 	for m: Dictionary in _moves:
-		var to: Station = m.to
-		if is_instance_valid(to):
+		var to: Variant = m.to
+		if to is DishSlot or is_instance_valid(to):
 			_fly(m, to, i * GAP)
 		i += 1
 	_moves.clear()
 
 
-func _fly(m: Dictionary, to: Station, delay: float) -> void:
+func _fly(m: Dictionary, to: Variant, delay: float) -> void:
 	var food: bool = m.kind == "food"
 	var piece: Node3D
 	if food:
@@ -118,7 +119,7 @@ func _fly(m: Dictionary, to: Station, delay: float) -> void:
 		piece.queue_free()
 		if is_instance_valid(game):
 			game.audio.sfx("putdown" if food else "pickup")
-		if food and is_instance_valid(to):
+		if food and to is Station and is_instance_valid(to):
 			_bounce_lid(to))
 
 

@@ -779,6 +779,51 @@ func test_lifting_the_shelf_forgets_its_tool():
 	assert_eq(k.tool_at(W), "")
 
 
+# ---------- dish racks and cup stacks in storage ----------
+
+func test_a_rack_and_a_cup_stack_go_in_slots_and_keep_their_counts():
+	var k := Kitchen.new()
+	k.set_cell(Vector2i(2, 2), "double_counter")
+	assert_true(k.store_dish(Vector2i(2, 2), "dish_rack", 5))
+	assert_true(k.store_dish(Vector2i(2, 2), "cups", 6))
+	assert_eq(k.dishes_at(Vector2i(2, 2), "dish_rack"), 5)
+	assert_true(k.take_dish(Vector2i(2, 2), "dish_rack"))
+	assert_eq(k.dishes_at(Vector2i(2, 2), "dish_rack"), 4)
+	assert_false(k.return_dish(Vector2i(2, 2), "cups"), "a full stack takes no more")
+	assert_eq(k.cells_with_dishes("cups"), [Vector2i(2, 2)] as Array[Vector2i])
+
+
+func test_dishes_follow_the_food_rules():
+	var k := Kitchen.new()
+	k.set_cell(Vector2i(1, 1), "double_counter")
+	k.store_dish(Vector2i(1, 1), "dish_rack", 8)
+	assert_eq(k.store_refusal(Vector2i(1, 1), "dish_rack"), "One of each a cell")
+	assert_eq(k.store_refusal(Vector2i(1, 1), Treatments.box_id("cleaner")), "No chemicals with food")
+	var j := Kitchen.new()
+	j.set_cell(Vector2i(1, 1), "counter")
+	assert_true(j.store(Vector2i(1, 1), Treatments.box_id("cleaner")))
+	assert_eq(j.store_refusal(Vector2i(1, 1), "cups"), "No food with chemicals")
+
+
+func test_dishes_prefer_a_plain_slot_and_are_not_chilled():
+	var k := Kitchen.new()
+	k.set_cell(Vector2i(1, 1), "fridge")
+	assert_eq(k.store_layer(Vector2i(1, 1), "cups"), "base", "a fridge slot is fine when it is all there is")
+	assert_false(Kitchen.is_chilled("cups"))
+
+
+func test_counts_survive_take_stock_and_remove_carries_them():
+	var k := Kitchen.new()
+	k.set_cell(Vector2i(1, 1), "counter")
+	k.store_dish(Vector2i(1, 1), "cups", 3)
+	var held := k.take_stock(Vector2i(1, 1))
+	k.set_cell(Vector2i(1, 1), "double_counter")
+	k.give_stock(Vector2i(1, 1), held)
+	assert_eq(k.dishes_at(Vector2i(1, 1), "cups"), 3)
+	var off := k.remove(Vector2i(1, 1), "base")
+	assert_eq(off.dishes, {"cups": 3})
+
+
 # ---------- Boxes set down out of the cold ----------
 
 func test_loose_store_takes_a_plain_slot_for_a_chilled_kind_but_strict_does_not():

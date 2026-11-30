@@ -339,12 +339,15 @@ func _register(st: Station) -> void:
 func _show_boxes(cell: Vector2i) -> void:
 	var up := game.kitchen.get_piece(cell, "high") != "" or Kitchen.is_tall(game.kitchen.get_piece(cell, "base"))
 	var y := 2.62 if up else 1.6
+	var loads := {}
+	for id: String in Kitchen.DISH_CAPACITY:
+		loads[id] = game.kitchen.dishes_at(cell, id)
 	if game.stations.has(cell):
-		(game.stations[cell] as Station).set_boxes(game.kitchen.stock(cell), y)
+		(game.stations[cell] as Station).set_boxes(game.kitchen.stock(cell), y, loads)
 		if game.highs.has(cell):
 			(game.highs[cell] as Station).set_boxes([])
 	elif game.highs.has(cell):
-		(game.highs[cell] as Station).set_boxes(game.kitchen.stock(cell), y)
+		(game.highs[cell] as Station).set_boxes(game.kitchen.stock(cell), y, loads)
 
 
 ## The crates standing on the floor (Kitchen.floor_boxes): Vector2i -> node.
@@ -541,6 +544,41 @@ static func _wall_visual(n: Node3D, height: float) -> void:
 	Build.box(n, Vector3.ZERO, Vector3(1.0, height - 0.12, 0.24), Build.CABINET)
 	Build.box(n, Vector3(0, height - 0.14, 0), Vector3(1.0, 0.04, 0.26), Build.CORAL)
 	Build.box(n, Vector3(0, height - 0.1, 0), Vector3(1.04, 0.1, 0.3), Build.WORKTOP, 0.0, Build.R_WOOD)
+
+
+## Every home for a vessel ("dish_rack" or "cups"): the standing pieces and the stored ones.
+func dish_homes(type: String) -> Array:
+	var out: Array = []
+	for st: Station in game.stations.values():
+		if st.type == type:
+			out.append(st)
+	for cell: Vector2i in game.kitchen.cells_with_dishes(type):
+		out.append(DishSlot.new(game, type, cell))
+	return out
+
+
+## The nearest home for a vessel (any, when `near` is not given), standing or stored: a
+## Station or a DishSlot, both with `count`, `cell` and `refresh()`. `with_room` wants a
+## rack with room for another plate; `with_dishes` one with a clean dish to take.
+func dish_home(type: String, near := Vector2i(-1000, -1000), with_room := false, with_dishes := false) -> Variant:
+	var best: Variant = null
+	var best_d := INF
+	for h: Variant in dish_homes(type):
+		if (with_dishes and h.count <= 0) or (with_room and _dish_full(h)):
+			continue
+		var d := float(absi(h.cell.x - near.x) + absi(h.cell.y - near.y))
+		if d < best_d:
+			best_d = d
+			best = h
+	return best
+
+
+## A rack at its capacity, or a stored piece with no room for another. Standing cup stacks
+## are never full.
+static func _dish_full(h: Variant) -> bool:
+	if h is DishSlot:
+		return not h.has_room()
+	return h.type == "dish_rack" and h.count >= Station.RACK_CAPACITY
 
 
 func find_station(type: String) -> Station:

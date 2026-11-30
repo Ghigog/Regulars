@@ -34,6 +34,19 @@ static func sink_load(n: Node3D, plates: int, cups: int, piled: bool) -> void:
 		Build.ball(n, Vector3(b[0], b[1], 0.04), b[2], "#9fd3de", 0.0, Build.R_GLOSS)
 
 
+## A stored rack or cup stack standing on a worktop: its load on a small wooden base,
+## shrinking as plates or cups are taken.
+static func dish_load(n: Node3D, id: String, count: int) -> void:
+	var holder := Node3D.new()
+	holder.position.y = -0.9   # the loads are drawn for a worktop at 0.9
+	n.add_child(holder)
+	Build.box(holder, Vector3(0, 0.9, 0), Vector3(0.72, 0.03, 0.5), Build.WOOD_DARK, 0.0, Build.R_WOOD)
+	if id == "dish_rack":
+		rack_load(holder, count)
+	else:
+		BuildFood.stack_load(holder, "cups", count)
+
+
 ## The clean plates in a rack: up to eight standing on end, one to a slot, so how full
 ## it is can be counted at a glance.
 static func rack_load(n: Node3D, plates: int) -> void:
