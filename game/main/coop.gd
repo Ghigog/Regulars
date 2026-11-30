@@ -194,7 +194,8 @@ func _refresh_ready() -> void:
 func act(p: int, action: String, echo := false) -> void:
 	if action == "aim" or action == "reach":
 		return   # held, not pressed: read each frame (`Controls.aiming`, `Controls.reaching`)
-	if action in ["buy", "prev", "next"] and not game.upgrades.strip_open(p):
+	var shopping: bool = game.phase == Game.Phase.BUILD and p < game.chefs.size() and game.shopper == game.chefs[p]
+	if action in ["buy", "prev", "next"] and not game.upgrades.strip_open(p) and not (shopping and action != "buy"):
 		if action == "buy":
 			action = "use"   # Space is E everywhere but the lifted piece's strip
 		elif game.controls and p < game.controls.players.size() and game.controls.players[p].mode == "pad":
