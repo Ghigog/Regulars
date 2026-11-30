@@ -203,3 +203,4 @@ func _drop_row() -> void:
 		hud._row_tween.kill()
 	hud._items.clear()
 	hud._views.clear()
+	hud.shop_ui.free_pool()
