@@ -10,6 +10,7 @@ SINE = ((1, 1.0),)
 MARIMBA = ((1, 1.0), (4, 0.22), (10, 0.04))
 BELL = ((1, 1.0), (2.76, 0.5), (5.4, 0.25), (8.93, 0.1))
 SOFT = ((1, 1.0), (2, 0.3), (3, 0.1))
+WOOD = ((1, 1.0), (2.3, 0.4), (4.1, 0.15))
 
 
 def midi(m):
@@ -121,17 +122,20 @@ for i, m in enumerate((72, 76, 79, 84)):
     tone(b, i * 0.07, midi(m), 0.6, 1.0, MARIMBA, decay=8)
 save("serve", reverb(b, 0.35), 0.75)
 
-b = buf(0.7)
-tone(b, 0, midi(95), 0.12, 0.9, SOFT, decay=14)
-tone(b, 0.075, midi(100), 0.6, 1.0, SOFT, decay=7)
-tone(b, 0.075, midi(107), 0.5, 0.25, SINE, decay=9)
+# The musical cues below carry the "Regulars" motif (docs/AUDIO_GUIDE.md, "The motif"):
+# G G | E D C A in C major. The bell cell is G G, the name is E D C.
+b = buf(0.7)   # coin: two bright clinks on the tonic, C then G
+tone(b, 0, midi(96), 0.12, 0.9, SOFT, decay=14)
+tone(b, 0.075, midi(103), 0.6, 1.0, SOFT, decay=7)
+tone(b, 0.075, midi(108), 0.5, 0.25, SINE, decay=9)
 save("coin", reverb(b, 0.3), 0.7)
 
-b = buf(0.9)
-tone(b, 0, midi(63), 0.3, 1.0, SOFT, decay=5, bend=-0.3)
-tone(b, 0.22, midi(58), 0.6, 1.0, SOFT, decay=4, bend=-0.4)
-tone(b, 0.22, midi(46), 0.6, 0.6, SINE, decay=4)
-save("fail", reverb(b, 0.3), 0.75)
+b = buf(0.45)  # fail: a polite woodblock "bonk-bonk", the bell cell deflated, G then low C
+tone(b, 0, midi(67), 0.14, 1.0, WOOD, decay=28)
+noise(b, 0, 0.012, 0.35, 0.4, decay=200)
+tone(b, 0.13, midi(60), 0.25, 1.0, WOOD, decay=18, bend=-0.08)
+noise(b, 0.13, 0.012, 0.35, 0.35, decay=200)
+save("fail", reverb(b, 0.15), 0.75)
 
 b = buf(0.7)
 noise(b, 0, 0.6, 0.6, 0.9, decay=5)
@@ -139,10 +143,11 @@ for i in range(3):
     tone(b, i * 0.15, midi(81), 0.09, 0.7, SOFT, decay=6)
 save("burn", b, 0.7)
 
-b = buf(1.3)
-for i, m in enumerate((67, 72, 76, 79)):
-    tone(b, i * 0.13, midi(m), 0.8, 1.0, MARIMBA, decay=5)
-tone(b, 0.52, midi(84), 0.7, 0.7, BELL, decay=5)
+b = buf(1.4)   # day: the bell cell rung on toy piano (G G, swung), then home: C and E together
+tone(b, 0, midi(79), 0.3, 0.8, BELL, decay=9)
+tone(b, 0.18, midi(79), 0.3, 0.65, BELL, decay=9)
+for m, v in ((72, 0.7), (84, 1.0), (88, 0.6)):
+    tone(b, 0.36, midi(m), 1.0, v, MARIMBA if m == 72 else BELL, decay=4)
 save("day", reverb(b, 0.45), 0.75)
 
 b = buf(0.6)
@@ -161,9 +166,11 @@ tone(b, 0, midi(96), 1.0, 1.0, BELL, decay=6)
 tone(b, 0.16, midi(91), 1.0, 0.8, BELL, decay=6)
 save("bell", reverb(b, 0.4), 0.55)
 
-b = buf(0.5)
-for i, m in enumerate((84, 88, 91)):
-    tone(b, i * 0.035, midi(m), 0.35, 1.0, BELL, decay=10)
+b = buf(0.75)  # perfect: the name on glockenspiel an octave up (E D C), then a lift to G
+for i, m in enumerate((88, 86, 84)):
+    tone(b, i * 0.06, midi(m), 0.35, 1.0, BELL, decay=11)
+tone(b, 0.2, midi(91), 0.5, 0.8, BELL, decay=7)
+tone(b, 0.2, midi(96), 0.4, 0.25, SINE, decay=9)
 save("perfect", reverb(b, 0.4), 0.6)
 
 # Sizzle: hiss plus random crackles, cross-faded so it loops without a click.
@@ -213,7 +220,6 @@ save("music", music, 0.7)
 
 # ---------------------------------------------------------------- interface props
 # Added after the music so the effects above keep their random sequence.
-WOOD = ((1, 1.0), (2.3, 0.4), (4.1, 0.15))
 
 b = buf(0.6)   # roll: a wooden wheel rolling on a desk, ticking as it turns
 noise(b, 0, 0.58, 0.18, 0.15, decay=1.5)
@@ -329,12 +335,12 @@ for i in range(3):
     tone(b, i * 0.07, 330 + i * 60, 0.08, 0.7, SOFT, decay=40, bend=1.5)
 save("glug", b, 0.5)
 
-b = buf(1.5)   # close: a card slap, a latch click, then a descending toy-piano C, G, E, C
+b = buf(1.9)   # close: a card slap, a latch click, then the night motif on music box: one G, then E, D C
 noise(b, 0, 0.1, 0.5, 0.6, decay=25)
 tone(b, 0.16, 520, 0.06, 0.7, WOOD, decay=60)
 noise(b, 0.16, 0.015, 0.4, 0.5, decay=160)
-for t, m in [(0.4, 84), (0.64, 79), (0.88, 76), (1.12, 72)]:
-    tone(b, t, midi(m), 0.4, 0.55, BELL if m == 84 else SOFT, decay=7)
+for t, m in [(0.4, 79), (0.7, 76), (1.06, 74), (1.24, 72)]:
+    tone(b, t, midi(m), 0.6, 0.55, BELL, decay=5 if m == 72 else 7)
 save("close", reverb(b, 0.15), 0.6)
 
 print("wrote", sorted(f for f in os.listdir(OUT) if f.endswith(".wav")))

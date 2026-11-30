@@ -27,6 +27,35 @@ café band in the corner of the room. Not an orchestra, not chiptune.
 - **Themes re-dress, they do not replace.** A theme (seaside) keeps the tune and tempo and
   swaps the instruments, the same way the visuals re-skin the room.
 
+## The motif
+
+"Hello Again", six notes in C major: **G4 G4 | E5 D5 C5 A4**.
+
+- **G G, the bell:** two short pickup notes, the shop bell jingling as the door opens.
+  On its own it is a rhythm (*tok-tok* on beat 4 and its "and").
+- **E D C, the name:** "Reg-u-lars" sung mi-re-do, the shape of coming home.
+- **A, the smile:** it drops below home to the 6th, warm and unfinished ("see you
+  tomorrow"), so it loops.
+
+Day rhythm (swung): the pickup on 4 and 4&, E5 on 1, D5 on 2, C5 on the "and" of 2 held
+to 4, A4 on 4. Then a bar of rest, so the stove is heard. MIDI sketches of every version
+are in `docs/music/` (`tools/make_motifs.py` writes them; GM instruments, one track per
+part).
+
+| Moment | Version |
+|---|---|
+| Title (`Intro`, 100 bpm) | The door (G G on glockenspiel), then the hook in plain quarters on toy piano with upright piano answering. Then the day version on clarinet with a toy piano a sixth below (two regulars at one table), then a vamp and the door again. |
+| Day (`Daytime`, 112 bpm, swung) | Call and response over C6, A7, Dm7, G7: the clarinet is the guests calling and the marimba (wood, like the chef) is the kitchen answering (C#5 D5 E5, a chromatic wobble). Bar 3 repeats the call a step up (A A, F E D B), bar 7 lands in straight quarters, and bar 8's G G is the loop's pickup. Morning: bass walks the chords and the woodblock taps the bell rhythm, no melody. Lunch: add the melody and comping. Rush: a muted trumpet loops E D C in eighths, three against four, for urgency at the same tempo. Tension: a woodblock on G ticks every eighth. |
+| Night (`Nighttime`, 78 bpm, 3/4 music box) | The same notes slowed down, over Fmaj7, Em7, Dm9, G7sus4: one soft G (the door is shut), E5 held (the major 7th, lamplight), D5 C5, A4. The music box answers G5 E5 C5. The second time, A4 falls to Ab4 over Fm6 (tired but content) and the phrase rests on G4 over Cmaj9. Open with four bars of solo piano over a low C so the receipt can be heard. |
+| Closed (game over) | G G, then Eb5 D5 C5 Ab4 in C minor, a trombone sighing Eb, D, C, a beat of nothing, then one plucked low C and one woodblock: the bell rings once and nobody comes. |
+| Seaside | Same notes and tempo: accordion calls, ukulele answers, a lap steel slides from D5 into E5. |
+
+The musical sound effects carry pieces of it: `day` (G G, then C and E), `perfect` (E D C
+an octave up, then G), `close` (the night motif, G E D C), `fail` (the bell deflated,
+woodblock G then low C), `coin` (C then G), `ding` (C). The recorded `bell` and
+`order_ready` were retuned by resampling (bell down 65 cents onto F and A, order_ready
+down a semitone onto G and C) so nothing musical in the game is out of key.
+
 ## Tracks
 
 | # | Track | When | Length | Notes |
@@ -54,8 +83,8 @@ walk out.
 
 One to three seconds, same instruments, in the key of the service track:
 
-- Day start (the "Day N" banner)
-- Perfect patty served
+- Day start (the "Day N" banner): G G, then C (built, `day`)
+- Perfect patty served: E D C, then G (built, `perfect`)
 - Walkout (a deflating clarinet or trombone slide)
 - Day complete
 - New best run
