@@ -306,3 +306,112 @@ func test_an_old_save_with_potato_fries_loads_as_fries():
 	assert_eq(other.town.people[0].likes, ["fries"])
 	assert_eq(other.town.people[0].dislikes, ["fries", "soda"])
 	assert_eq(other.town.people.size(), game.town.people.size())
+
+
+# ---------------------------------------------------------------- tools and dishes left out
+
+func _reload(data: Dictionary):
+	var other = load("res://game/main.tscn").instantiate()
+	other._resume_data = data
+	add_child_autofree(other)
+	other.set_process(false)
+	return other
+
+
+func _spot(g, type_: String) -> Station:
+	for st: Station in g.stations.values():
+		if st.type == type_:
+			return st
+	return null
+
+
+func _empty_counter(g, type_: String) -> Station:
+	for st: Station in g.stations.values():
+		if st.type == type_ and st.item == "":
+			return st
+	return null
+
+
+func _free_cell(g) -> Vector2i:
+	for c: Vector2i in g.plan.floors:
+		if g.plan.has_floor(c) and not g.grid.is_blocked(c) and not g.clean_kit.lying.has(c):
+			return c
+	return Vector2i.ZERO
+
+
+func test_sponge_on_a_sink_survives_and_still_speeds_washing():
+	var sink := _spot(game, "sink")
+	sink.set_item(CleanKit.PREFIX + "sponge", CleanTools.cleanness("sponge", 1))
+	var other = _reload(SaveGame.capture(game))
+	var s: Station = other.stations[sink.cell]
+	assert_eq(s.item, "tool:sponge")
+	assert_eq(CleanTools.used_from("sponge", s.quality), 1)
+	assert_almost_eq(other.cooking.wash_hold(s), other.cooking.WASH_HOLD * CleanTools.SPONGE_WASH, 0.001)
+
+
+func test_sponge_on_a_counter_survives_and_food_does_not():
+	var sink := _spot(game, "sink")
+	var cs: Array = game.stations.values().filter(func(st): return st.type == "counter" and st.item == "")
+	cs[0].set_item("tool:sponge", 1.0)
+	cs[1].set_item("raw_patty")
+	var other = _reload(SaveGame.capture(game))
+	assert_eq(other.stations[cs[0].cell].item, "tool:sponge")
+	assert_eq(other.stations[cs[1].cell].item, "")
+	assert_eq(other.clean_kit.sponge_near(other.stations[sink.cell]), game.clean_kit.sponge_near(sink))
+
+
+func test_held_tool_survives():
+	CleanKit.hold(game.player, "mop", 2)
+	var other = _reload(SaveGame.capture(game))
+	assert_eq(CleanKit.held_tool(other.player), "mop")
+	assert_eq(CleanKit.held_used(other.player), 2)
+
+
+func test_second_chefs_tool_is_not_lost_with_one_chef():
+	var d := SaveGame.capture(game)
+	d["held_tools"] = [{"tool": "", "used": 0}, {"tool": "scrubber", "used": 0}]
+	var other = _reload(d)
+	assert_eq(other.clean_kit.lying.size(), 1)
+	var l: Dictionary = other.clean_kit.lying.values()[0]
+	assert_eq(l.tool, "scrubber")
+	d["held_tools"] = [{"tool": "", "used": 0}, {"tool": "sponge", "used": 2}]
+	var third = _reload(d)
+	var n := 0
+	for st: Station in third.stations.values():
+		if st.item == "tool:sponge":
+			n += 1
+	assert_eq(n, 1, "the sponge sits on a counter")
+
+
+func test_lying_tool_survives():
+	var c := _free_cell(game)
+	game.clean_kit.put_down("mop", 3, c)
+	var other = _reload(SaveGame.capture(game))
+	assert_true(other.clean_kit.lying.has(c))
+	assert_eq(other.clean_kit.lying[c].tool, "mop")
+	assert_eq(int(other.clean_kit.lying[c].used), 3)
+
+
+func test_dirty_dishes_survive_and_clean_ones_do_not():
+	var cs: Array = game.stations.values().filter(func(st): return st.type == "counter" and st.item == "")
+	cs[0].set_dish(Dish.make(Dish.PLATE, true))
+	cs[1].set_dish(Dish.make(Dish.CUP, true))
+	cs[2].set_dish(Dish.make(Dish.PLATE, false))
+	var other = _reload(SaveGame.capture(game))
+	var a: Station = other.stations[cs[0].cell]
+	var b: Station = other.stations[cs[1].cell]
+	assert_true(a.item == "dish" and a.dish.dirty and a.dish.vessel == Dish.PLATE)
+	assert_true(b.item == "dish" and b.dish.dirty and b.dish.vessel == Dish.CUP)
+	assert_eq(other.stations[cs[2].cell].item, "")
+
+
+func test_an_older_save_without_the_new_keys_loads_empty():
+	var d := SaveGame.capture(game)
+	d.erase("held_tools")
+	d.erase("lying_tools")
+	for p: Dictionary in d.pieces:
+		for k in ["counter_tool", "counter_used", "counter_dish"]:
+			p.erase(k)
+	var other = _reload(d)
+	assert_eq(other.clean_kit.lying.size(), 0)
+	assert_false(CleanKit.holding(other.player))

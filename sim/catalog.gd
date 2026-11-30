@@ -530,6 +530,22 @@ static func unlocked_at(lvl: int, theme := "") -> Array[Dictionary]:
 	return search("", "", theme).filter(func(bp: Dictionary) -> bool: return bp_level(bp) == lvl)
 
 
+## Names for a batch of new blueprints, in shop order. Every box node folds into one
+## entry per tier ("Sliced ingredients", "Marinated ingredients"); the rest keep their name.
+static func unlock_summary(bps: Array[Dictionary]) -> Array[String]:
+	var out: Array[String] = []
+	for bp in bps:
+		var name := label(bp)
+		var id := str(bp.get("id", ""))
+		if is_box_node(id):
+			var item: Dictionary = ITEMS[id]
+			name = "Marinated ingredients" if item.get("marinated", false) \
+				else "%s ingredients" % PREP_VERBS[Pantry.tool_of(str(item.ingredient))]
+		if not out.has(name):
+			out.append(name)
+	return out
+
+
 ## The level a blueprint needs: a shop node needs its root piece's.
 static func bp_level(bp: Dictionary) -> int:
 	if bp.has("tree"):

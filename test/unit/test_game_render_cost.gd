@@ -109,3 +109,36 @@ func test_3d_mode_is_fsr_below_full_scale_and_bilinear_at_full():
 	assert_eq(game.get_viewport().scaling_3d_scale, 1.0)
 	assert_eq(game.get_viewport().scaling_3d_mode, Viewport.SCALING_3D_MODE_BILINEAR)
 	win.size = old
+
+
+func _open_ingredients() -> void:
+	_to_build()
+	game.ledger.xp = 100000   # every ingredient is on sale
+	game.session.open_shop()
+	await wait_frames(2)
+	game.hud._category = "Ingredients"
+	game.hud.shop_ui._refresh_catalog()
+	await wait_frames(2)
+
+
+func test_large_tab_builds_only_a_bounded_number_of_previews():
+	await _open_ingredients()
+	assert_gt(game.session.shop_items("", "Ingredients").size(), 20)
+	assert_lte(_sub_viewports(game.hud), 13)
+
+
+func test_sliding_the_row_keeps_previews_bounded_and_correct():
+	await _open_ingredients()
+	var n: int = game.hud._shop_items.size()
+	for step in n - 1:
+		game.hud.shop_ui.shop_move(1)
+		_step_tweens(0.5)
+		for k in 40:   # the piece that was in the middle settles face-on
+			game.hud._process(0.05)
+		assert_lte(_sub_viewports(game.hud), 13)
+		assert_lte(_always(_views(game.hud, [])), 1)
+		for j in n:
+			if absf(j - game.hud._shop_index) <= 6.0:
+				assert_true(game.hud._views.has(j), "card %d has a preview" % j)
+				var view: HudWidgets.ModelView = game.hud._views[j]
+				assert_eq(view.get_parent(), game.hud._items[j])
