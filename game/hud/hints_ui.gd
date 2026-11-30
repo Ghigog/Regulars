@@ -107,6 +107,7 @@ func show_build() -> void:
 		holder.create_tween().tween_property(holder, "modulate:a", 1.0, 0.3)
 		hud.game.audio.sfx("rustle")
 	hud.build_bar.visible = hud._shop == null
+	hud.beauty_ui.show_plaque()
 	_fill_strip()
 	hud.menu_notes.refresh()
 	hud.shop_ui._refresh_catalog()

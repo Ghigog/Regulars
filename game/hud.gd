@@ -90,6 +90,7 @@ var _toast_tween: Tween
 var day_ui := HudDay.new(self)   # the clock, the calendar's day tags, the board, prompts, tickets and banners
 var options_ui := HudOptions.new(self)   # the options screen, the title and the pause menu
 var receipt_ui := HudReceipt.new(self)   # the end-of-day receipt and the critic's review
+var beauty_ui := HudBeauty.new(self)   # the beauty plaque of the build view
 var hints_ui := HudHints.new(self)   # ready marks, the build notes and the lifted piece's strip
 var board_key_ui := HudBoardKey.new(self)   # the glowing menu key over the board by the door
 var prep_key_ui := HudPrepKey.new(self)   # the Use key beside a prep minigame's gauge, moving as it wants pressing
@@ -423,6 +424,7 @@ func _process(delta: float) -> void:
 		options_ui._options_frame.queue_redraw()   # follows the card as it pops in
 	if not calendar:
 		return
+	beauty_ui.refresh()
 	buttons_ui.update()
 	dangle.step(calendar.knot(), delta)
 	for j in _views.keys() if _shop else []:   # the piece in the middle turns ever so slowly
@@ -522,6 +524,7 @@ func hide_build() -> void:
 		if n:
 			n.queue_free()
 	hints_ui._drop_row()
+	beauty_ui.hide_plaque()
 	build_bar = null
 	_shop = null
 	_tree = null
