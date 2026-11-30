@@ -25,7 +25,15 @@ func observe_review() -> void:
 	game.goals_state.observe(stars, seats(), game.seat_taken.size(), game.ledger.reputation)
 
 
-## At the night's end, after last_day is rebuilt: the receipt carries the goals ticked since the last one.
+## At the receipt: tick what the night's review earned, then hand the receipt what ticked today.
+func settle() -> void:
+	var stars := maxf(_stars(), float(game.last_day.get("review", {}).get("stars", 0)))
+	for id in game.goals_state.observe(stars, seats(), game.seat_taken.size(), game.ledger.reputation):
+		_announce(id)
+	stamp_day()
+
+
+## After last_day is rebuilt: the receipt carries the goals ticked since the last one.
 func stamp_day() -> void:
 	game.last_day["goals"] = today.duplicate()
 	today.clear()

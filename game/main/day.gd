@@ -362,7 +362,6 @@ func _end_day() -> void:
 	inspect(null)
 	var unordered := game.menu_stock.unordered_nudges()
 	game.last_day = game.ledger.end_day()
-	game.goals.stamp_day()
 	if not unordered.is_empty():
 		game.last_day["unordered"] = unordered
 	if not game._critic_rated.is_empty():   # the paper prints the review with tonight's receipt
@@ -373,6 +372,7 @@ func _end_day() -> void:
 		game.last_day["rep_change"] = float(game.last_day.get("rep_change", 0.0)) + game.ledger.reputation - before
 		game.last_day["reputation"] = game.ledger.reputation
 		game.ledger.today.rep_change = 0.0   # counted on tonight's receipt
+	game.goals.settle()   # the night's critic stars count; last_day["goals"] is what ticked since the last receipt
 	game.last_day["beauty_grade"] = game.price_grade
 	game.last_day["price_mult"] = game.price_mult
 	game.last_day["points"] = game.town.sentiment_points()
