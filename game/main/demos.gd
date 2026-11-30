@@ -384,6 +384,17 @@ func _apply_demo(demo: String) -> void:
 				game.town.record_order(who, int(game.menu.items[0].id))
 				game.town.record_order(who, int(game.menu.items[0].id))
 				game.get_tree().create_timer(1.5).timeout.connect(game.hud.screens_ui.show_person.bind(who))
+	elif demo == "held_cup_sponge":   # T-159: two chefs, one holding a cup, one a sponge, close enough to judge their size; shoot at about 3
+		var two := game.chefs[game.coop.join("pad:1")]
+		game.player.position = Grid.center(Vector2i(2, 3))
+		game.player.look(Vector2i(0, 1))
+		game.player.take_dish(Dish.make(Dish.CUP))
+		two.position = Grid.center(Vector2i(4, 3))
+		two.look(Vector2i(0, 1))
+		two.set_held(CleanKit.PREFIX + "sponge", CleanTools.cleanness("sponge", 1))
+		game._frame = [Vector3(3.0, 0, 3.0), 6.8, Vector3(3.0, 0, 3.0), 6.8]
+		for a in game.arrivals:
+			a.time = 60.0
 	elif demo.begins_with("coop"):  # PRD 4: coop (service), coop_build (two ghosts at night), coop_ready (the receipt, one ready)
 		var two := game.chefs[game.coop.join("pad:1")]
 		if demo == "coop":   # two chefs, two bubbles; shoot at about 8
