@@ -8,6 +8,7 @@ const SIZE := 0.35        # of a cell
 const ALPHA := 0.4
 const FADE := 0.12        # seconds to fade and scale in; out about as fast
 const GLIDE := 18.0       # exponential smoothing rate towards a new cell
+const SMALLEST := 0.55    # of SIZE, at the lightest pull that still aims (half way)
 const FLOOR_Y := 0.04
 
 var game: Game
@@ -30,6 +31,20 @@ func wanted(ch: Player) -> bool:
 	if game.floor_dirt.is_down(ch) or game.floor_dirt.helping(ch) != null:
 		return false
 	return true
+
+
+## How far the chef has Aim or Reach down, 0.5..1: a key, a button or the test meta is a full pull.
+func pull_of(ch: Player) -> float:
+	if ch.get_meta("aim", false) or ch.get_meta("reach", false) or game.controls == null:
+		return 1.0
+	var p := maxi(game.chefs.find(ch), 0)
+	var v := maxf(game.controls.pull(p, "aim"), game.controls.pull(p, "reach"))
+	return 1.0 if v <= 0.0 else clampf(v, 0.5, 1.0)
+
+
+## The mark's size from the pull: SMALLEST of full at half way, full size at a full pull.
+static func size_for(pull: float) -> float:
+	return lerpf(SMALLEST, 1.0, (clampf(pull, 0.5, 1.0) - 0.5) * 2.0)
 
 
 ## The cell the chef points at.
@@ -59,9 +74,13 @@ func update(ch: Player, delta := -1.0) -> void:
 	if not on and amt <= 0.0:
 		return
 	if on:
+		var size := size_for(pull_of(ch))
+		var k := 1.0 - exp(-GLIDE * delta)
+		var have: float = ch.aim_mark.get_meta("size", size) if was > 0.0 else size
+		ch.aim_mark.set_meta("size", lerpf(have, size, k))
 		var to := goal(ch)
 		ch.aim_mark.position = to if was <= 0.0 else ch.aim_mark.position.lerp(to, 1.0 - exp(-GLIDE * delta))
-	ch.aim_mark.scale = Vector3.ONE * lerpf(0.6, 1.0, amt)
+	ch.aim_mark.scale = Vector3.ONE * lerpf(0.6, 1.0, amt) * float(ch.aim_mark.get_meta("size", 1.0))
 	(ch.aim_mark.get_child(0) as MeshInstance3D).transparency = 1.0 - amt
 
 
