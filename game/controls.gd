@@ -256,6 +256,15 @@ func reaching(p := 0) -> bool:
 	return players[p].holding("reach")
 
 
+## How far player p holds an action down, 0..1: 1.0 for a key, a button or a finger, the
+## trigger's depth for LT and RT, 0 when it is not held.
+func pull(p: int, action: String) -> float:
+	var deepest: float = players[p].pull(action)
+	if deepest < 1.0 and (holding(p, action) and not players[p].holding(action) or (action == "reach" and reaching(p) and not players[p].holding("reach"))):
+		return 1.0   # a keyboard hold
+	return deepest
+
+
 static func keys_vector() -> Vector2:
 	return Vector2(
 		float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT))
@@ -441,7 +450,9 @@ func _pad_axis(e: InputEventJoypadMotion) -> void:
 	var who := players[owner_of(source)]
 	var v: Vector2 = who._sticks.get(source, Vector2.ZERO)
 	if e.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:   # held: LT stands and aims, RT reaches high
-		who.hold(source, "trigger%d" % e.axis, "reach" if e.axis == JOY_AXIS_TRIGGER_RIGHT else "aim", e.axis_value > 0.5)
+		var control := "trigger%d" % e.axis
+		who.hold(source, control, "reach" if e.axis == JOY_AXIS_TRIGGER_RIGHT else "aim", e.axis_value > 0.5)
+		who.set_pull(source, control, e.axis_value)
 		if e.axis_value > 0.5:
 			_use(source)
 		return
