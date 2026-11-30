@@ -241,7 +241,7 @@ func act(p: int, action: String, echo := false) -> void:
 			elif action == "back" and ch.held == "bill":
 				ch.set_held("")   # the slip is thrown away (PRD 11)
 				game.audio.sfx("putdown")
-			elif action == "back" and ch.held == "" and game.inspected == null:
+			elif action == "back" and game.inspected == null:   # a cup or plate in hand stays there
 				game.hud.options_ui.toggle_pause()
 			elif action == "turn":
 				game.serving.turn_tap(game.stations.get(ch.target_cell()))

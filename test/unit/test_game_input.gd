@@ -370,3 +370,39 @@ func test_m_maps_to_no_action_and_never_mutes():
 	_key(KEY_M)
 	_key(KEY_M, false)
 	assert_false(AudioServer.is_bus_mute(0), "M does nothing in service")
+
+
+func _alt_key(pressed: bool) -> InputEventKey:
+	var k := InputEventKey.new()
+	k.physical_keycode = KEY_ALT
+	k.alt_pressed = pressed
+	k.pressed = pressed
+	return k
+
+
+func test_a_lost_alt_release_is_cleared_by_the_next_event_that_says_alt_is_up():
+	Input.parse_input_event(_alt_key(true))
+	await get_tree().process_frame
+	assert_true(game.controls.reaching(0), "Alt held reaches")
+	var m := InputEventMouseMotion.new()
+	m.alt_pressed = false
+	Input.parse_input_event(m)
+	await get_tree().process_frame
+	assert_false(game.controls.reaching(0), "a mouse move with Alt up lets go")
+
+
+func test_losing_window_focus_lets_go_of_reach_and_aim():
+	Input.parse_input_event(_alt_key(true))
+	await get_tree().process_frame
+	var s := InputEventKey.new()
+	s.physical_keycode = KEY_SHIFT
+	s.shift_pressed = true
+	s.alt_pressed = true
+	s.pressed = true
+	Input.parse_input_event(s)
+	await get_tree().process_frame
+	assert_true(game.controls.reaching(0))
+	assert_true(game.controls.aiming(0))
+	game.controls._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	assert_false(game.controls.reaching(0))
+	assert_false(game.controls.aiming(0))
