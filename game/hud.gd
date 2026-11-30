@@ -101,6 +101,7 @@ var screens_ui := HudScreens.new(self)   # the upgrade tree, the town book and t
 
 
 const BOARD_Y := 18.0
+const BOARD_W := 224.0   # the reputation board's width; HudButtons hangs it left of the cog
 
 
 func setup(game_) -> void:

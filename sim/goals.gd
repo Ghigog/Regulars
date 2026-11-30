@@ -1,28 +1,25 @@
 class_name Goals
 extends RefCounted
-## What a run must reach to be won, by difficulty. Easy is the five-star review; Medium adds a
-## room for 10 and 10 guests seated at once; Hard adds a reputation above 90%. A goal that is
+## What a run must reach to be won, by difficulty. Easy is the five-star review; Medium adds
+## 10 guests served in one day; Hard adds a reputation above 90%. A goal that is
 ## ticked stays ticked. A run with no goals (infinite mode) is never won. Knows nothing about
 ## the scene.
 
 const DIFFICULTIES: Array[String] = ["easy", "medium", "hard"]
 
 const STARS := "stars"
-const SEATS := "seats"
-const AT_ONCE := "at_once"
+const SERVED := "served"
 const REP := "rep"
 
 ## Goal targets. (tunable)
 const TARGET_STARS := 5
-const TARGET_SEATS := 10
-const TARGET_AT_ONCE := 10
+const TARGET_SERVED := 10
 const TARGET_REP := 90
 
-const TARGETS := {STARS: TARGET_STARS, SEATS: TARGET_SEATS, AT_ONCE: TARGET_AT_ONCE, REP: TARGET_REP}
+const TARGETS := {STARS: TARGET_STARS, SERVED: TARGET_SERVED, REP: TARGET_REP}
 const LABELS := {
 	STARS: "Get 5 stars",
-	SEATS: "Serve ten people",
-	AT_ONCE: "10 people at once in your restaurant",
+	SERVED: "Serve 10 guests in one day",
 	REP: "Reputation above 90%",
 }
 
@@ -42,9 +39,9 @@ static func goals_for(difficulty_: String) -> Array[String]:
 		"easy":
 			return [STARS]
 		"medium":
-			return [STARS, SEATS, AT_ONCE]
+			return [STARS, SERVED]
 		"hard":
-			return [STARS, SEATS, AT_ONCE, REP]
+			return [STARS, SERVED, REP]
 	return []
 
 
@@ -53,8 +50,8 @@ func goals() -> Array[String]:
 
 
 ## Record this moment's numbers; returns the goal ids ticked for the first time by this call.
-func observe(stars: float, seats: float, seated: float, reputation: float) -> Array[String]:
-	var now := {STARS: stars, SEATS: seats, AT_ONCE: seated, REP: reputation}
+func observe(stars: float, served: float, reputation: float) -> Array[String]:
+	var now := {STARS: stars, SERVED: served, REP: reputation}
 	var fresh: Array[String] = []
 	for id in goals():
 		best[id] = maxf(float(best.get(id, 0.0)), float(now[id]))
@@ -106,5 +103,6 @@ static func from_dict(d: Dictionary) -> Goals:
 			g.ticked.append(str(id))
 	var saved: Dictionary = d.get("best", {})
 	for id in saved:
-		g.best[str(id)] = float(saved[id])
+		if str(id) in TARGETS:
+			g.best[str(id)] = float(saved[id])
 	return g

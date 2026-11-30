@@ -15,20 +15,20 @@ func _init(game_: Game) -> void:
 func check() -> void:
 	if game.phase != Game.Phase.BUILD and game.phase != Game.Phase.SERVICE:
 		return
-	for id in game.goals_state.observe(_stars(), seats(), game.seat_taken.size(), game.ledger.reputation):
+	for id in game.goals_state.observe(_stars(), float(game.ledger.today.served), game.ledger.reputation):
 		_announce(id)
 
 
 ## After the receipt: the critic's stars of the night just ended count even if no frame saw them.
 func observe_review() -> void:
 	var stars := maxf(_stars(), float(game.last_day.get("review", {}).get("stars", 0)))
-	game.goals_state.observe(stars, seats(), game.seat_taken.size(), game.ledger.reputation)
+	game.goals_state.observe(stars, _served(), game.ledger.reputation)
 
 
 ## At the receipt: tick what the night's review earned, then hand the receipt what ticked today.
 func settle() -> void:
 	var stars := maxf(_stars(), float(game.last_day.get("review", {}).get("stars", 0)))
-	for id in game.goals_state.observe(stars, seats(), game.seat_taken.size(), game.ledger.reputation):
+	for id in game.goals_state.observe(stars, _served(), game.ledger.reputation):
 		_announce(id)
 	stamp_day()
 
@@ -43,14 +43,9 @@ func _stars() -> float:
 	return float(game.critic.last_review.get("stars", 0))
 
 
-## Seats at every table of the room.
-func seats() -> int:
-	var n := 0
-	for t: Dictionary in game.tables.list:
-		var lead := game.paying.table_by_number(int(t.pieces.min()))
-		if lead != null:
-			n += game.tables.seats_of(lead).size()
-	return n
+## The most guests served in a day: today's count, or the night just ended once `today` is reset.
+func _served() -> float:
+	return maxf(float(game.ledger.today.served), float(game.last_day.get("served", 0)))
 
 
 func _announce(id: String) -> void:

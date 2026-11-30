@@ -38,7 +38,7 @@ func test_medium_with_five_stars_but_too_few_seats_goes_on():
 
 func test_hard_ticks_rep_with_toast_and_wins_after_receipt():
 	game.goals_state = Goals.new("hard")
-	for id in [Goals.STARS, Goals.SEATS, Goals.AT_ONCE]:
+	for id in [Goals.STARS, Goals.SERVED]:
 		game.goals_state.ticked.append(id)
 	game.phase = Game.Phase.SERVICE
 	game.ledger.reputation = 91.0
@@ -66,12 +66,12 @@ func test_goals_ticked_in_service_reach_the_receipt():
 
 func test_goals_survive_a_save():
 	game.goals_state = Goals.new("medium")
-	game.goals_state.ticked.append_array([Goals.SEATS, Goals.AT_ONCE])
+	game.goals_state.ticked.append_array([Goals.STARS, Goals.SERVED])
 	var d := SaveGame.capture(game)
 	game.goals_state = Goals.new("easy")
 	SaveGame.restore_world(game, d)
 	assert_eq(game.goals_state.difficulty, "medium")
-	assert_eq(game.goals_state.ticked, [Goals.SEATS, Goals.AT_ONCE])
+	assert_eq(game.goals_state.ticked, [Goals.STARS, Goals.SERVED])
 
 
 func test_old_save_restores_as_easy():

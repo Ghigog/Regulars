@@ -150,3 +150,17 @@ func test_holding_aim_while_steering_still_works_through_touch():
 	assert_true(game.controls.aiming(0), "Aim is held")
 	assert_almost_eq(game.controls.move(0).x, 1.0, 0.01, "while the joystick steers")
 	assert_has(game.controls.held_ids(), "aim")
+
+
+func test_options_cog_is_the_top_right_disc_with_back_to_its_left():
+	_to_build()
+	var cog := _spec("options")
+	assert_eq(cog.centre.y, 18.0 + cog.r, "the cog is on the corner row")
+	for s: Dictionary in game.hud.buttons_ui.specs():
+		assert_true(s.centre.x <= cog.centre.x, "%s is not right of the cog" % s.id)
+		if s.id != "options":
+			assert_gt(s.centre.y, cog.centre.y, "%s is below the cog" % s.id) if s.id != "back" else null
+	_carry()
+	var back := _spec("back")
+	assert_eq(back.centre.y, cog.centre.y)
+	assert_lt(back.centre.x + back.r, cog.centre.x - cog.r, "Back sits left of the cog, not touching it")
