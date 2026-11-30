@@ -23,6 +23,7 @@ const SEAT_PIECES_ON_SALE := true
 ## What the two seating branches do, in plain words (EPIC-87).
 const FAST_WORDS := "Guests order and eat faster, tip less, and mind mess and waiting more"
 const COMFY_WORDS := "Guests order and eat more slowly, tip more, and mind mess and waiting less"
+const BEAUTY_TIER := 0.5   # share of its beauty a decor piece gains for each tier above the first
 const TIER_JOY := 0.1   # joy a decor piece gains for each tier above the first
 ## "tiers" is how many tiers are sold; "up" says what a higher tier does.
 ## A "tool" builds the room itself and is priced per tile or per wall; a "finish"
@@ -32,19 +33,19 @@ const TIER_JOY := 0.1   # joy a decor piece gains for each tier above the first
 ## many cells off it is seen at its first tier; each tier above sees one further.
 ## "theme" limits a piece to one theme's shop (none: sold in every theme).
 const BASE_ITEMS := {
-	"floor_tile": {"name": "Tiled floor", "price": 5, "level": 1, "category": "Build", "tiers": 1, "tool": true,
+	"floor_tile": {"beauty": 1, "name": "Tiled floor", "price": 5, "level": 1, "category": "Build", "tiers": 1, "tool": true,
 		"blurb": "Grows the room  $5 a tile"},
-	"floor_planks": {"name": "Plank floor", "price": 5, "level": 1, "category": "Build", "tiers": 1, "tool": true,
+	"floor_planks": {"beauty": 1, "name": "Plank floor", "price": 5, "level": 1, "category": "Build", "tiers": 1, "tool": true,
 		"blurb": "Grows the room  $5 a tile"},
-	"floor_parquet": {"name": "Parquet floor", "price": 10, "level": 2, "category": "Build", "tiers": 1, "tool": true,
+	"floor_parquet": {"beauty": 3, "name": "Parquet floor", "price": 10, "level": 2, "category": "Build", "tiers": 1, "tool": true,
 		"joy": 0.1, "blurb": "Cheers guests seated on it, a little those near  $10 a tile"},
-	"floor_marble": {"name": "Marble floor", "price": 20, "level": 3, "category": "Build", "tiers": 1, "tool": true,
+	"floor_marble": {"beauty": 8, "name": "Marble floor", "price": 20, "level": 3, "category": "Build", "tiers": 1, "tool": true,
 		"joy": 0.2, "blurb": "Delights guests seated on it, cheers those near  $20 a tile"},
-	"paint": {"name": "Sage paint", "price": 5, "level": 1, "category": "Build", "tiers": 1, "tool": true, "finish": true,
+	"paint": {"beauty": 1, "name": "Sage paint", "price": 5, "level": 1, "category": "Build", "tiers": 1, "tool": true, "finish": true,
 		"joy": 0.08, "blurb": "Cheers guests seated beside the wall  $5 a length"},
-	"paper_stripe": {"name": "Striped wallpaper", "price": 10, "level": 2, "category": "Build", "tiers": 1, "tool": true, "finish": true,
+	"paper_stripe": {"beauty": 2, "name": "Striped wallpaper", "price": 10, "level": 2, "category": "Build", "tiers": 1, "tool": true, "finish": true,
 		"joy": 0.14, "blurb": "Cheers guests seated beside the wall  $10 a length"},
-	"paper_rose": {"name": "Rose wallpaper", "price": 20, "level": 3, "category": "Build", "tiers": 1, "tool": true, "finish": true,
+	"paper_rose": {"beauty": 4, "name": "Rose wallpaper", "price": 20, "level": 3, "category": "Build", "tiers": 1, "tool": true, "finish": true,
 		"joy": 0.2, "blurb": "Delights guests seated beside the wall  $20 a length"},
 	"wall": {"name": "Wall", "price": 5, "level": 1, "category": "Build", "tiers": 1, "tool": true,
 		"blurb": "Divides the room  $5 a length"},
@@ -75,29 +76,29 @@ const BASE_ITEMS := {
 		"blurb": "A hand tool for quick spot cleaning, dirty after two. Keep it on a shelf"},
 	"robot_dock": {"name": "Robot sweeper", "price": 315, "level": 1, "category": "Kitchen", "tiers": 1,
 		"blurb": "Drifts to the nearest dirt and slowly cleans it, then docks. Anyone can trip on it"},
-	"plant": {"name": "Potted fern", "price": 20, "level": 1, "category": "Decor", "tiers": 3, "theme": "diner",
+	"plant": {"beauty": 4, "name": "Potted fern", "price": 20, "level": 1, "category": "Decor", "tiers": 3, "theme": "diner",
 		"joy": 0.2, "reach": 3, "blurb": "Cheers guests seated beside it, a little those who see it",
 		"up": "Cheers guests more, and further away"},
-	"flower_stand": {"name": "Flower stand", "price": 15, "level": 1, "category": "Decor", "tiers": 1,
+	"flower_stand": {"beauty": 3, "name": "Flower stand", "price": 15, "level": 1, "category": "Decor", "tiers": 1,
 		"joy": 0.1, "reach": 1, "blurb": "Cheers guests seated right beside it"},
-	"coat_stand": {"name": "Coat stand", "price": 20, "level": 1, "category": "Decor", "tiers": 1,
+	"coat_stand": {"beauty": 2, "name": "Coat stand", "price": 20, "level": 1, "category": "Decor", "tiers": 1,
 		"joy": 0.06, "reach": 1, "blurb": "Somewhere for the coats of guests beside it"},
-	"floor_lamp": {"name": "Floor lamp", "price": 30, "level": 2, "category": "Decor", "tiers": 1,
+	"floor_lamp": {"beauty": 5, "name": "Floor lamp", "price": 30, "level": 2, "category": "Decor", "tiers": 1,
 		"joy": 0.12, "reach": 1, "blurb": "A warm light at night. Cheers guests beside it"},
-	"gumball": {"name": "Gumball machine", "price": 45, "level": 2, "category": "Decor", "tiers": 1, "theme": "diner",
+	"gumball": {"beauty": 8, "name": "Gumball machine", "price": 45, "level": 2, "category": "Decor", "tiers": 1, "theme": "diner",
 		"joy": 0.15, "reach": 2, "blurb": "Cheers guests beside it, a little those near"},
-	"jukebox": {"name": "Jukebox", "price": 120, "level": 4, "category": "Decor", "tiers": 3, "theme": "diner",
+	"jukebox": {"beauty": 25, "name": "Jukebox", "price": 120, "level": 4, "category": "Decor", "tiers": 3, "theme": "diner",
 		"joy": 0.25, "reach": 4, "blurb": "The diner's showpiece. Cheers guests across the room",
 		"up": "Cheers guests more, and further away"},
-	"palm": {"name": "Potted palm", "price": 20, "level": 1, "category": "Decor", "tiers": 3, "theme": "seaside",
+	"palm": {"beauty": 4, "name": "Potted palm", "price": 20, "level": 1, "category": "Decor", "tiers": 3, "theme": "seaside",
 		"joy": 0.2, "reach": 3, "blurb": "Cheers guests seated beside it, a little those who see it",
 		"up": "Cheers guests more, and further away"},
-	"lantern": {"name": "Ship's lantern", "price": 45, "level": 2, "category": "Decor", "tiers": 1, "theme": "seaside",
+	"lantern": {"beauty": 8, "name": "Ship's lantern", "price": 45, "level": 2, "category": "Decor", "tiers": 1, "theme": "seaside",
 		"joy": 0.15, "reach": 2, "blurb": "Cheers guests beside it, a little those near"},
-	"aquarium": {"name": "Aquarium", "price": 120, "level": 4, "category": "Decor", "tiers": 3, "theme": "seaside",
+	"aquarium": {"beauty": 25, "name": "Aquarium", "price": 120, "level": 4, "category": "Decor", "tiers": 3, "theme": "seaside",
 		"joy": 0.25, "reach": 4, "blurb": "The seaside's showpiece. Cheers guests across the room",
 		"up": "Cheers guests more, and further away"},
-	"rug": {"name": "Woven rug", "price": 25, "level": 1, "category": "Decor", "tiers": 1,
+	"rug": {"beauty": 4, "name": "Woven rug", "price": 25, "level": 1, "category": "Decor", "tiers": 1,
 		"joy": 0.15, "blurb": "Cheers guests seated on it, a little those near"},
 	"table": {"name": "Table", "price": 20, "level": 1, "category": "Dining", "tiers": 1,
 		"blurb": "One tile of table. Tiles that touch make one table; chairs beside it seat guests"},
@@ -431,8 +432,25 @@ static func level_of(id: String, tier := 1) -> int:
 	return int(ITEMS[id].level) + tier - 1
 
 
+## What this piece adds to the restaurant's beauty (see Beauty): per piece for decor, per
+## tile for a floor, per wall length for a finish. Each tier above the first adds half again.
+static func beauty_of(id: String, tier := 1) -> int:
+	if not ITEMS.has(id):
+		return 0
+	var base := int(ITEMS[id].get("beauty", 0))
+	return base + roundi(base * BEAUTY_TIER * (tier - 1))
+
+
+## The shop blurb; a decor or build piece that adds beauty ends its wording with "+N beauty",
+## ahead of any price note (the "  $10 a tile" part).
 static func blurb_of(id: String, tier := 1) -> String:
-	return ITEMS[id].up if tier > 1 else ITEMS[id].blurb
+	var text: String = ITEMS[id].up if tier > 1 else ITEMS[id].blurb
+	var n := beauty_of(id, tier)
+	if n <= 0 or ITEMS[id].category not in ["Decor", "Build"]:
+		return text
+	var at := text.find("  $")
+	var tag := ". +%d beauty" % n
+	return text + tag if at < 0 else text.substr(0, at) + tag + text.substr(at)
 
 
 func can_buy(id: String, money: int, level: int, tier := 1) -> bool:
