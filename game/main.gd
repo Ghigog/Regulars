@@ -562,8 +562,10 @@ func _update_cursor(ch: Player = null) -> void:
 		action = room_edit.build_action(ch) if phase == Phase.BUILD else day.door_action(ch)
 		if action in ["Open up", "Close early"] and ready_chefs.has(ch):
 			action = "Not ready"   # co-op: using the card again takes their ready back
-		var p := DOORWAY + Vector3(0, 2.9, 0)
-		if action == "Take out rubbish":   # the bag's target is the outside bin, not the door
+		var p := DOORWAY + Vector3(0, 2.9, 0)   # a door action; with none, a Reach chip re-anchors below
+		if action == "":
+			p = Vector3.INF
+		elif action == "Take out rubbish":   # the bag's target is the outside bin, not the door
 			p = Scenery.outside_bin_at() + Vector3(0, 1.6, 0)
 		elif action == "Write menu":
 			p = menu_board.global_position + Vector3(0, 1.0, 0)
@@ -578,7 +580,10 @@ func _update_cursor(ch: Player = null) -> void:
 			action = "%s %s" % [action, card.lift_name(ch)]
 		elif action == "Use desk":
 			p = desk.desk_in_front(ch).position + Vector3(0, 1.9, 0)
-		at = cam.unproject_position(p)
+		if p == Vector3.INF and ch.hand.is_empty() and ch.held != "rubbish_bag" and card.reach_action(ch) != "":
+			# nothing to do below: the Reach chip alone hangs over the shelf it reaches
+			p = Grid.center(card.reach_cell(ch)) + Vector3(0, BuildStations.HIGH_Y0 + 0.9, 0)
+		at = cam.unproject_position(p) if p != Vector3.INF else Vector2.ZERO
 	var ready := true   # a piece held over a spot that refuses it: the bubble is dimmed
 	if phase == Phase.BUILD and not ch.hand.is_empty() and not Catalog.is_build_tool(ch.hand.id) and room_edit._hover_point(ch) != Vector3.INF:
 		ready = placing.place_refusal(placing.snap(room_edit._hover_point(ch), ch), ch) == ""
