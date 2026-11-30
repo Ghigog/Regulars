@@ -152,6 +152,7 @@ static func capture(g: Node3D) -> Dictionary:
 		"version": VERSION,
 		"seat_pieces": true,
 		"endless": g.endless,
+		"goals": g.goals_state.to_dict(),
 		"theme": Scenery.theme_id,
 		"price_mult": g.price_mult,
 		"price_grade": g.price_grade,
@@ -247,6 +248,12 @@ static func _renamed(v: Variant) -> Variant:
 static func restore_world(g: Node3D, d: Dictionary) -> void:
 	_potato_to_fries(d)
 	g.endless = bool(d.get("endless", false))
+	if d.get("goals") is Dictionary:
+		g.goals_state = Goals.from_dict(d.goals)
+	else:   # an old save: Easy, stars ticked only if already earned
+		g.goals_state = Goals.new("easy")
+		g.goals_state.observe(float(d.get("critic", {}).get("last_review", {}).get("stars", 0)), 0, 0, 0)
+	Game._difficulty = g.goals_state.difficulty
 	g.price_mult = float(d.get("price_mult", 1.0))
 	g.price_grade = str(d.get("price_grade", "Plain"))
 	_put(g.ledger, LEDGER, d.ledger)

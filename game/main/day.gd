@@ -362,6 +362,7 @@ func _end_day() -> void:
 	inspect(null)
 	var unordered := game.menu_stock.unordered_nudges()
 	game.last_day = game.ledger.end_day()
+	game.goals.stamp_day()
 	if not unordered.is_empty():
 		game.last_day["unordered"] = unordered
 	if not game._critic_rated.is_empty():   # the paper prints the review with tonight's receipt
@@ -446,6 +447,7 @@ func play_again() -> void:
 
 
 func restart() -> void:
+	Game._difficulty_picked = false
 	Game._theme_picked = false   # a new run: the theme card comes up again
 	Game._kept_seats = game.controls.seats.duplicate()   # whoever is seated stays seated
 	game.get_tree().reload_current_scene()

@@ -156,11 +156,14 @@ var flyers_out := false          # bought tonight, spent on tomorrow's crowd
 var first_night := true          # open on the night before day 1, in the build phase (tests and demos skip it)
 static var _title_seen := false  # the title shows once a launch; starting over skips it
 static var _resume_data := {}  # a saved game being loaded: read by _ready of the reloaded scene
+static var _difficulty := "easy"   # this run's difficulty, kept over a scene reload
+static var _difficulty_picked := false   # chosen this run; cleared so the card shows again
 static var _theme_picked := false  # this run's theme is chosen; starting over asks again
 var save_path := SaveGame.PATH   # the saved game, written at the start of each night
 var theme_path := "user://regulars_theme.cfg"   # the last theme picked, preselected next time
 var allow_quit := true           # tests turn this off to check Quit without leaving
 var quit_asked := false
+var goals_state := Goals.new()   # what this run must reach to be won
 var endless := false             # kept playing after the critic's five stars: no second win
 var won_pending := false         # the FIVE STARS card is up and the run has not ended yet
 var shopper: Player              # the chef whose player opened the shop; they stand still while it is open
@@ -214,6 +217,7 @@ var world := GameWorld.new(self)   # the room: scenery, layout, stations, walls,
 var audio := GameAudio.new(self)   # sound, music, shake, daylight and popups
 var tidy := GameTidy.new(self)   # nightfall: plates back to the rack, food into the bin
 var day := GameDay.new(self)   # the day: start, critic booking, door card, end of day
+var goals := GameGoals.new(self)   # ticking the run's goals, the difficulty pick
 var session := GameSession.new(self)   # night zero, saving, title, themes and the shop
 var upgrades := GameUpgrades.new(self)   # upgrade tree buys and the lifted piece's strip
 var card := GameCard.new(self)   # the storage card on a piece at night
@@ -465,6 +469,7 @@ func step(delta: float) -> void:
 # ---------------------------------------------------------------- input & frame
 
 func _process(delta: float) -> void:
+	goals.check()
 	BuildFood.menu = menu.items   # loose stacks draw in the order of the item they are heading for
 	for p in chefs.size():
 		var ch := chefs[p]
