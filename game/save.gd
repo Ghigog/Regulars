@@ -160,6 +160,7 @@ static func capture(g: Node3D) -> Dictionary:
 		"plan": _take(g.plan, ["floors", "built", "openings", "finishes", "windows"]),
 		"pieces": pieces,
 		"stock": stock,
+		"floor_boxes": g.kitchen.floor_boxes.duplicate(),
 		"screens": screens,
 		"rugs": rugs,
 		"treat_laid": g.treat_laid.duplicate(true),
@@ -263,6 +264,12 @@ static func restore_world(g: Node3D, d: Dictionary) -> void:
 				held[layer] = boxes
 		g.kitchen.give_stock(c, held)
 		g.world._show_boxes(c)
+	for c: Vector2i in g.world.floor_crates.keys():
+		g.kitchen.floor_boxes.erase(c)
+		g.world.show_floor_box(c)
+	for c: Vector2i in d.get("floor_boxes", {}):
+		g.kitchen.floor_boxes[c] = d.floor_boxes[c]
+		g.world.show_floor_box(c)
 	g.treat_laid = d.treat_laid.duplicate(true)
 	g.treat_off = d.treat_off.duplicate(true)
 	g.flyers_out = bool(d.flyers_out)

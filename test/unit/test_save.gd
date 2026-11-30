@@ -306,3 +306,14 @@ func test_an_old_save_with_potato_fries_loads_as_fries():
 	assert_eq(other.town.people[0].likes, ["fries"])
 	assert_eq(other.town.people[0].dislikes, ["fries", "soda"])
 	assert_eq(other.town.people.size(), game.town.people.size())
+
+
+func test_a_box_on_the_floor_survives_a_save():
+	game.kitchen.put_floor_box(Vector2i(6, 6), "box_patty")
+	var data := SaveGame.capture(game)
+	var other = load("res://game/main.tscn").instantiate()
+	other._resume_data = data
+	add_child_autofree(other)
+	other.set_process(false)
+	assert_eq(other.kitchen.floor_boxes, {Vector2i(6, 6): "box_patty"})
+	assert_true(other.world.floor_crates.has(Vector2i(6, 6)))
