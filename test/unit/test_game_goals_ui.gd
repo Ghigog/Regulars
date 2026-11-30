@@ -23,12 +23,12 @@ func _texts() -> Array[String]:
 func test_medium_card_reads_progress_and_a_tick():
 	game.goals_state = Goals.new("medium")
 	game.goals_state.ticked.append(Goals.STARS)
-	game.goals_state.best = {Goals.STARS: 5.0, Goals.SEATS: 7.0, Goals.AT_ONCE: 6.0}
+	game.goals_state.best = {Goals.STARS: 5.0, Goals.SERVED: 6.0}
 	game.phase = Game.Phase.BUILD
 	game.hud.hints_ui.show_build()
 	game.hud.update_status()
 	assert_not_null(game.hud.goals_ui.card)
-	assert_eq(_texts(), ["Stars 5/5", "Seats 7/10", "Most at once 6/10"] as Array[String])
+	assert_eq(_texts(), ["Stars 5/5", "Served today 6/10"] as Array[String])
 	assert_true(game.hud.goals_ui.rows()[0].done)
 	assert_false(game.hud.goals_ui.rows()[1].done)
 
@@ -44,7 +44,7 @@ func test_card_is_rebuilt_only_when_a_value_changes_and_goes_with_the_build_bar(
 	var first = game.hud.goals_ui.card
 	game.hud.update_status()
 	assert_eq(game.hud.goals_ui.card, first)
-	game.goals_state.best[Goals.SEATS] = 8.0
+	game.goals_state.best[Goals.SERVED] = 8.0
 	game.hud.update_status()
 	assert_ne(game.hud.goals_ui.card, first)
 	game.hud.hide_build()
@@ -53,18 +53,18 @@ func test_card_is_rebuilt_only_when_a_value_changes_and_goes_with_the_build_bar(
 
 func test_receipt_stamps_only_goals_ticked_today():
 	game.goals_state = Goals.new("medium")
-	game.goals_state.ticked.append(Goals.SEATS)   # ticked on an earlier day
+	game.goals_state.ticked.append(Goals.STARS)   # ticked on an earlier day
 	game.phase = Game.Phase.SERVICE
-	game.goals_state.best[Goals.AT_ONCE] = 9.0
+	game.goals_state.best[Goals.SERVED] = 9.0
 	game.goals.today.clear()
-	game.goals_state.ticked.append(Goals.AT_ONCE)
-	game.goals._announce(Goals.AT_ONCE)
+	game.goals_state.ticked.append(Goals.SERVED)
+	game.goals._announce(Goals.SERVED)
 	game.day._end_day()
-	assert_eq(game.last_day.goals, [Goals.AT_ONCE])
+	assert_eq(game.last_day.goals, [Goals.SERVED])
 	var found := []
 	_collect(game.hud.center, found)
-	assert_eq(found.filter(func(t): return t == HudGoals.NAMES[Goals.AT_ONCE]).size(), 1)
-	assert_false(HudGoals.NAMES[Goals.SEATS] in found)
+	assert_eq(found.filter(func(t): return t == HudGoals.NAMES[Goals.SERVED]).size(), 1)
+	assert_false(HudGoals.NAMES[Goals.STARS] in found)
 	assert_true(game.goals.today.is_empty())
 
 

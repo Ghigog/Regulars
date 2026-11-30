@@ -4,7 +4,7 @@ extends RefCounted
 ## ("Seats 7/10") or a tick once met. Hung under the reputation board, clear of the calendar,
 ## money tag and toast. Rebuilt only when a number changes.
 
-const NAMES := {Goals.STARS: "Stars", Goals.SEATS: "Seats", Goals.AT_ONCE: "Most at once", Goals.REP: "Reputation"}
+const NAMES := {Goals.STARS: "Stars", Goals.SERVED: "Served today", Goals.REP: "Reputation"}
 const TEXT := 20
 const TOP := 160.0   # where the guest card hangs, under the board
 

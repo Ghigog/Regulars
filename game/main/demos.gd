@@ -347,7 +347,7 @@ func _apply_demo(demo: String) -> void:
 	elif demo == "won":   # shoot at 2 for the receipt, 7 for the card; a Hard win: a town nudged to a B and a 5-star review
 		game.best_path = "user://regulars_best_demo.json"
 		game.goals_state = Goals.new("hard")
-		game.goals_state.observe(0.0, 10.0, 10.0, 95.0)   # the room, the crowd and the reputation are already met; the review is last
+		game.goals_state.observe(0.0, 10.0, 95.0)   # the day's guests and the reputation are already met; the review is last
 		game.ledger.day = 9
 		game.ledger.record_sale(Game.DEMO_BILL, 5)
 		for i in game.town.people.size():
@@ -448,10 +448,10 @@ func _apply_demo(demo: String) -> void:
 		game.ledger.money = 300
 		game.arrivals.clear()
 		game.get_tree().create_timer(1.0).timeout.connect(_demo_counters)
-	elif demo == "goals":  # EPIC-159: a Hard build night, stars and seats ticked, the rest part-way; shoot at 4
+	elif demo == "goals":  # EPIC-159: a Hard build night, stars and served ticked, the rest part-way; shoot at 4
 		game.goals_state = Goals.new("hard")
-		game.goals_state.ticked.append_array([Goals.STARS, Goals.SEATS])
-		game.goals_state.best = {Goals.STARS: 5.0, Goals.SEATS: 10.0, Goals.AT_ONCE: 6.0, Goals.REP: 84.0}
+		game.goals_state.ticked.append_array([Goals.STARS, Goals.SERVED])
+		game.goals_state.best = {Goals.STARS: 5.0, Goals.SERVED: 10.0, Goals.REP: 84.0}
 		game.ledger.record_sale(Game.DEMO_BILL, 5)
 		game.arrivals.clear()
 		game.get_tree().create_timer(1.0).timeout.connect(game.session.open_build)

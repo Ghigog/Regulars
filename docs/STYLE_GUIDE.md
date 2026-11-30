@@ -57,6 +57,8 @@ Implementers should follow these, not the individual drawings.
 
 ## As built
 
+- Options cog (T-149): the cog sits in the top-right corner row (centre `(x, 18 + r)`), Back directly left of it, so nothing hangs into the goals card. The reputation board hangs left of the cog (`HudButtons.update` sets its offsets from the cog's left edge, 224 px wide) so the cog never covers REPUTATION or the meter.
+
 - Difficulty card (T-148): the "How hard?" card is laid out in columns, not rows: Easy, Medium and Hard are equal-width, equal-height coral buttons side by side (name over goals, centred, wrapped), Back full width below. The card widens past its 360 px minimum to fit them, never past the viewport; under 600 px wide the text drops from 20 to 15. The framed pointer goes round the selected column; Left/Right move between them.
 
 - Thought bubbles (T-141): a waiting guest's order shows as a row of bubbles, one per unserved item, instead of sheet 13's single-icon bubble, so the side and drink are seen before the main is served.
