@@ -324,3 +324,10 @@ func test_specialists_do_only_their_one_job():
 	assert_eq(Kitchen.jobs_of("char_grill"), {"grill": Kitchen.SPECIALIST})
 	assert_eq(Kitchen.jobs_of("fryer"), {"fry": Kitchen.SPECIALIST})
 	assert_eq(Kitchen.jobs_of("pot"), {"boil": Kitchen.SPECIALIST})
+
+
+func test_fit_of_is_empty_for_a_piece_with_no_node():
+	assert_eq(Kitchen.fit_of(""), "")
+	assert_eq(Kitchen.fit_of("not_a_node"), "")
+	assert_eq(Kitchen.fit_of("board"), "top")
+	assert_false(Kitchen.grows_from_counter(""))
