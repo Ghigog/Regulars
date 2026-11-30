@@ -125,6 +125,7 @@ func _demo_mop_line() -> void:
 
 
 ## Dev aid for screenshots: REGULARS_DEMO=cook or =summary jumps to that moment.
+## Demos "title", "picker" and "difficulty" (the title, theme and difficulty cards) open in Game._ready, not here.
 func _apply_demo(demo: String) -> void:
 	if demo == "cook":   # a patty on the grill, the chef with a plate for it
 		game.world.find_station("stove").set_item("raw:" + GameWorld.fixed_main().grill)
