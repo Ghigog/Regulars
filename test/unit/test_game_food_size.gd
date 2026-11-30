@@ -1,5 +1,6 @@
 extends "res://test/helpers/game_case.gd"
-## Every loose item is drawn one size, BuildFood.SPAN of a cell, wherever it sits.
+## Every loose item is drawn at BuildFood.ITEM_SCALE, so a plate is 0.46 of a cell wherever it sits
+## and nothing rescales when it is plated or picked up.
 
 const TOL := 0.08
 
@@ -19,67 +20,99 @@ func _span(n: Node3D) -> float:
 
 
 func _counter() -> Station:
-	var st: Station = game.world.add_station("counter", Vector2i(3, 3))
-	return st
+	return game.world.add_station("counter", Vector2i(3, 3))
 
 
-func test_a_patty_on_a_counter_spans_the_shared_size() -> void:
-	var st := _counter()
-	st.set_item("raw:patty")
-	_step_tweens(0.4)
-	assert_almost_eq(_span(st._item_node), BuildFood.SPAN, TOL)
-
-
-func test_a_plated_burger_on_a_counter_spans_the_shared_size() -> void:
-	var st := _counter()
-	var d := Dish.make(Dish.PLATE)
-	d = Dish.stack("prep:patty", 1.0, "prep:bun", 1.0)
+func _plated(top: String) -> Dish:
+	var d := Dish.stack("prep:patty", 1.0, "prep:bun", 1.0) if top == "burger" else Dish.make(Dish.PLATE)
 	d.vessel = Dish.PLATE
-	st.set_dish(d)
-	_step_tweens(0.4)
-	assert_almost_eq(_span(st._item_node), BuildFood.SPAN, TOL)
+	return d
 
 
-func test_a_cup_and_a_drink_on_a_counter_span_the_shared_size() -> void:
+func test_a_plate_is_46_hundredths_wide_on_a_counter_in_hands_and_on_a_table() -> void:
 	var st := _counter()
-	st.set_dish(Dish.make(Dish.CUP))
+	st.set_dish(Dish.make(Dish.PLATE))
 	_step_tweens(0.4)
-	assert_almost_eq(_span(st._item_node), BuildFood.SPAN, TOL, "empty cup")
-	var d := Dish.make(Dish.CUP)
-	d.ings = ["cola"]
-	d.qs = [1.0]
-	st.set_dish(d)
-	_step_tweens(0.4)
-	assert_almost_eq(_span(st._item_node), BuildFood.SPAN, TOL, "filled drink")
+	assert_almost_eq(_span(st._item_node), 0.46, 0.01, "counter")
+	var held := BuildFood.carried([Dish.make(Dish.PLATE)], false)
+	add_child_autofree(held)
+	assert_almost_eq(_span(held.get_child(0)), 0.46, 0.01 * 2.0 + 0.04, "hands (tipped)")
+	var t := Tray.new()
+	t.assign(-1, [{"course": "main", "ingredients": ["patty", "bun"]}])
+	t.lines[0].have[0] = 1.0
+	t.lines[0].have[1] = 1.0
+	var m := BuildFood.meal(t)
+	add_child_autofree(m)
+	var plate: Node3D = m.get_child(0)
+	var plate_mesh := plate.get_child(0) as MeshInstance3D
+	var bb := plate_mesh.mesh.get_aabb()
+	assert_almost_eq(bb.size.x * plate_mesh.global_transform.basis.get_scale().x, 0.46, 0.01, "table")
 
 
-func test_the_same_patty_is_the_same_size_held_and_on_a_table() -> void:
-	game.player.set_held("raw:patty")
+func test_a_loose_patty_matches_the_patty_on_a_plate() -> void:
+	var st := _counter()
+	st.set_item("prep:patty")
+	_step_tweens(0.4)
+	var loose := _span(st._item_node)
+	var on_plate := _counter()
+	var d := Dish.stack("prep:patty", 1.0, "prep:bun", 1.0)
+	d.vessel = Dish.PLATE
+	assert_gt(loose, 0.2)
+	assert_almost_eq(st._item_node.scale.x, BuildFood.ITEM_SCALE, 0.001)
+	on_plate.set_dish(d)
+	_step_tweens(0.4)
+	assert_almost_eq(on_plate._item_node.scale.x, st._item_node.scale.x, 0.001, "no rescale when plated")
+
+
+func test_a_cup_is_small_next_to_the_chef() -> void:
+	game.player.set_held("dishes", 1.0, [Dish.make(Dish.CUP)])
 	_step_tweens(0.4)
 	game.player.move(Vector2.ZERO, 0.016)
-	var held := _span(game.player._held_node)
-	assert_almost_eq(held, BuildFood.SPAN, TOL)
-	var g: Guest = game.seating.spawn_guest(0)
-	_run(12.0)
-	g._set_meal("raw:patty", 1.0)
-	assert_almost_eq(_span(g._meal), held, TOL)   # held is tipped 25 degrees to the camera
+	var cup: Node3D = game.player._held_node.get_child(0)
+	var box := AABB()
+	var first := true
+	for m: Node in cup.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		var b := mi.global_transform * mi.mesh.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	assert_lt(box.size.x, 0.3, "narrower than the chest")
+	assert_lt(box.size.y, 0.5, "well under the chef's height")
 
 
-func test_a_sponge_is_the_same_size_on_a_counter_and_in_the_hands() -> void:
-	var st := _counter()
-	st.set_item("tool:sponge", 1.0)
-	_step_tweens(0.4)
+func test_every_hand_tool_fits_the_chefs_shoulders() -> void:
+	for kind in ["tool:sponge", "tool:scourer", "tool:grease_scraper", "tool:spill_kit", "bill", "raw:patty"]:
+		game.player.set_held(kind)
+		_step_tweens(0.4)
+		game.player.move(Vector2.ZERO, 0.016)
+		var b := AABB()
+		var first := true
+		for m: Node in game.player._held_node.find_children("*", "MeshInstance3D", true, false):
+			var mi := m as MeshInstance3D
+			var mb := mi.global_transform * mi.mesh.get_aabb()
+			b = mb if first else b.merge(mb)
+			first = false
+		assert_lt(b.size.x, 0.58, kind + " fits across the shoulders")
+
+
+func test_a_held_item_keeps_its_basis_relative_to_the_body_whatever_way_the_chef_faces() -> void:
 	game.player.set_held("tool:sponge")
 	_step_tweens(0.4)
-	game.player.move(Vector2.ZERO, 0.016)
-	assert_almost_eq(_span(st._item_node), BuildFood.SPAN, TOL)
-	assert_almost_eq(_span(game.player._held_node), _span(st._item_node), 0.15)   # tipped 25 degrees to the camera
+	var seen := []
+	for dir in [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]:
+		for i in 60:
+			game.player.move(dir, 0.016)
+		game.player.move(Vector2.ZERO, 0.016)
+		var rel: Basis = game.player._body.global_basis.inverse() * game.player._held_node.global_basis
+		seen.append(rel)
+	for i in range(1, 4):
+		assert_true(seen[i].is_equal_approx(seen[0]), "direction %d" % i)
 
 
 func test_the_pop_starts_at_four_tenths_of_full_size() -> void:
 	var st := _counter()
 	st.set_item("raw:patty")
-	var full := BuildFood.item_fit(st._item_node, "raw:patty", st._shown_look)
+	var full := BuildFood.item_fit("raw:patty")
 	assert_almost_eq(st._item_node.scale.x, 0.4 * full, 0.001)
 	game.player.set_held("raw:patty")
 	assert_almost_eq(game.player._held_size, 0.4, 0.001)
@@ -116,6 +149,12 @@ func test_two_carried_dishes_overlap_by_less_than_a_third_of_their_width() -> vo
 	var overlap := a.intersection(b)
 	assert_gt(overlap.size.x, 0.0, "slightly overlapped")
 	assert_lt(overlap.size.x, a.size.x / 3.0)
+
+
+func test_two_carried_plates_sit_one_over_each_mitten() -> void:
+	var c := BuildFood.carried(_plates(2), false)
+	assert_almost_eq(c.get_child(1).position.x - c.get_child(0).position.x, 0.34, 0.001)
+	c.free()
 
 
 func test_a_tray_of_four_keeps_every_dish_on_the_board() -> void:

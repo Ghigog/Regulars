@@ -162,7 +162,7 @@ func show_home(home: Station) -> void:
 			# Centred in the cell (x = 0, z = 0): on the shelf's plank, or on the cabinet's cornice.
 			var y: float = BuildStations.HIGH_Y0 + (0.93 if home.node == "cabinet" else 0.145)
 			var t := BuildClean.hand_tool(n, home.kit_tool, clean)
-			t.scale = Vector3.ONE * BuildFood.fit(t, "tool:" + home.kit_tool)
+			t.scale = Vector3.ONE * BuildFood.ITEM_SCALE
 			t.position = Vector3(0, y, 0)
 
 

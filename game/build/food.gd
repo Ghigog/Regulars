@@ -4,12 +4,16 @@ extends RefCounted
 ## ingredient raw, prepped or burnt; plates, cups, stacks, trays and anything carried.
 
 
-## How wide every loose item in play is drawn, in cells (1 m, see sim/grid.gd): food, plates,
-## cups and hand tools on a station, in a chef's hands, on a table, in a sink or in flight.
-## Realism is dropped on purpose so a carried item reads at a glance. Stations, furniture,
-## pegs, stacks and racks keep their modelled size (`item()` and `dish()` return that).
+## The one scale every loose item in play is drawn at: food, plates, cups and hand tools on a
+## station, in a chef's hands, on a table, in a sink or in flight. It is chosen so a serving
+## plate (modelled 0.37 wide) is PLATE_WIDTH of a cell, the main plate of a table setting; every
+## other item keeps its modelled size relative to the plate, so nothing rescales on a plate.
+## Stations, furniture, pegs, stacks and racks keep their modelled size.
+const PLATE_WIDTH := 0.46
+const ITEM_SCALE := PLATE_WIDTH / 0.37
+## The width a meal's piece is fitted to before its course's width applies (meal(), menu screen).
 const SPAN := 0.75
-## A held mop is not fitted to a footprint (its pole would shrink it): it is grown by this
+## A held mop is not scaled like a carried item (its pole would shrink it): it is grown by this
 ## much so its head spans about SPAN.
 const MOP_SIZE := 1.8
 const MOPS := ["tool:mop", "tool:sponge_mop", "tool:flat_mop", "tool:wringer_mop", "tool:scrubber", "tool:cleaner_mop", "tool:strong_mop"]
@@ -48,9 +52,9 @@ static func _reach(n: Node3D, xf: Transform3D, box: Array) -> void:
 		_reach(c, cx, box)
 
 
-## The scale a loose item of `kind` (made by `item()`) is drawn at: fitted, except a mop.
-static func item_fit(n: Node3D, kind: String, look := "") -> float:
-	return MOP_SIZE if kind in MOPS else fit(n, kind + "|" + look)
+## The scale a loose item of `kind` (made by `item()`) is drawn at: ITEM_SCALE, except a mop.
+static func item_fit(kind: String) -> float:
+	return MOP_SIZE if kind in MOPS else ITEM_SCALE
 
 
 ## The five patty looks from sheet 9: raw, nearly, perfect, dry, burnt.
@@ -564,29 +568,31 @@ static func dish(d: Dish, items: Array = []) -> Node3D:
 
 ## How far carried dishes are tipped to the camera over the 25 degree held tilt, in degrees.
 const CARRY_TIP := 14.0
-## Carried dishes: centres this far apart across (two overlap by 0.1 of a cell), and for a
-## tray this far apart front to back. The tray board is grown to hold the four of them.
-const CARRY_GAP := SPAN - 0.1
-const TRAY_ROW := 0.55
-const TRAY_BOARD := Vector2(CARRY_GAP + SPAN + 0.12, TRAY_ROW + SPAN + 0.12)
+## Carried dishes: two in the hands sit one over each mitten (the carry hands are 0.34 apart,
+## see Peg `_hand_target`). On a tray the dishes are a plate and a hair apart, across (TRAY_GAP)
+## and front to back (TRAY_ROW), and the board is grown 0.1 round the four of them.
+const CARRY_GAP := 0.34
+const TRAY_GAP := PLATE_WIDTH + 0.04
+const TRAY_ROW := TRAY_GAP
+const TRAY_BOARD := Vector2(TRAY_GAP + PLATE_WIDTH + 0.1, TRAY_ROW + PLATE_WIDTH + 0.1)
 
 
 ## Several dishes carried: side by side in the hands, slightly overlapped, tipped toward the
 ## camera and low in front of the chef so the face stays clear; or on a tray (`on_tray`) two by two.
 static func carried(dishes: Array, on_tray: bool) -> Node3D:
 	var n := Node3D.new()
-	var h := CARRY_GAP / 2.0
+	var h := (TRAY_GAP if on_tray else CARRY_GAP) / 2.0
 	var spots := [Vector3(-h, 0.0, 0.0), Vector3(h, 0.0, 0.0), Vector3(-h, 0.0, -TRAY_ROW), Vector3(h, 0.0, -TRAY_ROW)] \
-		if on_tray else [Vector3(-h, -0.12, 0.12), Vector3(h, -0.12, 0.12)]
+		if on_tray else [Vector3(-h, 0.0, 0.0), Vector3(h, 0.0, 0.0)]
 	if on_tray:
 		_tray_board(n, TRAY_BOARD)
 		for s in spots.size():
 			spots[s] += Vector3(0, 0.035, TRAY_ROW / 2.0)
-	var tip := Basis(Vector3(1, 0, -1).normalized(), deg_to_rad(0.0 if on_tray else CARRY_TIP))
+	var tip := Basis(Vector3.RIGHT, deg_to_rad(0.0 if on_tray else CARRY_TIP))
 	for i in dishes.size():
 		var d := dish(dishes[i])
 		d.position = spots[mini(i, spots.size() - 1)]
-		d.basis = tip.scaled(Vector3.ONE * fit(d))
+		d.basis = tip.scaled(Vector3.ONE * ITEM_SCALE)
 		n.add_child(d)
 	return n
 
@@ -705,10 +711,10 @@ static func item(kind: String, quality := 1.0, look := "", marinated := false) -
 			Build.box(n, Vector3(0.02, 0.2, 0), Vector3(0.014, 0.14, 0.014), Build.PAPER).rotation.z = 0.35
 		"tool:mop", "tool:sponge_mop", "tool:flat_mop", "tool:wringer_mop", "tool:scrubber", "tool:cleaner_mop", "tool:strong_mop":
 			# Held out at the side, head on the floor, the pole leaning out (PRD 9.4). Held
-			# items are tipped 25 degrees to the camera (Player.move); a pole stands back
+			# items are tipped 25 degrees to the front (Player.HELD_TILT); a pole stands back
 			# up so it reads at full length, leaning out a little. The scrubber is pushed.
 			var m := BuildClean.mop(n, quality, kind.trim_prefix("tool:"))
-			m.basis = Basis(Vector3(1, 0, -1).normalized(), deg_to_rad(-25.0)) * Basis(Vector3(0, 0, 1), -0.2)
+			m.basis = Basis(Vector3.RIGHT, deg_to_rad(-Player.HELD_TILT)) * Basis(Vector3(0, 0, 1), -0.2)
 			m.position = Vector3(0.45, -0.55, 0.1)
 			if kind == "tool:scrubber":
 				m.position = Vector3(0.5, -0.55, 0.35)

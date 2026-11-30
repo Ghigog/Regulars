@@ -101,7 +101,7 @@ func _fly(m: Dictionary, to: Variant, delay: float) -> void:
 		piece = BuildFood.carried([Dish.make(Dish.CUP if m.kind == "cups" else Dish.PLATE)], false)
 	piece.top_level = true
 	if food:
-		piece.scale = Vector3.ONE * BuildFood.item_fit(piece, "raw:patty" if m.look == "dish" else str(m.look))
+		piece.scale = Vector3.ONE * BuildFood.item_fit("raw:patty" if m.look == "dish" else str(m.look))
 	piece.visible = false
 	game.add_child(piece)
 	var from: Vector3 = m.from + Vector3(0, 0.9, 0)

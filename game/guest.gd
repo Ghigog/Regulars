@@ -343,7 +343,7 @@ func _set_meal(kind: String, quality: float) -> void:
 	_meal.position = to_table * 0.5 + Vector3(0, 0.74, 0)
 	_meal.rotation.y = atan2(to_table.x, to_table.z)
 	if not kind.begins_with("tray"):
-		_meal.scale = Vector3.ONE * BuildFood.item_fit(_meal, kind)   # a meal is fitted piece by piece
+		_meal.scale = Vector3.ONE * BuildFood.item_fit(kind)
 	add_child(_meal)
 
 
