@@ -15,14 +15,14 @@ static func sink_load(n: Node3D, plates: int, cups: int, piled: bool) -> void:
 		p.name = "dirty_plate"
 		p.position = Vector3(-0.2 + i * 0.1, 0.95 + 0.01 * i, 0.06)
 		p.rotation = Vector3(0.0, 0.0, -1.15)
-		p.scale = Vector3.ONE * BuildFood.item_fit(p, "dirty_plate")
+		p.scale = Vector3.ONE * BuildFood.item_fit("dirty_plate")
 		n.add_child(p, true)
 	# Cups stand upright at the right-hand end of the basin, straw and rim clear of the foam.
 	for i in shown_cups:
 		var c := BuildFood.item("dirty_cup")
 		c.name = "dirty_cup"
 		c.position = Vector3(0.22 - (i % 2) * 0.1, 0.95 + (0.1 if piled else 0.0), 0.0 + (i / 2) * 0.12 - 0.02)
-		c.scale = Vector3.ONE * BuildFood.item_fit(c, "dirty_cup")
+		c.scale = Vector3.ONE * BuildFood.item_fit("dirty_cup")
 		n.add_child(c, true)
 	if not piled:
 		return

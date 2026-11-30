@@ -29,7 +29,8 @@ var aim := Vector3(0, 0, 1)       # the way the chef is really looking (any of 8
 var _velocity := Vector3.ZERO
 var _held_node: Node3D
 var _held_size := 1.0   # the carried item's pop factor, 0.4 to 1.0
-var _held_fit := 1.0    # the carried item's fitted size in the world (BuildFood.fit)
+const HELD_TILT := 25.0   # degrees a carried item tips its top to the front of the chef
+var _held_fit := 1.0    # the carried item's scale (BuildFood.item_fit); dish groups carry their own
 var _body: Peg
 var _stride := 0.0
 var boost_speed := 1.0   # times SPEED: a prep minigame's burst (1.5) or penalty (0.5)
@@ -108,9 +109,11 @@ func set_held(kind: String, quality := 1.0, dishes_: Array = [], tray_ := false,
 	_body.pose = "carry" if kind != "" else "idle"
 	if kind != "":
 		_held_node = BuildFood.carried(dishes, on_tray) if kind in ["dishes", "dirty_dishes", "tray"] else BuildFood.item(kind, quality, "", held_marinated)
-		_held_node.position = Vector3(0, 0.42, 0.34)
+		# On both mittens (0.17 either side); a hand tool is gripped in the right one.
+		var in_right_hand := kind.begins_with("tool:") and not kind in BuildFood.MOPS
+		_held_node.position = Vector3(0.17 if in_right_hand else 0.0, 0.42, 0.34)
 		_body.add_child(_held_node)
-		_held_fit = 1.0 if kind in ["dishes", "dirty_dishes"] else BuildFood.item_fit(_held_node, kind)   # carried dishes are fitted one by one
+		_held_fit = 1.0 if kind in ["dishes", "dirty_dishes", "tray"] else BuildFood.item_fit(kind)   # carried dishes are scaled one by one
 		_held_size = 0.4
 		_held_node.create_tween().tween_property(self, "_held_size", 1.0, 0.18) \
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -483,5 +486,6 @@ func move(input: Vector2, delta: float, hold := false) -> void:
 	var lean := REACH_LEAN if game.card.reaching(self) else 0.3 * pace
 	_body.rotation.x = lerpf(_body.rotation.x, lean, 1.0 - exp(-10.0 * delta))
 	if _held_node:
-		_held_node.global_basis = Basis(Vector3(1, 0, -1).normalized(), deg_to_rad(25.0)).scaled(Vector3.ONE * _held_size * _held_fit)
+		# In the body's own frame, so the item turns with the chef and never swings off the hands.
+		_held_node.basis = Basis(Vector3.RIGHT, deg_to_rad(HELD_TILT)).scaled(Vector3.ONE * _held_size * _held_fit)
 	_body.rotation.y = lerp_angle(_body.rotation.y, atan2(aim.x, aim.z), 1.0 - exp(-18.0 * delta))
