@@ -1,6 +1,7 @@
 class_name PauseMenu
 extends Control
-## The pause menu: Resume, Options and Quit to title on a paper card over the room,
+## The pause menu: Resume, Options, Practice (build phase only) and Quit to title on a
+## paper card over the room,
 ## which stands still behind it. Keys and the controller move a framed pointer (as on
 ## the title); touch taps. Quit asks first. In the build phase it reads "Save and quit"
 ## and keeps the night's work; in service the day in play is not kept (the game was saved
@@ -76,6 +77,8 @@ func show_main() -> void:
 	refresh_chefs()
 	_add_button("Resume", "resume")
 	_add_button("Options", "options")
+	if saving() and not hud.game.practice:
+		_add_button("Practice", "practice")
 	_add_button(quit_label(), "quit")
 	_add_keys()
 	sel = 0
@@ -244,9 +247,11 @@ func press_id(id: String) -> void:
 			hud.options_ui.toggle_options()
 		"quit":
 			if hud.game.practice:
-				hud.game.session.quit_to_title()   # nothing was kept, so nothing to confirm
+				hud.game.session.end_practice()   # back to the saved night; nothing to confirm
 			else:
 				show_confirm()
+		"practice":
+			hud.game.session.practice()
 		"no":
 			show_main()
 		"yes":
