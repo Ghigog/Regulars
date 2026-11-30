@@ -3,7 +3,10 @@ extends RefCounted
 ## The build shop: its cards dealt by category and search, the info panel for a piece, a box
 ## or a card action, moving the selection and buying.
 
+const VIEW_REACH := 6.0   # _lay_out fades a card out by 5.3 slots, so none further off is seen
+
 var hud: Hud
+var _pool: Array[HudWidgets.ModelView] = []   # previews of cards that left the window
 
 
 func _init(hud_: Hud) -> void:
@@ -242,7 +245,7 @@ func _refresh_catalog() -> void:
 	for tab in hud._tabs:
 		tab.set_pressed_no_signal(tab.get_meta("cat") == hud._category and not searching)
 	var keep: Dictionary = hud._shop_items[hud._shop_index] if hud._shop_index < hud._shop_items.size() else {}
-	var turned := hud._views[hud._shop_index].spin.rotation.y if hud._shop_index < hud._views.size() else -0.6
+	var turned: float = hud._views[hud._shop_index].spin.rotation.y if hud._views.has(hud._shop_index) else -0.6
 	for c in hud._cards.get_children():
 		hud._cards.remove_child(c)
 		c.queue_free()
@@ -260,12 +263,6 @@ func _refresh_catalog() -> void:
 				_card_pressed(i))
 		hud._cards.add_child(item)
 		hud._items.append(item)
-		var view := HudWidgets.ModelView.new(int(HudHints.ITEM.x), true)
-		view.modulate = Color(0.22, 0.17, 0.14, 0.5) if info.locked else Color.WHITE   # a silhouette (review, item 10)
-		item.add_child(view)
-		view.show_piece(hud.game, bp)
-		view.animate(false)   # the middle piece is switched on by hud._process
-		hud._views.append(view)
 		var price := hud._label(item, 32, info.price)
 		price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		price.position = Vector2(0, 190)
@@ -278,7 +275,7 @@ func _refresh_catalog() -> void:
 		none.position = Vector2(HudHints.BAND.x / 2.0 - 120, 196)
 	var at := hud._shop_items.find(keep)
 	_select(clampi(hud._shop_index, 0, maxi(hud._shop_items.size() - 1, 0)) if at < 0 else at, 0)
-	if at >= 0:
+	if at >= 0 and hud._views.has(at):
 		hud._views[at].spin.rotation.y = turned   # the same piece carries on turning from where it was
 
 
@@ -286,6 +283,7 @@ func _refresh_catalog() -> void:
 ## fractional while the row slides. A piece grows, lifts and tips as it comes in.
 func _lay_out(pos: float) -> void:
 	hud._row_pos = pos
+	_sync_views(pos)
 	for j in hud._items.size():
 		var away := absf(j - pos)
 		var near := 1.0 - clampf(away, 0.0, 1.0)
@@ -295,7 +293,40 @@ func _lay_out(pos: float) -> void:
 		item.scale = Vector2.ONE * lerpf(HudHints.SMALL, 1.0, smoothstep(0.0, 1.0, near))
 		item.modulate.a = clampf(5.3 - away, 0.0, 1.0)   # fading out toward the ends of the tray
 		item.z_index = 1 if near > 0.5 else 0
-		hud._views[j].lift(near)
+		if hud._views.has(j):
+			hud._views[j].lift(near)
+
+
+## Only the cards within VIEW_REACH slots of the middle (the rest are faded out
+## anyway) hold a 3D preview; leaving cards hand theirs to the pool for the next
+## card that comes in, so the tray never builds one SubViewport per item.
+func _sync_views(pos: float) -> void:
+	for j in hud._views.keys():
+		if absf(j - pos) > VIEW_REACH:
+			var gone: HudWidgets.ModelView = hud._views[j]
+			hud._views.erase(j)
+			gone.get_parent().remove_child(gone)
+			_pool.append(gone)
+	for j in range(maxi(ceili(pos - VIEW_REACH), 0), mini(floori(pos + VIEW_REACH), hud._items.size() - 1) + 1):
+		if hud._views.has(j):
+			continue
+		var bp := hud._shop_items[j]
+		var view: HudWidgets.ModelView = _pool.pop_back() if not _pool.is_empty() else HudWidgets.ModelView.new(int(HudHints.ITEM.x), true)
+		view.modulate = Color(0.22, 0.17, 0.14, 0.5) if _shop_info(bp).locked else Color.WHITE   # a silhouette (review, item 10)
+		view.spin.rotation.y = 0.0
+		view._lift = -1.0   # so lift() draws it afresh
+		hud._items[j].add_child(view)
+		hud._items[j].move_child(view, 0)
+		view.show_piece(hud.game, bp)
+		view.animate(false)   # the middle piece is switched on by hud._process
+		hud._views[j] = view
+
+
+## Frees the previews waiting to be reused.
+func free_pool() -> void:
+	for v in _pool:
+		v.free()
+	_pool.clear()
 
 
 ## The pieces drop into the tray one after another, from the middle outward.
