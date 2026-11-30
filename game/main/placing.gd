@@ -9,6 +9,7 @@ var game: Game
 const WONT_GO := "That won't go here"
 const TAKEN := "Something's already there"
 const KEEP_CLEAR := "Keep that clear for the queue"
+const CLEAR_COUNTER := "Clear the counter first"
 const NEEDS_COUNTER := "Tools go on a counter"
 const NEEDS_FRIDGE := "That box needs a fridge"
 const NO_SEATS: Array[Vector2i] = []   # the extra cells a piece needs beside its own: none now
@@ -624,7 +625,10 @@ func place_refusal(spot: Vector3i, ch: Player = null, strict := false) -> String
 		var why := _grid_words(game.grid.wall_refusal(spot, game.lot, Game.DOOR, reach, touch))
 		return why if why != "" else (TAKEN if game.plan.is_wall(spot) else "")
 	if ch.hand.id == "till":   # on a counter, or a tool standing on one
-		return "" if game.paying._till_host(cell) != null else NEEDS_COUNTER
+		if game.paying._till_host(cell) != null:
+			return ""
+		var host: Station = game.stations.get(cell)
+		return CLEAR_COUNTER if host != null and host.item != "" and not host.has_node("till") else NEEDS_COUNTER
 	var hn := GameWorld.hand_node(ch.hand)
 	var under := stack_target(cell, ch)
 	if under != null:   # an existing fridge on a bare one: the two become a tall fridge

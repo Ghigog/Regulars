@@ -91,9 +91,14 @@ func right_bill(table: Station) -> Bill:
 ## already and clean; null when there is none.
 func _till_host(cell: Vector2i) -> Station:
 	var st: Station = game.stations.get(cell)
-	if st == null or not (st.type == "counter" or Kitchen.is_top(st.type)) or st.has_node("till") or game.room_edit.needs_cleaning(st):
+	if st == null or not (st.type == "counter" or Kitchen.is_top(st.type)) or st.has_node("till") or st.item != "" or game.room_edit.needs_cleaning(st):
 		return null
 	return st
+
+
+## The till stands on this counter or tool: nothing is ever set down there, by anyone.
+static func holds_till(st: Station) -> bool:
+	return st != null and st.has_node("till")
 
 
 func till_station() -> Station:
