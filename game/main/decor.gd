@@ -76,6 +76,30 @@ func decor_near(cell: Vector2i) -> Array:
 	return out
 
 
+## The restaurant's beauty points (Beauty): placed decor, floors by kind, wall finishes and
+## room size. Every floored cell is indoors for now.
+func beauty_points() -> int:
+	var pieces: Array = []
+	for st: Station in game.stations.values():
+		if Catalog.beauty_of(st.type) > 0:
+			pieces.append({"id": st.type, "tier": st.tier})
+	for a: Vector2i in game.rugs:
+		pieces.append({"id": "rug", "tier": 1})
+	var floors := {}
+	for c: Vector2i in game.plan.floors:
+		var k: String = game.plan.kind(c)
+		floors[k] = int(floors.get(k, 0)) + 1
+	var finishes := {}
+	for e: Vector3i in game.plan.finishes:
+		var id: String = game.plan.finishes[e]
+		finishes[id] = int(finishes.get(id, 0)) + 1
+	return Beauty.points(pieces, floors, finishes, game.plan.floors.size())
+
+
+func beauty_grade() -> Dictionary:
+	return Beauty.grade_for(beauty_points())
+
+
 static func _dist(a: Vector2i, b: Vector2i) -> int:
 	return Decor.dist(a, b)
 
