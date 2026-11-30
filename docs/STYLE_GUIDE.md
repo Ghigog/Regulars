@@ -1487,3 +1487,5 @@ teal with a fine weave), food (glossy bun), skin (peach).
 - Portholes, a life ring and a rope railing are a quick way to say "seaside" without
   changing the layout.
 - The water strip is a good alternative to the road for the slab edge.
+
+- **Beauty plaque (EPIC-160-T3).** In the night build view a cream paper tag on wood (`HudBeauty`, top centre) shows the grade name, "points / next grade", a coral bar to the next grade (read by length) and "Prices x1.5". It follows `decor.beauty_points()` each frame: a change gives a 0.15 s scale pop, up or down. Reaching a new grade presses a tilted coral grade stamp onto it (from 1.3x) with the "ding" chime pitched up. Hidden with the build bar in `Hud.hide_build`.
