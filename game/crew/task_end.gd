@@ -52,7 +52,7 @@ func _finish(h: Helper, s: Dictionary) -> Variant:
 			if st.item == "dish" and st.dish != null and st.dish.refusal(h.held, crew.game.menu.items) == "":
 				crew.game.cooking._use_surface(st, false, h)   # "Add ..."
 				crew.game.audio.sfx("putdown")
-			elif st.item == "" and s.do == "deliver":
+			elif st.item == "" and s.do == "deliver" and not GamePaying.holds_till(st):
 				st.set_item(h.held, h.held_quality)
 				h.set_held("")
 				crew.game.audio.sfx("putdown")
@@ -60,7 +60,7 @@ func _finish(h: Helper, s: Dictionary) -> Variant:
 				return null
 		"leave", "stash", "set_out":
 			crew._claims.erase(s.at)
-			if st.item != "":
+			if st.item != "" or GamePaying.holds_till(st):
 				return null
 			if h.held == "dishes":
 				var d: Dish = h.dishes.back()

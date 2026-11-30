@@ -435,7 +435,7 @@ static func _set_down_somewhere(g: Node3D, tool: String, used: int) -> void:
 	if CleanTools.counter_only(tool):
 		var best: Station = null
 		for st: Station in g.stations.values():
-			if st.type in CleanKit.COUNTER_TYPES and st.item == "" \
+			if st.type in CleanKit.COUNTER_TYPES and st.item == "" and not GamePaying.holds_till(st) \
 					and (best == null or Decor.dist(st.cell, from) < Decor.dist(best.cell, from)):
 				best = st
 		if best != null:

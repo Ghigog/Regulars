@@ -346,3 +346,55 @@ func test_the_bill_is_a_small_undimmed_slip_in_the_top_right():
 	assert_true(bs.select("item:%d" % int(g.order.main.id)))
 	bs.action("use")
 	assert_eq(bs.bill.count(int(g.order.main.id)), 1)
+
+
+func test_nothing_is_put_down_on_the_till_counter():
+	var till: Station = game.paying.till_station()
+	assert_true(GamePaying.holds_till(till))
+	game.player.set_held(Tray.kind("raw", "patty"))
+	assert_eq(game.cooking.prompt_for(till), "Nothing goes on the till")
+	assert_eq(game.cooking.use_station(till), "Nothing goes on the till")
+	assert_eq(till.item, "")
+	assert_ne(game.player.held, "")
+	game.player.set_held("")
+	game.player.take_dish(Dish.make(Dish.PLATE))
+	assert_eq(game.cooking.use_station(till), "Nothing goes on the till")
+	assert_eq(till.item, "")
+	game.player.set_held("")
+	game.player.dishes.clear()
+	var d := Dish.make(Dish.PLATE)
+	d.dirty = true
+	game.player.take_dish(d)
+	assert_eq(game.player.held, "dirty_dishes")
+	assert_eq(game.cooking.use_station(till), "Nothing goes on the till")
+	assert_eq(till.item, "")
+
+
+func test_a_helper_never_sets_food_down_on_the_till_counter():
+	var till: Station = game.paying.till_station()
+	var h: Helper = Helper.new()
+	assert_ne(game.crew.room_view._free_surface(till.cell, h), till.cell)
+	h.free()
+
+
+func test_a_leaving_chef_does_not_set_their_load_on_the_till_counter():
+	var till: Station = game.paying.till_station()
+	for st: Station in game.stations.values():
+		if st != till and st.type in ["counter", "pass"] and st.item == "":
+			st.set_item(Tray.kind("raw", "patty"))
+	game.player.position = till.position
+	game.player.set_held(Tray.kind("raw", "patty"))
+	game.coop.set_down(game.player)
+	assert_eq(till.item, "")
+
+
+func test_the_till_cannot_be_placed_on_a_counter_with_something_on_it():
+	game.hud.day_ui.refresh_tickets()
+	var spot: Station = null
+	for st: Station in game.stations.values():
+		if st.type == "counter" and st.item == "" and not st.has_node("till"):
+			spot = st
+			break
+	assert_not_null(game.paying._till_host(spot.cell))
+	spot.set_item(Tray.kind("raw", "tomato"))
+	assert_null(game.paying._till_host(spot.cell))
