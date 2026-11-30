@@ -273,7 +273,7 @@ func _new_in_shop(box: VBoxContainer, rec: Dictionary) -> void:
 		fresh.append_array(Catalog.unlocked_at(l, Scenery.theme_id))
 	_rule(box)
 	_row(box, "", "LEVEL %d:" % lvl, "NEW IN THE SHOP" if not fresh.is_empty() else "")
-	var names := ", ".join(fresh.map(func(bp: Dictionary) -> String: return Catalog.label(bp)))
+	var names := ", ".join(Catalog.unlock_summary(fresh))
 	if names != "":
 		var nl := hud._label(box, 16, names)
 		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
