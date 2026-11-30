@@ -132,11 +132,14 @@ static func fillet(n: Node3D, look: String, y := 0.0) -> void:
 				Build.box(f, Vector3(-0.09 + k * 0.09, 0.06, 0.03 * (k % 2)), Vector3(0.08, 0.04, 0.07), "#1f1b1a").rotation = Vector3(0.2 * (k - 1), k, 0.2)
 
 
-## A wooden serving tray, 0.66 x 0.46, with a raised rim. Its top is at 0.04.
-static func _tray_board(n: Node3D) -> void:
-	Build._add(n, Build.bevel_mesh(Vector3(0.66, 0.03, 0.46), 0.012), Vector3(0, 0.0, 0), Color("#c98f58"), 0.0, Build.R_WOOD)
-	for side: Array in [[Vector3(0, 0.03, 0.22), Vector3(0.66, 0.04, 0.03)], [Vector3(0, 0.03, -0.22), Vector3(0.66, 0.04, 0.03)],
-			[Vector3(0.32, 0.03, 0), Vector3(0.03, 0.04, 0.46)], [Vector3(-0.32, 0.03, 0), Vector3(0.03, 0.04, 0.46)]]:
+## A wooden serving tray, `size` wide and deep (the menu's is 0.66 x 0.46), with a raised
+## rim. Its top is at 0.04.
+static func _tray_board(n: Node3D, size := Vector2(0.66, 0.46)) -> void:
+	var hx := size.x / 2.0
+	var hz := size.y / 2.0
+	Build._add(n, Build.bevel_mesh(Vector3(size.x, 0.03, size.y), 0.012), Vector3(0, 0.0, 0), Color("#c98f58"), 0.0, Build.R_WOOD)
+	for side: Array in [[Vector3(0, 0.03, hz - 0.01), Vector3(size.x, 0.04, 0.03)], [Vector3(0, 0.03, -hz + 0.01), Vector3(size.x, 0.04, 0.03)],
+			[Vector3(hx - 0.01, 0.03, 0), Vector3(0.03, 0.04, size.y)], [Vector3(-hx + 0.01, 0.03, 0), Vector3(0.03, 0.04, size.y)]]:
 		Build._add(n, Build.bevel_mesh(side[1], 0.01), side[0], Color(Build.WOOD), 0.0, Build.R_WOOD)
 
 
@@ -559,23 +562,43 @@ static func dish(d: Dish, items: Array = []) -> Node3D:
 	return n
 
 
-## Several dishes carried: side by side in the hands, or on a tray (`on_tray`) two by two.
+## How far carried dishes are tipped to the camera over the 25 degree held tilt, in degrees.
+const CARRY_TIP := 14.0
+## Carried dishes: centres this far apart across (two overlap by 0.1 of a cell), and for a
+## tray this far apart front to back. The tray board is grown to hold the four of them.
+const CARRY_GAP := SPAN - 0.1
+const TRAY_ROW := 0.55
+const TRAY_BOARD := Vector2(CARRY_GAP + SPAN + 0.12, TRAY_ROW + SPAN + 0.12)
+
+
+## Several dishes carried: side by side in the hands, slightly overlapped, tipped toward the
+## camera and low in front of the chef so the face stays clear; or on a tray (`on_tray`) two by two.
 static func carried(dishes: Array, on_tray: bool) -> Node3D:
 	var n := Node3D.new()
+	var h := CARRY_GAP / 2.0
+	var spots := [Vector3(-h, 0.0, 0.0), Vector3(h, 0.0, 0.0), Vector3(-h, 0.0, -TRAY_ROW), Vector3(h, 0.0, -TRAY_ROW)] \
+		if on_tray else [Vector3(-h, -0.12, 0.12), Vector3(h, -0.12, 0.12)]
 	if on_tray:
-		_tray_board(n)
-	var spots := [Vector3(-0.15, 0.0, 0.0), Vector3(0.15, 0.0, 0.0), Vector3(-0.15, 0.0, -0.18), Vector3(0.15, 0.0, -0.18)] \
-		if on_tray else [Vector3(-0.2, 0.0, 0.0), Vector3(0.2, 0.0, 0.0)]
+		_tray_board(n, TRAY_BOARD)
+		for s in spots.size():
+			spots[s] += Vector3(0, 0.035, TRAY_ROW / 2.0)
+	var tip := Basis(Vector3(1, 0, -1).normalized(), deg_to_rad(0.0 if on_tray else CARRY_TIP))
 	for i in dishes.size():
 		var d := dish(dishes[i])
-		d.position = spots[mini(i, spots.size() - 1)] + Vector3(0, 0.035 if on_tray else 0.0, 0.1 if on_tray else 0.0)
-		d.scale = Vector3.ONE * fit(d)
+		d.position = spots[mini(i, spots.size() - 1)]
+		d.basis = tip.scaled(Vector3.ONE * fit(d))
 		n.add_child(d)
 	return n
 
 
 ## A guest's order as served, on the table: the main on its plate, the side on a small
 ## plate, the drink beside them. Only the lines served so far. `bitten`: half eaten.
+## Laid in a strip MEAL_WIDTH across and MEAL_DEPTH deep, its near edge at local z = 0
+## (the table tile's edge by the guest's chair), so it stays on the guest's half of the tile.
+const MEAL_WIDTH := 1.0
+const MEAL_DEPTH := 0.5
+## Where each course sits across the strip and how wide it is drawn, in cells.
+const MEAL_SPOTS := {"main": [-0.25, 0.46], "side": [0.12, 0.27], "drink": [0.38, 0.22]}
 static func meal(t: Tray, bitten := false) -> Node3D:
 	var n := Node3D.new()
 	if t == null:
@@ -590,28 +613,25 @@ static func meal(t: Tray, bitten := false) -> Node3D:
 		n.add_child(spot)
 		var course: String = l.item.course
 		var y := 0.015
-		if course == "main":
-			spot.position = Vector3(-0.1, 0, 0)
-			_serving_plate(spot)
-		elif course == "side":
-			spot.position = Vector3(0.18, 0, 0.11)
+		var w: float = MEAL_SPOTS[course][1]
+		spot.position = Vector3(MEAL_SPOTS[course][0], 0, MEAL_DEPTH / 2.0)
+		if course != "drink":
 			_serving_plate(spot)
 		else:
-			spot.position = Vector3(0.2, 0.0, -0.11)
 			ingredient(spot, l.item.ingredients[0], "prep")
-			spot.scale = Vector3.ONE * fit(spot)
+			spot.scale = Vector3.ONE * fit(spot) * w / SPAN
 			continue
 		_food(spot, l.item.ingredients, l.have, y, bitten and course == "main")
-		spot.scale = Vector3.ONE * fit(spot)
+		spot.scale = Vector3.ONE * fit(spot) * w / SPAN
 	return n
 
 
 ## A whole order on a tray board, for the menu screen's turning picture.
 static func tray(t: Tray, tag := "", bitten := false) -> Node3D:
 	var n := Node3D.new()
-	_tray_board(n)
+	_tray_board(n, Vector2(MEAL_WIDTH + 0.1, MEAL_DEPTH + 0.1))
 	var m := meal(t, bitten)
-	m.position.y = 0.03
+	m.position = Vector3(0, 0.03, -MEAL_DEPTH / 2.0)
 	n.add_child(m)
 	return n
 
