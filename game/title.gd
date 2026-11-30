@@ -12,6 +12,9 @@ var buttons: Array[Button] = []
 var sel := 0
 var themes_open := false
 var theme_ids: Array[String] = []   # on the theme card: the theme of each row, in order
+var difficulty_open := false
+var difficulty_ids: Array[String] = []   # on the difficulty card: the difficulty of each row
+var kept_theme := ""                     # the theme picked, held while the difficulty card is up
 var _rows: Array[Control] = []      # what the pointer frame goes round, one per button
 var _box: VBoxContainer
 var _keys: Label
@@ -67,6 +70,7 @@ func _clear() -> void:
 	buttons.clear()
 	_rows.clear()
 	theme_ids.clear()
+	difficulty_ids.clear()
 
 
 func _add_button(parent: Container, text: String, id: String, row: Control = null) -> Button:
@@ -83,6 +87,7 @@ func _add_button(parent: Container, text: String, id: String, row: Control = nul
 func show_main() -> void:
 	_clear()
 	themes_open = false
+	difficulty_open = false
 	saved = SaveGame.read(hud.game.save_path)
 	if not saved.is_empty():
 		_add_button(_box, "Continue", "continue")
@@ -100,12 +105,14 @@ func show_main() -> void:
 
 ## The theme card: a row a theme (swatch, name, what it serves), then Back. The
 ## theme picked last time is chosen to start with.
-func show_themes() -> void:
+func show_themes(last := "") -> void:
 	_clear()
 	themes_open = true
+	difficulty_open = false
 	var head := hud._label(_box, 26, "Which restaurant?")
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var last: String = hud.game.session.remembered_theme()
+	if last == "":
+		last = hud.game.session.remembered_theme()
 	sel = 0
 	for id: String in Scenery.THEMES:
 		var t: Dictionary = Scenery.THEMES[id]
@@ -128,6 +135,41 @@ func show_themes() -> void:
 	refresh()
 
 
+## The difficulty card: a row a difficulty (name, then its goals in plain words), then Back.
+## The difficulty picked last time is chosen to start with. The theme waits in kept_theme.
+func show_difficulty() -> void:
+	_clear()
+	themes_open = false
+	difficulty_open = true
+	var head := hud._label(_box, 26, "How hard?")
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var last: String = hud.game.goals.remembered_difficulty()
+	sel = 0
+	for id: String in Goals.DIFFICULTIES:
+		var g := Goals.new(id)
+		var lines: Array[String] = [id.capitalize()]
+		for goal in g.goals():
+			lines.append(g.label(goal))
+		var b := _add_button(_box, "\n".join(lines), "difficulty:" + id)
+		b.add_theme_font_size_override("font_size", 20)
+		b.custom_minimum_size.x = 300   # card is 360 wide: fits a 390 px window
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if id == last:
+			sel = buttons.size() - 1
+		difficulty_ids.append(id)
+	_add_button(_box, "Back", "back")
+	_add_keys()
+	refresh()
+
+
+## Back from a card: the difficulty card returns to the themes (that theme chosen), the theme card to the title.
+func back() -> void:
+	if difficulty_open:
+		show_themes(kept_theme)
+	else:
+		show_main()
+
+
 func _add_keys() -> void:
 	_keys = hud._label(_box, 15)
 	_keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -138,9 +180,10 @@ func _add_keys() -> void:
 func refresh() -> void:
 	var touch := hud._mode() == "touch"
 	for b in buttons:
-		b.custom_minimum_size.y = (72.0 if touch else 52.0) * (1.4 if b.text.contains("\n") else 1.0)
+		var lines := b.text.count("\n") + 1
+		b.custom_minimum_size.y = (72.0 if touch else 52.0) * (1.4 if lines == 2 else 1.0) if lines < 3 else (24.0 * lines + 28.0)
 	_keys.visible = not touch
-	if themes_open:
+	if themes_open or difficulty_open:
 		_keys.text = "%s choose     %s pick     %s back" % [hud._g("browse"), hud._g("use"), hud._g("back")]
 	else:
 		_keys.text = "%s choose     %s press     %s settings" % [hud._g("browse"), hud._g("use"), hud._g("options")]
@@ -170,8 +213,8 @@ func key(k: int, echo := false) -> bool:
 		return false
 	elif k in [KEY_E, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
 		buttons[sel].pressed.emit()
-	elif k == KEY_ESCAPE and themes_open:
-		show_main()
+	elif k == KEY_ESCAPE and (themes_open or difficulty_open):
+		back()
 	else:
 		return false
 	return true
@@ -190,9 +233,9 @@ func action(a: String, echo := false) -> bool:
 				return false
 			buttons[sel].pressed.emit()
 		"back":
-			if echo or not themes_open:
+			if echo or not (themes_open or difficulty_open):
 				return false
-			show_main()
+			back()
 		_:
 			return false
 	return true
@@ -209,10 +252,14 @@ func press_id(id: String) -> void:
 		"quit":
 			hud.game.session.quit_game()
 		"back":
-			show_main()
+			back()
 		_:
 			if id.begins_with("theme:"):
-				hud.game.session.choose_theme(id.trim_prefix("theme:"))
+				kept_theme = id.trim_prefix("theme:")
+				show_difficulty()
+			elif id.begins_with("difficulty:"):
+				hud.game.goals.choose_difficulty(id.trim_prefix("difficulty:"))
+				hud.game.session.choose_theme(kept_theme)
 
 
 ## A little picture of a theme's room: the back wall with its cutaway stripe over
