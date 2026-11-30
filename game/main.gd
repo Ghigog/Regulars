@@ -337,7 +337,7 @@ func _ready() -> void:
 	menu_board.position = Vector3(W + 0.455, 0.39, 5.3)   # the slate of the A-frame Scenery._outside stands by the door
 	menu_board.refresh([])
 	var demo := OS.get_environment("REGULARS_DEMO")
-	if demo != "" and not demo in ["title", "night0", "picker"]:
+	if demo != "" and not demo in ["title", "night0", "picker", "difficulty"]:
 		menu_stock.test_kitchen()   # the demos show a working kitchen
 	if not saved.is_empty():
 		first_night = false
@@ -350,6 +350,9 @@ func _ready() -> void:
 	elif demo == "picker" or (first_night and demo == "" and not _theme_picked and not GameSession.theme_forced()):
 		session.open_title()   # starting over: the theme card again, the title skipped
 		hud.options_ui.title.show_themes()
+	elif demo == "difficulty":   # the difficulty card, as after picking a theme on the title
+		session.open_title()
+		hud.options_ui.title.show_difficulty()
 	elif first_night and (demo == "" or demo == "night0"):   # night0: the empty kitchen and the first hint
 		session._open_first_night()
 	else:
