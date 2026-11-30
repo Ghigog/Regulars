@@ -267,8 +267,9 @@ static func is_tall(id: String) -> bool:
 	return NODES.has(id) and fit_of(id) == "tall"
 
 
+## Where a node fits in the room ("" if it is not a node, e.g. a table or a seat).
 static func fit_of(id: String) -> String:
-	return str(NODES[id].fit)
+	return str(NODES[id].fit) if NODES.has(id) else ""
 
 
 ## The node a catalog piece is ("" if it is not a kitchen piece).

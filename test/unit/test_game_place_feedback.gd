@@ -122,3 +122,13 @@ func test_a_picked_up_board_is_drawn_without_a_counter_under_it():
 	BuildStations.station(want, st.type, st.tier, "", false, st.node)
 	assert_eq(_body_shape(game.player.ghost), _body_shape(want))
 	want.free()
+
+
+func test_a_carried_station_with_no_upgrade_node_gets_a_ghost():
+	_to_build()
+	var st: Station = game.world.add_station("table", Vector2i(4, 3), 1, 1)
+	assert_eq(st.node, "", "a table is outside the upgrade trees")
+	assert_true(game.placing.pick_up(Grid.center(Vector2i(4, 3))))
+	game._demo_hover = Vector3(3.5, 0, 5.5)
+	game.room_edit._update_ghost()
+	assert_not_null(game.player.ghost)
