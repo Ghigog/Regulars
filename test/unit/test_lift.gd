@@ -25,6 +25,7 @@ func _face(at: Vector2i, dir: Vector2i) -> void:
 
 
 func test_a_hood_over_bare_floor_is_lifted_and_sold():
+	game.world.add_high("hood", Vector2i(0, 3))
 	_face(Vector2i(1, 3), Vector2i(-1, 0))
 	assert_eq(game.room_edit.build_action(), "Pick up")
 	game.room_edit.build_interact()

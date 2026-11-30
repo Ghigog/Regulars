@@ -100,7 +100,9 @@ func test_a_bad_fry_always_drops_grease_beside_the_fryer():
 func test_tool_mess_and_the_hood_come_from_the_kitchen():
 	var game = _game()
 	var stove: Station = game.stations[Vector2i(0, 3)]
-	assert_eq(game.floor_dirt.grease_factors(stove), {"mess": 1.0, "hood": "hood"}, "the start's hood hangs over it (PRD 8.5)")
+	assert_eq(game.floor_dirt.grease_factors(stove), {"mess": 1.0, "hood": ""}, "the start has no hood")
+	game.world.add_high("hood", Vector2i(0, 3))
+	assert_eq(game.floor_dirt.grease_factors(stove), {"mess": 1.0, "hood": "hood"}, "a bought hood (PRD 8.5)")
 	game.menu_stock.clear_walls()
 	assert_eq(game.floor_dirt.grease_factors(stove), {"mess": 1.0, "hood": ""})
 
@@ -109,6 +111,7 @@ func test_tool_mess_and_the_hood_come_from_the_kitchen():
 func test_a_hood_cuts_a_stoves_grease():
 	var game = _game()
 	var stove: Station = game.stations[Vector2i(0, 3)]
+	game.world.add_high("hood", Vector2i(0, 3))
 	var before: int = game.floor_dirt.mess.total()
 	for i in 40:
 		game.prep_games._prep_done(0, stove, "fry", "bad")   # certain without a hood (the test below)

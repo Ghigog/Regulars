@@ -7,7 +7,7 @@ func _start(theme: String) -> void:
 	Scenery.theme_id = theme
 	game.world._rebuild_room()
 	game.menu_stock.clear_walls()
-	game.world._hang_fixtures()   # the start's hood, cabinets and jar shelf
+	game.world._hang_fixtures()   # the start's cabinets and jar shelf
 	_to_build()
 	game.ledger.money = 1000
 	game.placing.pick_catalog("floor_planks")

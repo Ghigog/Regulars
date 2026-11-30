@@ -136,7 +136,7 @@ static func fixed_main() -> Dictionary:
 
 func _build_layout() -> void:
 	for spot: Array in [
-		# The cooking line runs down the left wall under the hood, as in sheet 1.
+		# The cooking line runs down the left wall down the left wall, as in sheet 1 (the hood is the player's to buy).
 		# The cell in front of the back doorway stays clear, so the patties can be reached.
 		# The kitchen starts empty but for the sink, the bin, the dish rack and the
 		# counters: the player buys the first stations and writes the menu on night zero.
@@ -154,11 +154,11 @@ func _build_layout() -> void:
 	game.placing.add_rug(Vector2i(8, 3))   # under the middle table, as in sheet 1
 
 
-## The first room's wall pieces (PRD 8.5), real and sellable like the rest: the hood
-## over where the cooking line goes, the wall cabinets by the back door, and the jar
-## shelf over the sink.
+## The first room's wall pieces (PRD 8.5), real and sellable like the rest: the wall
+## cabinets by the back door and the jar shelf over the sink. No hood: the player buys
+## one from the Kitchen tab.
 func _hang_fixtures() -> void:
-	for spot: Array in [["hood", 0, 3], ["hood", 0, 4], ["cabinet", 0, 5], ["cabinet", 0, 6], ["shelf", 3, 2]]:
+	for spot: Array in [["cabinet", 0, 5], ["cabinet", 0, 6], ["shelf", 3, 2]]:
 		var cell := Vector2i(spot[1], spot[2])
 		if game.kitchen.can_hang(cell, spot[0]):
 			add_high(spot[0], cell)

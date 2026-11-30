@@ -31,7 +31,7 @@ Win by earning five stars from the critic, then choose to stop (Play again) or k
   cuts that stove's grease, PRD 9's `FloorMess.HOOD`). The counter's tree goes on from the under-counter fridge to
   the tall fridge (two kinds, fills both wall layers, no top), then the glass-door tall
   fridge (three kinds) or the freezer (two kinds; takes frozen kinds, of which there are
-  ice cream since 8.6). The first room starts with two hoods over the cooking line, two
+  ice cream since 8.6). The first room starts with no hood (the player buys one from the Kitchen tab), two
   cabinets by the back door and the jar shelf over the sink, each sellable; the kitchen
   sconce is gone. At night E opens the card of what hangs on the wall first,
   then of what stands below (a tool on a counter before the counter). High slots are storage like any other; a cabinet hung over bare
@@ -280,7 +280,7 @@ Win by earning five stars from the critic, then choose to stop (Play again) or k
     or a right drag. Everything taken away is paid back in full. The floor inside the
     front door, floor under furniture or seats, and floor that would strand someone
     cannot be lifted.
-  - The first room's fixtures (hood, wall cabinets, jar shelf, kitchen sconce)
+  - The first room's fixtures (wall cabinets, jar shelf, kitchen sconce)
     stay only while the wall or floor they hang on does.
   - *Finishes:* two nicer floors (parquet $10 a tile, level 2; marble $20, level 3) and
     three wall finishes laid with the same drag as walls (sage paint $5 a length,
