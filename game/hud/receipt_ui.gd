@@ -196,6 +196,8 @@ func show_summary(rec: Dictionary, animate := true) -> void:
 	_ribbon(box, "END OF DAY %d" % rec.day, Hud.CORAL)
 	_row(box, "", "MEALS SERVED:", str(rec.served))
 	_row(box, "", "SALES:", "$%d" % rec.sales)
+	if rec.has("beauty_grade"):
+		_row(box, "", "PRICES SET AT:", "%s (x%s)" % [rec.beauty_grade, Beauty.mult_text(float(rec.get("price_mult", 1.0)))])
 	_row(box, "", "TIPS:", "$%d" % rec.tips)
 	_row(box, "", "WALKOUTS:", str(rec.walkouts))
 	if rec.has("reputation"):   # review, item 9: the meter, and how today moved it

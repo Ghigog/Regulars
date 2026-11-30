@@ -106,7 +106,7 @@ func render() -> void:
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 14)
 	_content.add_child(foot)
-	var total := _label(foot, 17, "%d on the slip   ·   $%d" % [bill.total_count(), Bill.price(bill, game.menu)])
+	var total := _label(foot, 17, "%d on the slip   ·   $%d" % [bill.total_count(), Bill.price(bill, game.menu, game.price_mult)])
 	total.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var pr := _button(foot, "print", _print, "Print", 20, true)
 	pr.disabled = bill.is_empty()

@@ -26,6 +26,7 @@ func before_each():
 	game.menu_stock.test_kitchen()   # the old burger line and a one-Burger menu; a run starts empty
 	_neutral_tastes()
 	_neutral_tolerance_and_dirt()
+	game.price_mult = 1.0   # the start room's beauty does not raise the prices other tests count; test_game_beauty_prices.gd covers it
 	game.menu_stock.clear_walls()   # the start's hood, cabinets and shelf (PRD 8.5) are tested in test_kitchen.gd
 
 

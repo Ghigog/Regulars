@@ -130,7 +130,7 @@ func _list() -> void:
 			name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			name.clip_text = true
 			row.add_child(_coins(it.price_level, 18))
-			_label(row, 24, "$%d" % Menu.price_of(it))
+			_label(row, 24, "$%d" % Menu.price_of(it, _mult()))
 			if why != "":
 				row.modulate.a = 0.45
 				var note := _label(box, 18, why)
@@ -140,6 +140,8 @@ func _list() -> void:
 			none.modulate.a = 0.5
 		var add: Button = hud.receipt_ui._button(col, "Add a %s" % course, _new.bind(course))
 		_target(add, "add:" + course)
+	var note := _label(_content, 17, "%s room: prices x%s" % [_grade_name(), _mult_text()])
+	note.modulate.a = 0.65
 	var crit := _label(_content, 17, "The critic is due on day %d. %s." % [game.critic.next_visit, Critic.VARIETY_RULE])
 	crit.modulate.a = 0.65
 	_rule()
@@ -163,6 +165,19 @@ func _list() -> void:
 	done.size_flags_horizontal = Control.SIZE_SHRINK_END
 	done.custom_minimum_size = Vector2(150, 0)
 	_target(done, "done")
+
+
+## The multiplier on the prices shown: tonight's during service, tomorrow's opening grade at night.
+func _mult() -> float:
+	return game.price_mult if game.phase == Game.Phase.SERVICE else Beauty.mult_for(game.decor.beauty_points())
+
+
+func _grade_name() -> String:
+	return game.price_grade if game.phase == Game.Phase.SERVICE else str(game.decor.beauty_grade().name)
+
+
+func _mult_text() -> String:
+	return Beauty.mult_text(_mult())
 
 
 func _page() -> void:
@@ -194,7 +209,7 @@ func _page() -> void:
 	if it.ingredients.is_empty():
 		_label(price, 22, "Add an ingredient")
 	else:
-		_label(price, 30, "$%d" % Menu.price_of(it))
+		_label(price, 30, "$%d" % Menu.price_of(it, _mult()))
 		price.add_child(_coins(it.price_level, 24))
 	var why: String = game.menu_stock.item_off_reason(it) if not it.ingredients.is_empty() else ""
 	if why != "":

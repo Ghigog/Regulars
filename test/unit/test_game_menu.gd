@@ -221,6 +221,7 @@ func test_seaside_fish_roll_from_ticket_to_bill():
 	game.arrivals.assign([{"time": 99999.0, "idx": 13}])
 	_neutral_tastes()
 	game.menu_stock.test_kitchen()
+	game.price_mult = 1.0
 	assert_null(game.menu_stock.storage_of("patty"), "no diner stations by the sea")
 	var g := _ordered_guest()
 	assert_eq(g.order.main.name, "Fish roll")
