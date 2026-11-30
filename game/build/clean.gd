@@ -196,7 +196,7 @@ static func _dish_mark(id: String) -> Array:
 ## card per box with the raw ingredient in front of it, readable at 20 px. A box kept
 ## cold has a square, frost-blue card (by shape as well as colour); a ready-made one
 ## shows the food prepped, with a green corner.
-static func box_tags(n: Node3D, boxes: Array, y := 1.6) -> void:
+static func box_tags(n: Node3D, boxes: Array, y := 1.6, cold_lost := []) -> void:
 	var gap := 0.5
 	for i in boxes.size():
 		var at := Build.CAM_BASIS.x * (i - (boxes.size() - 1) / 2.0) * gap + Vector3(0, y, 0)
@@ -217,12 +217,13 @@ static func box_tags(n: Node3D, boxes: Array, y := 1.6) -> void:
 		if s.is_empty():
 			continue
 		var layers: Array = []
+		var rim: String = Build.DANGER if cold_lost.has(boxes[i]) else Icons.INK
 		if Kitchen.is_chilled(boxes[i]):
-			layers.append([Icons.rect(0, 0, 2.0, 2.0), Icons.INK])
+			layers.append([Icons.rect(0, 0, 2.0, 2.0), rim])
 			layers.append([Icons.rect(0, 0, 1.76, 1.76), "#8fc3cf"])
 			layers.append([Icons.rect(0, 0, 1.4, 1.4), "#fbf6ea"])
 		else:
-			layers.append([Icons.ell(0, 0, 1.0), Icons.INK])
+			layers.append([Icons.ell(0, 0, 1.0), rim])
 			layers.append([Icons.ell(0, 0, 0.86), "#fbf6ea"])
 		if s.ready:
 			layers.append([Icons.ell(0.62, 0.62, 0.34), Icons.INK])

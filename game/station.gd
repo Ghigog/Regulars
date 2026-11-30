@@ -639,7 +639,7 @@ func _show_grime(on: bool) -> void:
 
 ## Shows which kinds this cell stores: a row of tags over it (PRD 8.4).
 ## `loads`: the clean plates or cups of a stored dish rack or cup stack, by id.
-func set_boxes(b: Array, y := 1.6, loads := {}) -> void:
+func set_boxes(b: Array, y := 1.6, loads := {}, cold_lost := []) -> void:
 	boxes = b.duplicate()
 	if _tags:
 		_tags.queue_free()
@@ -664,11 +664,13 @@ func set_boxes(b: Array, y := 1.6, loads := {}) -> void:
 				BuildStations.dish_load(cr, boxes[i], int(loads.get(boxes[i], 0)))
 			else:
 				BuildStations.station(cr, str(boxes[i]), 1)
+				if cold_lost.has(boxes[i]):
+					Build.danger_ink(cr)
 		return
 	_tags = Node3D.new()
 	_tags.name = "box_tags"
 	add_child(_tags)
-	BuildClean.box_tags(_tags, boxes, y)
+	BuildClean.box_tags(_tags, boxes, y, cold_lost)
 
 
 const CRATE_Y := 0.9        # an open counter's worktop

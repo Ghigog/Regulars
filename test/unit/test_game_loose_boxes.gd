@@ -88,3 +88,41 @@ func test_a_floor_box_blocks_a_piece_but_not_the_walk():
 	_floor(F)
 	game.placing.pick_up(_at(A.x, A.y))
 	assert_ne(game.placing.place_refusal(Vector3i(F.x, F.y, 0)), "", "a piece does not stand on a crate")
+
+
+func _danger_lined(n: Node) -> bool:
+	if n == null:
+		return false
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m := (mi as MeshInstance3D).material_override as ShaderMaterial
+		if m and m.next_pass and (m.next_pass as ShaderMaterial).get_shader_parameter("line_color") == Color(Build.DANGER):
+			return true
+	return false
+
+
+func test_a_chilled_box_out_of_the_cold_is_drawn_with_red_ink_until_it_is_back():
+	_fridge_with_cheese()
+	game.world.add_station("counter", B, 1, 0)
+	game.kitchen.set_cell(B, "counter")
+	_lift_cheese()
+	_floor(F)
+	assert_true(_danger_lined(game.world.floor_crates[F]), "red on the floor")
+	assert_true(game.placing.pick_up(_at(F.x, F.y)))
+	assert_true(game.placing.place(Vector3i(B.x, B.y, 0)))
+	assert_false(game.world.floor_crates.has(F))
+	assert_true(_danger_lined(game.stations[B]._crates), "red on a bare counter")
+	assert_true(game.placing.pick_up(_at(B.x, B.y)))
+	assert_true(game.placing.place(Vector3i(A.x, A.y, 0)))
+	assert_true(game.stations[B]._crates == null or not _danger_lined(game.stations[B]._crates))
+	assert_eq(game.kitchen.out_of_cold(), [], "the door would open")
+	assert_false(_danger_lined(game.stations[A]._crates), "a fridge shows a tag, no crate")
+
+
+func test_a_plain_box_on_a_counter_keeps_its_normal_ink():
+	_fridge_with_cheese()
+	game.world.add_station("counter", B, 1, 0)
+	game.kitchen.set_cell(B, "counter")
+	assert_true(game.kitchen.store(B, "box_bun", true))
+	game.world._show_boxes(B)
+	assert_not_null(game.stations[B]._crates)
+	assert_false(_danger_lined(game.stations[B]._crates))

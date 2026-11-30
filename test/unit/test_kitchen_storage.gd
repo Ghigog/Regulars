@@ -866,3 +866,16 @@ func test_floor_boxes_are_not_stocked_and_a_cell_holds_one():
 	assert_true(k.put_floor_box(C, "box_patty"))
 	assert_false(k.put_floor_box(C, "box_cheese"))
 	assert_eq(k.stocked(), [])
+
+
+func test_out_of_cold_at_names_the_boxes_warm_at_one_cell():
+	var k := _kitchen()
+	k.set_cell(C, "fridge")
+	k.cells[C].stock.base.append("box_ice_cream")
+	k.cells[C].stock.base.append("box_cheese")
+	assert_eq(k.out_of_cold_at(C), ["box_ice_cream"], "frozen in a fridge only")
+	k.put_floor_box(C, "box_patty")
+	assert_eq(k.out_of_cold_at(C), ["box_ice_cream", "box_patty"])
+	k.set_cell(Vector2i(2, 1), "counter")
+	assert_true(k.store(Vector2i(2, 1), "box_bun", true))
+	assert_eq(k.out_of_cold_at(Vector2i(2, 1)), [], "a plain box is never warm")
