@@ -198,7 +198,10 @@ static func lathe_mesh(profile: Array, segs := 40) -> ArrayMesh:
 	profile = _round_profile(profile)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_custom_format(0, SurfaceTool.CUSTOM_RGB_FLOAT)
 	var group := 0
+	var tris := []  # [a, b, c, group, face normal]
+	var push := {}  # position key -> summed face normals, the ink line's smooth direction
 	var prev_dir := Vector2.ZERO
 	for i in profile.size() - 1:
 		var p0 := Vector2(profile[i][0], profile[i][1])
@@ -207,7 +210,6 @@ static func lathe_mesh(profile: Array, segs := 40) -> ArrayMesh:
 		if prev_dir != Vector2.ZERO and prev_dir.dot(dir) < 0.75:
 			group += 1
 		prev_dir = dir
-		st.set_smooth_group(group)
 		var n2 := Vector2(dir.y, -dir.x)
 		for j in segs:
 			var a0 := TAU * j / segs
@@ -225,14 +227,29 @@ static func lathe_mesh(profile: Array, segs := 40) -> ArrayMesh:
 					var t := b
 					b = c
 					c = t
-				st.add_vertex(a)
-				st.add_vertex(b)
-				st.add_vertex(c)
+				tris.append([a, b, c, group, n])
+				for v: Vector3 in [a, b, c]:
+					var k := _ink_key(v)
+					push[k] = push.get(k, Vector3.ZERO) + n
+	# NORMAL stays split at crisp turns (cel shading); the ink hull pushes along
+	# CUSTOM0, one averaged direction per position, so it never tears at a rim.
+	for t: Array in tris:
+		st.set_smooth_group(t[3])
+		for i in 3:
+			var v: Vector3 = t[i]
+			var d: Vector3 = push[_ink_key(v)]
+			d = d.normalized() if d.length() > 0.0001 else Vector3.ZERO
+			st.set_custom(0, Color(d.x, d.y, d.z))
+			st.add_vertex(v)
 	st.index()
 	st.generate_normals()
 	var m := st.commit()
 	_meshes[key] = m
 	return m
+
+
+static func _ink_key(v: Vector3) -> Vector3i:
+	return Vector3i((v * 10000.0).round())
 
 
 static func _spin(p: Vector2, ang: float) -> Vector3:
