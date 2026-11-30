@@ -52,6 +52,18 @@ func test_hard_ticks_rep_with_toast_and_wins_after_receipt():
 	assert_true(game.won_pending)
 
 
+func test_goals_ticked_in_service_reach_the_receipt():
+	game.goals_state = Goals.new("hard")
+	game.phase = Game.Phase.SERVICE
+	game.ledger.reputation = 91.0
+	game.goals.check()
+	game.last_day = {}
+	game.goals.stamp_day()
+	assert_eq(game.last_day.get("goals"), [Goals.REP])
+	game.goals.stamp_day()
+	assert_eq(game.last_day.get("goals"), [])
+
+
 func test_goals_survive_a_save():
 	game.goals_state = Goals.new("medium")
 	game.goals_state.ticked.append_array([Goals.SEATS, Goals.AT_ONCE])
