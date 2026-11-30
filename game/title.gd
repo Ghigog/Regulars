@@ -21,6 +21,8 @@ var _keys: Label
 var _frame: Control
 var saved := {}      # the saved game, when there is one: Continue loads it
 var _note: Label
+var _card: Control
+var _difficulty_row: HBoxContainer
 
 
 static func can_quit() -> bool:
@@ -48,6 +50,7 @@ func setup(hud_: Hud) -> void:
 	card.custom_minimum_size = Vector2(360, 0)
 	card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.add_child(card)
+	_card = card
 	_box = VBoxContainer.new()
 	_box.add_theme_constant_override("separation", 14)
 	card.add_child(_box)
@@ -60,6 +63,9 @@ func setup(hud_: Hud) -> void:
 			r.position -= _frame.get_global_rect().position
 			HudOptions.pick_frame(_frame, r))
 	add_child(_frame)
+	resized.connect(func() -> void:
+		if _keys != null and is_instance_valid(_keys):
+			refresh())
 	show_main()
 
 
@@ -69,6 +75,7 @@ func _clear() -> void:
 		c.queue_free()
 	buttons.clear()
 	_rows.clear()
+	_difficulty_row = null
 	theme_ids.clear()
 	difficulty_ids.clear()
 
@@ -145,18 +152,24 @@ func show_difficulty() -> void:
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var last: String = hud.game.goals.remembered_difficulty()
 	sel = 0
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	_box.add_child(row)
 	for id: String in Goals.DIFFICULTIES:
 		var g := Goals.new(id)
 		var lines: Array[String] = [id.capitalize()]
 		for goal in g.goals():
 			lines.append(g.label(goal))
-		var b := _add_button(_box, "\n".join(lines), "difficulty:" + id)
-		b.add_theme_font_size_override("font_size", 20)
-		b.custom_minimum_size.x = 300   # card is 360 wide: fits a 390 px window
+		var b := _add_button(row, "\n".join(lines), "difficulty:" + id)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.x = 0
+		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if id == last:
 			sel = buttons.size() - 1
 		difficulty_ids.append(id)
+	_difficulty_row = row
 	_add_button(_box, "Back", "back")
 	_add_keys()
 	refresh()
@@ -179,7 +192,24 @@ func _add_keys() -> void:
 ## Sizes the buttons and rewords the key line for the device in use.
 func refresh() -> void:
 	var touch := hud._mode() == "touch"
+	var vw := size.x if size.x > 0.0 or not is_inside_tree() else get_viewport_rect().size.x
+	var narrow := vw < 600.0
+	var font := 20 if not narrow else 15
+	if _difficulty_row != null:
+		# One shared height for the columns: the tallest text, so nothing overflows.
+		var most := 0
+		for i in difficulty_ids.size():
+			most = maxi(most, buttons[i].text.count("\n") + 1)
+		for i in difficulty_ids.size():
+			buttons[i].add_theme_font_size_override("font_size", font)
+			buttons[i].custom_minimum_size.y = (font + 6.0) * most + 28.0
+		# Widen the card for three columns, but never past the viewport less a margin.
+		_card.custom_minimum_size.x = clampf(780.0, 360.0, maxf(300.0, vw - 24.0))
+	else:
+		_card.custom_minimum_size.x = 360.0
 	for b in buttons:
+		if b.get_parent() == _difficulty_row and _difficulty_row != null:
+			continue
 		var lines := b.text.count("\n") + 1
 		b.custom_minimum_size.y = (72.0 if touch else 52.0) * (1.4 if lines == 2 else 1.0) if lines < 3 else (24.0 * lines + 28.0)
 	_keys.visible = not touch
@@ -202,6 +232,12 @@ func pick(i: int) -> void:
 	_frame.queue_redraw()
 
 
+## Left or right on the difficulty card: the next column, wrapping. Back is not a column.
+func _step_column(d: int) -> void:
+	if sel < difficulty_ids.size():
+		pick(posmod(sel + d, difficulty_ids.size()))
+
+
 ## One key press: up and down choose, E, Space or Enter press. The controller
 ## sends these too (d-pad, A). Returns whether the key was used.
 func key(k: int, echo := false) -> bool:
@@ -209,6 +245,10 @@ func key(k: int, echo := false) -> bool:
 		pick(posmod(sel - 1, buttons.size()))
 	elif k in [KEY_DOWN, KEY_S]:
 		pick(posmod(sel + 1, buttons.size()))
+	elif k in [KEY_LEFT, KEY_A] and difficulty_open:
+		_step_column(-1)
+	elif k in [KEY_RIGHT, KEY_D] and difficulty_open:
+		_step_column(1)
 	elif echo:
 		return false
 	elif k in [KEY_E, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
@@ -228,6 +268,10 @@ func action(a: String, echo := false) -> bool:
 			pick(posmod(sel - 1, buttons.size()))
 		"down":
 			pick(posmod(sel + 1, buttons.size()))
+		"left", "right":
+			if not difficulty_open:
+				return false
+			_step_column(-1 if a == "left" else 1)
 		"use", "confirm":
 			if echo:
 				return false

@@ -43,3 +43,4 @@ func test_save_round_trip_and_labels():
 	assert_eq(h.ticked, g.ticked)
 	assert_eq(h.progress("seats"), Vector2i(8, 10))
 	assert_eq(h.label("rep"), "Reputation above 90%")
+	assert_eq(h.label("seats"), "Serve ten people")
