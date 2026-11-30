@@ -126,3 +126,45 @@ func test_a_plain_box_on_a_counter_keeps_its_normal_ink():
 	game.world._show_boxes(B)
 	assert_not_null(game.stations[B]._crates)
 	assert_false(_danger_lined(game.stations[B]._crates))
+
+
+## Whether a tag card under `n` has a DANGER rim (a flat red layer, not the ink line).
+func _red_rim(n: Node) -> bool:
+	if n == null:
+		return false
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m := (mi as MeshInstance3D).material_override as StandardMaterial3D
+		if m and m.albedo_color == Color(Build.DANGER):
+			return true
+	return false
+
+
+func test_a_tag_card_gets_a_red_rim_for_a_chilled_box_in_a_cabinet():
+	_fridge_with_cheese()
+	var cell := Vector2i(-99, -99)
+	for c: Vector2i in game.kitchen.wall_cells:
+		if not game.stations.has(c) and not game.highs.has(c) and game.kitchen.can_hang(c, "cabinet"):
+			cell = c
+			break
+	assert_ne(cell, Vector2i(-99, -99), "a free wall cell")
+	game.world.add_high("cabinet", cell)
+	assert_true(game.kitchen.store(cell, "box_cheese", true), "set in a plain cabinet slot")
+	assert_eq(game.kitchen.out_of_cold_at(cell), ["box_cheese"] as Array[String])
+	game.world._show_boxes(cell)
+	var cab: Station = game.highs[cell]
+	assert_false(cab.shows_crates(), "a cabinet shows a tag")
+	assert_true(_red_rim(cab._tags), "red rim on the tag card")
+	assert_false(_red_rim(game.stations[A]._tags), "a cold fridge's tag keeps its ink")
+
+
+func test_a_tag_card_gets_a_red_rim_for_ice_cream_in_a_plain_fridge():
+	_fridge_with_cheese()
+	game.kitchen.unstore(A, "box_cheese")   # the one slot is free for it
+	game.kitchen.cells[A].stock["base"].append("box_ice_cream")   # the rules refuse it; a stale save may hold it
+	assert_true(game.kitchen.out_of_cold_at(A).has("box_ice_cream"))
+	game.world._show_boxes(A)
+	assert_true(_red_rim(game.stations[A]._tags), "red rim on the tag card")
+	game.kitchen.unstore(A, "box_ice_cream")
+	game.kitchen.store(A, "box_cheese")
+	game.world._show_boxes(A)
+	assert_false(_red_rim(game.stations[A]._tags), "cheese is cold enough in a fridge")
