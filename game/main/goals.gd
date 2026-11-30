@@ -4,6 +4,7 @@ extends RefCounted
 ## stars, announces each new one, and remembers the difficulty picked on the title card.
 
 var game: Game
+var today: Array[String] = []   # goals ticked since the last receipt; the night's end copies them to last_day
 
 
 func _init(game_: Game) -> void:
@@ -24,6 +25,12 @@ func observe_review() -> void:
 	game.goals_state.observe(stars, seats(), game.seat_taken.size(), game.ledger.reputation)
 
 
+## At the night's end, after last_day is rebuilt: the receipt carries the goals ticked since the last one.
+func stamp_day() -> void:
+	game.last_day["goals"] = today.duplicate()
+	today.clear()
+
+
 func _stars() -> float:
 	return float(game.critic.last_review.get("stars", 0))
 
@@ -39,9 +46,8 @@ func seats() -> int:
 
 
 func _announce(id: String) -> void:
-	var today: Array = game.last_day.get("goals", [])
 	today.append(id)
-	game.last_day["goals"] = today
+	game.last_day["goals"] = today.duplicate()
 	game.hud.day_ui.say("Goal reached: %s" % game.goals_state.label(id))
 	var at := game.chefs[0].position + Vector3(0, 1.5, 0) if not game.chefs.is_empty() else Vector3(0, 1.5, 0)
 	game.audio.burst(at, "stars")

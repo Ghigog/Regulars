@@ -362,6 +362,7 @@ func _end_day() -> void:
 	inspect(null)
 	var unordered := game.menu_stock.unordered_nudges()
 	game.last_day = game.ledger.end_day()
+	game.goals.stamp_day()
 	if not unordered.is_empty():
 		game.last_day["unordered"] = unordered
 	if not game._critic_rated.is_empty():   # the paper prints the review with tonight's receipt
