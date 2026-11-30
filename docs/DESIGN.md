@@ -14,10 +14,10 @@ their bill at the till and take the money.
 Win by earning five stars from the critic; lose when the reputation meter hits 0. The town's mean opinion grades the run S, A, B, C, D, E or F.
 
 - Direct control of one chef (WASD, E/Space).
-- **Practice.** The title's Practice button opens the starter kitchen in service with no
-  guests, in the current theme: no stock paid, no save, no day, money or reputation
-  touched, no "Close early". It never ends by itself; the pause menu's "End practice"
-  goes straight back to the title.
+- **Practice.** The build-phase pause menu's Practice button saves the night, then opens
+  the player's own kitchen in service with no guests: no stock paid, no day, money or
+  reputation touched, no "Close early". It never ends by itself; the pause menu's "End
+  practice" reloads the night as saved, so nothing done in practice is kept.
 - **Ingredients** (PRD 1, `sim/pantry.gd`). Two themes of nine each. Diner: bun,
   patty, lettuce, tomato, onion, cheese, fries, corn cob, soda. Seaside: bread roll,
   fish fillet, calamari, lemon, courgette, pepper, new potatoes, green beans, white
