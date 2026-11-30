@@ -222,6 +222,7 @@ func _show_item(kind: String) -> void:
 	_shown_look = ""
 	if kind == "dish" and dish != null:
 		_item_node = BuildFood.dish(dish, BuildFood.menu_items())
+		_item_node.scale = Vector3.ONE * BuildFood.fit(_item_node)
 		_item_node.position = Vector3(0, 0.9, 0)
 		add_child(_item_node)
 	elif kind != "":
@@ -240,8 +241,9 @@ func _show_item(kind: String) -> void:
 		if kind.begins_with("tool:"):
 			_item_node.rotation.y = facing * PI / 2   # a small tool sits centred, turned with the piece
 		add_child(_item_node)
-		_item_node.scale = Vector3.ONE * 0.4 * BuildFood.SIZE
-		_item_node.create_tween().tween_property(_item_node, "scale", Vector3.ONE * BuildFood.SIZE, 0.18) \
+		var full := Vector3.ONE * BuildFood.item_fit(_item_node, kind, _shown_look)
+		_item_node.scale = 0.4 * full
+		_item_node.create_tween().tween_property(_item_node, "scale", full, 0.18) \
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
@@ -610,6 +612,7 @@ func refresh() -> void:
 	elif is_table(type):
 		for i in dirty:
 			var d := BuildFood.item("dirty_cup" if i >= dirty - dirty_cups else "dirty_plate")
+			d.scale = Vector3.ONE * BuildFood.item_fit(d, "dirty_cup" if i >= dirty - dirty_cups else "dirty_plate")
 			d.position = Vector3(-0.25 + (i % 2) * 0.5, 0.74, 0.3 - ((i / 2) % 2) * 0.6) + Vector3(0, (i / 4) * 0.03, 0)
 			_stack.add_child(d)
 	elif type == "dish_rack":

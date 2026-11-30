@@ -4,10 +4,53 @@ extends RefCounted
 ## ingredient raw, prepped or burnt; plates, cups, stacks, trays and anything carried.
 
 
-## How much bigger than modelled every loose item in play is drawn (T-87): food, plates,
-## cups, stacks and trays on a station, in a chef's hands, on a table or in flight.
-## Stations, furniture and pegs keep their own size.
-const SIZE := 1.2
+## How wide every loose item in play is drawn, in cells (1 m, see sim/grid.gd): food, plates,
+## cups and hand tools on a station, in a chef's hands, on a table, in a sink or in flight.
+## Realism is dropped on purpose so a carried item reads at a glance. Stations, furniture,
+## pegs, stacks and racks keep their modelled size (`item()` and `dish()` return that).
+const SPAN := 0.75
+## A held mop is not fitted to a footprint (its pole would shrink it): it is grown by this
+## much so its head spans about SPAN.
+const MOP_SIZE := 1.8
+const MOPS := ["tool:mop", "tool:sponge_mop", "tool:flat_mop", "tool:wringer_mop", "tool:scrubber", "tool:cleaner_mop", "tool:strong_mop"]
+
+static var _fits := {}
+
+
+## The scale that draws `n` SPAN wide: SPAN over the widest horizontal extent of its meshes,
+## in its own space. `n` is not in the tree yet, so each child's local transform is chained.
+## `key` caches the answer for a kind of item.
+static func fit(n: Node3D, key := "") -> float:
+	if key != "" and _fits.has(key):
+		return _fits[key]
+	var box := [INF, INF, -INF, -INF]   # min x, min z, max x, max z
+	_reach(n, Transform3D.IDENTITY, box)
+	var w := maxf(box[2] - box[0], box[3] - box[1])
+	var s := SPAN / w if w > 0.001 else 1.0
+	if key != "":
+		_fits[key] = s
+	return s
+
+
+static func _reach(n: Node3D, xf: Transform3D, box: Array) -> void:
+	for c in n.get_children():
+		if not c is Node3D:
+			continue
+		var cx: Transform3D = xf * (c as Node3D).transform
+		if c is MeshInstance3D and (c as MeshInstance3D).mesh:
+			var bb: AABB = (c as MeshInstance3D).mesh.get_aabb()
+			for i in 8:
+				var p: Vector3 = cx * bb.get_endpoint(i)
+				box[0] = minf(box[0], p.x)
+				box[1] = minf(box[1], p.z)
+				box[2] = maxf(box[2], p.x)
+				box[3] = maxf(box[3], p.z)
+		_reach(c, cx, box)
+
+
+## The scale a loose item of `kind` (made by `item()`) is drawn at: fitted, except a mop.
+static func item_fit(n: Node3D, kind: String, look := "") -> float:
+	return MOP_SIZE if kind in MOPS else fit(n, kind + "|" + look)
 
 
 ## The five patty looks from sheet 9: raw, nearly, perfect, dry, burnt.
@@ -526,7 +569,7 @@ static func carried(dishes: Array, on_tray: bool) -> Node3D:
 	for i in dishes.size():
 		var d := dish(dishes[i])
 		d.position = spots[mini(i, spots.size() - 1)] + Vector3(0, 0.035 if on_tray else 0.0, 0.1 if on_tray else 0.0)
-		d.scale = Vector3.ONE * (0.72 if on_tray else 0.85)
+		d.scale = Vector3.ONE * fit(d)
 		n.add_child(d)
 	return n
 
@@ -552,13 +595,14 @@ static func meal(t: Tray, bitten := false) -> Node3D:
 			_serving_plate(spot)
 		elif course == "side":
 			spot.position = Vector3(0.18, 0, 0.11)
-			spot.scale = Vector3.ONE * 0.7
 			_serving_plate(spot)
 		else:
 			spot.position = Vector3(0.2, 0.0, -0.11)
 			ingredient(spot, l.item.ingredients[0], "prep")
+			spot.scale = Vector3.ONE * fit(spot)
 			continue
 		_food(spot, l.item.ingredients, l.have, y, bitten and course == "main")
+		spot.scale = Vector3.ONE * fit(spot)
 	return n
 
 
@@ -649,7 +693,7 @@ static func item(kind: String, quality := 1.0, look := "", marinated := false) -
 			if kind == "tool:scrubber":
 				m.position = Vector3(0.5, -0.55, 0.35)
 		"tool:sponge", "tool:scourer", "tool:grease_scraper", "tool:spill_kit":
-			BuildClean.hand_tool(n, kind.trim_prefix("tool:"), quality).scale = Vector3.ONE * BuildClean.HAND_TOOL_SIZE / SIZE   # drawn at SIZE by its holder
+			BuildClean.hand_tool(n, kind.trim_prefix("tool:"), quality);   # fitted by its holder, like any item
 		"bill":  # a printed bill (PRD 11): a paper slip held up, inked lines, a coral total
 			var slip := Node3D.new()
 			slip.rotation.x = -1.0   # tipped up to the camera, so it reads as paper
