@@ -15,6 +15,7 @@ func _init(game_: Game) -> void:
 ## Night 0: the game opens with the door card on CLOSED and the room to set up.
 ## Nothing has been played yet, so there is no receipt; day 1 starts at the door.
 func _open_first_night() -> void:
+	game.goals_state = Goals.new(Game._difficulty)
 	_starter_kitchen()
 	game.phase = Game.Phase.BUILD
 	game.undo.clear()
@@ -127,6 +128,7 @@ func save_night() -> void:
 ## Quit to title: back to the first screen of a fresh launch.
 func quit_to_title() -> void:
 	Game._theme_picked = false
+	Game._difficulty_picked = false
 	Game._title_seen = false
 	Game._kept_seats = game.controls.seats.duplicate()
 	game.get_tree().paused = false
@@ -220,7 +222,8 @@ func quit_game() -> void:
 func open_build() -> void:
 	if game.phase != Game.Phase.SUMMARY:
 		return
-	if int(game.last_day.get("review", {}).get("stars", 0)) == 5 and not game.endless:   # the critic's five stars win the run
+	game.goals.observe_review()
+	if game.goals_state.all_met() and not game.endless:   # every goal of the difficulty wins the run
 		game.hud.receipt_ui.hide_card()
 		game.day.win()
 		return

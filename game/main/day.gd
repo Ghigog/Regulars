@@ -446,6 +446,7 @@ func play_again() -> void:
 
 
 func restart() -> void:
+	Game._difficulty_picked = false
 	Game._theme_picked = false   # a new run: the theme card comes up again
 	Game._kept_seats = game.controls.seats.duplicate()   # whoever is seated stays seated
 	game.get_tree().reload_current_scene()
