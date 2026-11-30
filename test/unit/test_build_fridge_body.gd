@@ -74,3 +74,15 @@ func test_the_fridge_door_sits_flush_in_the_body_front():
 		var front := door.position.z + slab.position.z + size.z / 2.0
 		assert_almost_eq(front, body_front, 0.01, "door front is flush (pass %s)" % pass_look)
 		assert_true(size.x <= 0.94, "door no wider than the body (pass %s)" % pass_look)
+
+
+func test_a_node_redrawn_from_a_fridge_to_a_counter_loses_the_white_body():
+	for type in ["fountain", "counter"]:
+		var n := _build(type, "fridge")
+		assert_true(_white_body_spans_cell(n), "%s starts white" % type)
+		for c in n.get_children():
+			n.remove_child(c)
+			c.queue_free()
+		BuildStations.station(n, type, 1, "counter", false)
+		assert_true(_has_colour(n, Color(Build.CABINET)), "%s is teal again" % type)
+		assert_false(_white_body_spans_cell(n), "%s has no white body" % type)
