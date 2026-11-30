@@ -50,7 +50,7 @@ static func read(path := PATH) -> Dictionary:
 
 ## What a piece keeps when it is new: a seat made from an old set starts from this.
 const _BLANK := {"tier": 1, "facing": 0, "base": "", "pass_look": false, "node": "", "stacked": false, "count": 0,
-	"dirty": 0, "dirty_cups": 0, "dirty_age": 0.0, "tap": 0, "kit_tool": "", "kit_used": 0, "high": false, "till": false}
+	"dirty": 0, "dirty_cups": 0, "dirty_age": 0.0, "tap": 0, "kit_tool": "", "kit_used": 0, "counter_tool": "", "counter_used": 0, "counter_dish": "", "high": false, "till": false}
 
 
 ## A version 1 save turned into version 2: each seating set (table, booth, table4, stool) becomes
@@ -134,6 +134,7 @@ static func capture(g: Node3D) -> Dictionary:
 			p["type"] = st.type
 			p["cell"] = c
 			p["high"] = st.high
+			_take_counter_item(st, p)
 			p["till"] = st.has_node("till")
 			if st.has_node("till"):
 				p["till_facing"] = int(st.get_node("till").get_meta("facing", 0))
@@ -166,9 +167,37 @@ static func capture(g: Node3D) -> Dictionary:
 		"treat_laid": g.treat_laid.duplicate(true),
 		"treat_off": g.treat_off.duplicate(true),
 		"flyers_out": g.flyers_out,
+		"held_tools": _take_held(g),
+		"lying_tools": _take_lying(g),
 		"dirt": g.floor_dirt.mess.dirt.duplicate(true),
 		"grease": g.floor_dirt.mess.grease.duplicate(true),
 	}
+
+
+## A sponge put down on a counter, or a dirty dish left out, goes in the piece's data. Food is dropped overnight.
+static func _take_counter_item(st: Station, p: Dictionary) -> void:
+	if st.item.begins_with(CleanKit.PREFIX):
+		var tool := st.item.trim_prefix(CleanKit.PREFIX)
+		if CleanTools.counter_only(tool):
+			p["counter_tool"] = tool
+			p["counter_used"] = CleanTools.used_from(tool, st.quality)
+	elif st.item == "dish" and st.dish != null and st.dish.dirty:
+		p["counter_dish"] = st.dish.vessel
+
+
+static func _take_held(g: Node3D) -> Array:
+	var out: Array = []
+	for ch: Player in g.chefs:
+		out.append({"tool": CleanKit.held_tool(ch), "used": CleanKit.held_used(ch)})
+	return out
+
+
+static func _take_lying(g: Node3D) -> Array:
+	var out: Array = []
+	for c: Vector2i in g.clean_kit.lying:
+		var l: Dictionary = g.clean_kit.lying[c]
+		out.append({"cell": c, "tool": l.tool, "used": int(l.used)})
+	return out
 
 
 ## The saved theme, to set before the scene (and so the room) is built.
@@ -339,6 +368,12 @@ static func _place(g: Node3D, p: Dictionary) -> int:
 	st.tap = int(p.tap)
 	st.kit_tool = str(p.kit_tool)
 	st.kit_used = int(p.kit_used)
+	var tool := str(p.get("counter_tool", ""))
+	var vessel := str(p.get("counter_dish", ""))
+	if tool != "":
+		st.set_item(CleanKit.PREFIX + tool, CleanTools.cleanness(tool, int(p.get("counter_used", 0))))
+	elif vessel != "":
+		st.set_dish(Dish.make(vessel, true))
 	st.refresh()
 	return cups if st.type == "dish_rack" else 0
 
@@ -365,3 +400,39 @@ static func restore_after(g: Node3D, d: Dictionary) -> void:
 	g.floor_dirt.mess.grease = d.grease.duplicate(true)
 	g.floor_dirt.sync_room()
 	g.floor_dirt.redraw()
+	for l: Dictionary in d.get("lying_tools", []):
+		g.clean_kit.put_down(str(l.tool), int(l.used), l.cell)
+	var held: Array = d.get("held_tools", [])
+	for i in held.size():
+		var tool := str(held[i].tool)
+		if tool == "":
+			continue
+		if i < g.chefs.size():
+			CleanKit.hold(g.chefs[i], tool, int(held[i].used))
+		else:
+			_set_down_somewhere(g, tool, int(held[i].used))
+
+
+## A tool whose chef is not seated: a sponge on the nearest empty sink, counter or pass,
+## any other tool on the nearest free floor cell. Searches outward from chef 1.
+static func _set_down_somewhere(g: Node3D, tool: String, used: int) -> void:
+	var from: Vector2i = g.player.cell()
+	if CleanTools.counter_only(tool):
+		var best: Station = null
+		for st: Station in g.stations.values():
+			if st.type in CleanKit.COUNTER_TYPES and st.item == "" \
+					and (best == null or Decor.dist(st.cell, from) < Decor.dist(best.cell, from)):
+				best = st
+		if best != null:
+			best.set_item(CleanKit.PREFIX + tool, CleanTools.cleanness(tool, used))
+			best.refresh()
+		return
+	for r in 40:
+		for dx in range(-r, r + 1):
+			for dy in range(-r, r + 1):
+				if maxi(absi(dx), absi(dy)) != r:
+					continue
+				var c := from + Vector2i(dx, dy)
+				if g.plan.has_floor(c) and not g.grid.is_blocked(c) and not g.clean_kit.lying.has(c):
+					g.clean_kit.put_down(tool, used, c)
+					return
