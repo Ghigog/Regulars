@@ -344,8 +344,10 @@ func _apply_demo(demo: String) -> void:
 	elif demo == "closed":
 		game.best_path = "user://regulars_best_demo.json"
 		game.ledger.reputation = 0.0   # the meter at the bottom: closed down
-	elif demo == "won":   # shoot at 2 for the receipt, 7 for the card; a town nudged to a B and a 5-star review
+	elif demo == "won":   # shoot at 2 for the receipt, 7 for the card; a Hard win: a town nudged to a B and a 5-star review
 		game.best_path = "user://regulars_best_demo.json"
+		game.goals_state = Goals.new("hard")
+		game.goals_state.observe(0.0, 10.0, 10.0, 95.0)   # the room, the crowd and the reputation are already met; the review is last
 		game.ledger.day = 9
 		game.ledger.record_sale(Game.DEMO_BILL, 5)
 		for i in game.town.people.size():

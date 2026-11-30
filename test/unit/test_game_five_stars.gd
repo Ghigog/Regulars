@@ -28,7 +28,7 @@ func test_five_stars_win_the_run_after_the_receipt() -> void:   # the run ends o
 	assert_eq(game.phase, game.Phase.SUMMARY, "the receipt shows first")
 	game.session.open_build()
 	assert_true(game.won_pending, "the card waits for Keep playing or Play again")
-	assert_true(game.day.load_best().has("won"))
+	assert_true(game.day.load_best().has("won_by"))
 	game.day._end_run()   # what Play again does before the restart
 	assert_eq(game.phase, game.Phase.CLOSED)
 	assert_false(FileAccess.file_exists(SAVE), "the save is gone")

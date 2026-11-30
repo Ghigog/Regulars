@@ -252,26 +252,29 @@ func _town_rating(box: VBoxContainer, tier: String, points: int) -> void:
 
 
 ## The run won: the critic's five stars. Same folded card as the closed-down one, in coral.
-func show_won(days: int, earned: int, tier: String, points: int, best: Dictionary, is_record: bool) -> void:
+func show_won(days: int, earned: int, tier: String, points: int, won: Dictionary, is_record: bool) -> void:
 	hud.receipt_ui.hide_card()
+	var goals: Goals = hud.game.goals_state
 	var menu := HudWidgets.Sheet.new("menu").pad(40, 34, 40, 40)
 	menu.custom_minimum_size = Vector2(480, 0)
 	hud.center.add_child(menu)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
 	menu.add_child(box)
-	hud.receipt_ui._ribbon(box, "FIVE STARS", Hud.CORAL)
-	var why := hud._label(box, 17, "The critic gave you five stars: the town's best table is yours.")
+	hud.receipt_ui._ribbon(box, goals.difficulty.to_upper(), Hud.CORAL)
+	var met: Array[String] = []
+	for id in goals.goals():
+		met.append(goals.label(id))
+	var why := hud._label(box, 17, "Goals met: " + "; ".join(met))
 	why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	why.modulate.a = 0.75
 	hud.receipt_ui._ornament(box, "day")
-	hud.receipt_ui._centred(box, "DAYS TO FIVE STARS: %d" % days)
+	hud.receipt_ui._centred(box, "DAYS TO WIN: %d" % days)
 	hud.receipt_ui._ornament(box, "coin")
 	hud.receipt_ui._centred(box, "TOTAL EARNED: $%d" % earned)
 	hud.receipt_ui._ornament(box, "star")
 	_town_rating(box, tier, points)
-	var won: Dictionary = best.get("won", {})
 	hud.receipt_ui._centred(box, "NEW BEST RUN!" if is_record else "BEST RUN: %s, %d  (%d %s)" % [won.tier, int(won.points), int(won.days), "DAY" if int(won.days) == 1 else "DAYS"], 22)
 	hud.receipt_ui._button(box, "Keep playing" + hud.hints_ui._key_note("confirm"), hud.game.session.keep_playing)
 	hud.receipt_ui._button(box, "Play again" + hud.hints_ui._key_note("back"), hud.game.day.play_again)
