@@ -88,6 +88,11 @@ var _desk_wait := 0.0
 var _stick_at := Vector2.ZERO   # where the joystick's base sits
 var _mouse_held := false        # the emulated mouse press landed on a control
 var _view: Control
+# The keyboard's Aim and Reach modifiers, kept from key events rather than read from
+# Input: an OS shortcut (the Mac screenshot) can swallow a key-up and leave Input stuck on.
+var _shift_down := false
+var _alt_down := false
+var _meta_down := false   # Cmd, counted as Reach on a Mac only
 
 
 func setup(game_) -> void:
@@ -241,7 +246,7 @@ func stick(p := 0) -> Vector2:
 ## Whether player p holds their chef in place to aim: Shift on the keyboard, LT on a
 ## controller, the Aim button on touch.
 func aiming(p := 0) -> bool:
-	if owner_of("keys") == p and Input.is_physical_key_pressed(KEY_SHIFT):
+	if owner_of("keys") == p and _shift_down:
 		return true
 	return players[p].holding("aim")
 
@@ -250,8 +255,7 @@ func aiming(p := 0) -> bool:
 ## on the keyboard (Cmd too on a Mac; never the Windows key, it opens the Start menu), RT on
 ## a controller, the Reach button on touch.
 func reaching(p := 0) -> bool:
-	if owner_of("keys") == p and (Input.is_physical_key_pressed(KEY_ALT) \
-			or (OS.get_name() == "macOS" and Input.is_physical_key_pressed(KEY_META))):
+	if owner_of("keys") == p and (_alt_down or _meta_down):
 		return true
 	return players[p].holding("reach")
 
@@ -317,7 +321,32 @@ static func action_for_key(key: int) -> String:
 
 # ---------------------------------------------------------------- reading devices
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_shift_down = false
+		_alt_down = false
+		_meta_down = false
+
+
+## Follows Shift, Alt and Cmd from key events; any event that carries modifiers and says
+## one is up lets go of it, so a lost key-up cannot leave it held.
+func _track_modifiers(event: InputEventWithModifiers) -> void:
+	if event is InputEventKey and not event.echo:
+		match event.physical_keycode:
+			KEY_SHIFT: _shift_down = event.pressed
+			KEY_ALT: _alt_down = event.pressed
+			KEY_META: _meta_down = event.pressed and OS.get_name() == "macOS"   # never the Windows key
+	if not event.shift_pressed and not (event is InputEventKey and event.physical_keycode == KEY_SHIFT and event.pressed):
+		_shift_down = false
+	if not event.alt_pressed and not (event is InputEventKey and event.physical_keycode == KEY_ALT and event.pressed):
+		_alt_down = false
+	if not event.meta_pressed and not (event is InputEventKey and event.physical_keycode == KEY_META and event.pressed):
+		_meta_down = false
+
+
 func _input(event: InputEvent) -> void:
+	if event is InputEventWithModifiers:
+		_track_modifiers(event)
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		_use("touch")
 		_touch_event(event)

@@ -346,6 +346,7 @@ Win by earning five stars from the critic, then choose to stop (Play again) or k
   the touch Reach button) is the high layer: E alone is always what stands below (till, tool, counter,
   bin, sink), Reach+E always what hangs above (wall shelf, cabinet); a second keycap chip
   "Alt + E: Take cheese" shows while something hangs there, and the Reach button on touch only then.
+  Reach and Aim are followed from key events, not polled: a lost key-up (the Mac screenshot shortcut takes Cmd's) is cleared by the next event that says the modifier is up, or by the window losing focus. In service, Esc (B) opens the pause card even with a cup or plate in hand (it stays there); it still cancels a prep minigame or throws away a held bill slip first.
   A tall fridge (tall fridge, freezer, glass fridge) has two levels: E takes the lower kind (the
   first box), Reach+E the upper (the second), each putting back or swapping per level; the chip
   and the touch button show only when it holds two kinds, and a third kind on a glass fridge still
