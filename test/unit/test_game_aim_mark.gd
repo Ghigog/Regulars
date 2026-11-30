@@ -78,3 +78,54 @@ func test_coop_each_chef_has_a_mark_in_their_trim_and_it_goes_when_they_leave():
 	game.coop.leave(1)
 	await get_tree().process_frame
 	assert_false(is_instance_valid(mark))
+
+
+func _pull(value: float) -> void:
+	var pi: PlayerInput = game.controls.players[0]
+	pi.hold("pad:0", "trigger4", "aim", value > 0.5)
+	pi.set_pull("pad:0", "trigger4", value)
+
+
+func _scale_at(value: float) -> float:
+	_stage()
+	game.player.move(Vector2.ZERO, 0.016, true)
+	_pull(value)
+	_settle()
+	return game.player.aim_mark.scale.x
+
+
+func test_the_trigger_depth_sizes_the_mark():
+	var light := _scale_at(0.6)
+	var full := _scale_at(1.0)
+	assert_lt(light, full * 0.85)
+	assert_almost_eq(full, 1.0, 0.01)
+	_pull(0.6)
+	_settle()
+	assert_almost_eq(game.player.aim_mark.scale.x, light, 0.01)
+
+
+func test_a_binary_hold_is_full_size():
+	_stage()
+	game.player.set_meta("aim", true)
+	_settle()
+	assert_almost_eq(game.player.aim_mark.scale.x, 1.0, 0.01)
+
+
+func test_letting_go_of_the_trigger_fades_it_out():
+	_stage()
+	game.player.move(Vector2.ZERO, 0.016, true)
+	_pull(0.8)
+	_settle()
+	_pull(0.0)
+	game.player.move(Vector2.ZERO, 0.016, false)
+	game.aim_mark.update(game.player, 0.2)
+	assert_false(game.player.aim_mark.visible)
+
+
+func test_let_go_forgets_the_pull():
+	var pi := PlayerInput.new()
+	pi.hold("pad:0", "trigger4", "aim", true)
+	pi.set_pull("pad:0", "trigger4", 0.7)
+	assert_almost_eq(pi.pull("aim"), 0.7, 0.001)
+	pi.let_go("pad:0")
+	assert_eq(pi.pull("aim"), 0.0)

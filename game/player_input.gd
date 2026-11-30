@@ -16,6 +16,7 @@ var erase := false              # touch: drags with a build tool take things awa
 var browse_dir := Vector2i.ZERO # a stick flick held in the shop or the options
 var browse_wait := 0.0
 var _sticks := {}               # source -> Vector2, screen space (x right, y up), dead zone applied
+var _pulls := {}                # source -> {control: float}: how far an analogue trigger is pulled, 0..1
 var _down := {}                 # source -> {control: action}: buttons, keys or fingers held
 
 
@@ -56,6 +57,23 @@ func hold(from: String, control, action: String, pressed: bool) -> String:
 	return was
 
 
+## Records how far an analogue control (a trigger) is pulled; read back by `pull` while it is held.
+func set_pull(from: String, control, value: float) -> void:
+	_pulls.get_or_add(from, {})[control] = value
+
+
+## How far the deepest device holding an action has it down, 0..1: the trigger's depth, or 1.0
+## for a control with no depth (a button, a key, a finger). 0 when the action is not held.
+func pull(action: String) -> float:
+	var deepest := 0.0
+	for from: String in _down:
+		var held: Dictionary = _down[from]
+		for control in held:
+			if held[control] == action:
+				deepest = maxf(deepest, _pulls.get(from, {}).get(control, 1.0))
+	return deepest
+
+
 func holding(action: String) -> bool:
 	for held: Dictionary in _down.values():
 		if action in held.values():
@@ -67,3 +85,4 @@ func holding(action: String) -> bool:
 func let_go(from: String) -> void:
 	_sticks.erase(from)
 	_down.erase(from)
+	_pulls.erase(from)
