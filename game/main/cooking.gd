@@ -133,6 +133,8 @@ func _use_station(st: Station, dry_run := false, ch: Player = null) -> String:
 		# Two taps (PRD 8.6): pour what the cup and a ticket want, else the tap it is
 		# turned to (Turn, or Use with empty hands, turns it).
 		ing = game.menu_stock.pour_pick(st, taps, _cup_in_hand(ch, ""))
+		if held == "" and _use_storage(st, true, ch)[0] != "":
+			return _finish_use(st, _use_storage(st, dry_run, ch), dry_run, ch)   # stacked on storage: take from it
 		if held == "":
 			act = "Turn to %s" % Pantry.name_of(taps[(st.tap + 1) % taps.size()]).to_lower()
 			if not dry_run:
@@ -141,6 +143,9 @@ func _use_station(st: Station, dry_run := false, ch: Player = null) -> String:
 	if drinks_here:
 		# A drink station fills the cup in hand (PRD: drinks go out in cups).
 		var cup := _cup_in_hand(ch, ing)
+		# A machine stacked on a fridge or shelf: no cup in hand, so the boxes below are the use.
+		if cup == null and _use_storage(st, true, ch)[0] != "":
+			return _finish_use(st, _use_storage(st, dry_run, ch), dry_run, ch)
 		if cup != null:
 			var pour: bool = Pantry.tool_of(ing) == "pour" and not Catalog.ITEMS.get(st.type, {}).get("ready", false)
 			act = ("Pour %s" if pour else "Fill with %s") % Pantry.name_of(ing).to_lower()
