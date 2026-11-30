@@ -28,7 +28,8 @@ const SNAP_HOLD := 5.0   # degrees past a slice edge before the heading changes
 var aim := Vector3(0, 0, 1)       # the way the chef is really looking (any of 8 ways)
 var _velocity := Vector3.ZERO
 var _held_node: Node3D
-var _held_size := BuildFood.SIZE   # the carried item's size in the world; it pops in from 0.4
+var _held_size := 1.0   # the carried item's pop factor, 0.4 to 1.0
+var _held_fit := 1.0    # the carried item's fitted size in the world (BuildFood.fit)
 var _body: Peg
 var _stride := 0.0
 var boost_speed := 1.0   # times SPEED: a prep minigame's burst (1.5) or penalty (0.5)
@@ -109,8 +110,9 @@ func set_held(kind: String, quality := 1.0, dishes_: Array = [], tray_ := false,
 		_held_node = BuildFood.carried(dishes, on_tray) if kind in ["dishes", "dirty_dishes", "tray"] else BuildFood.item(kind, quality, "", held_marinated)
 		_held_node.position = Vector3(0, 0.42, 0.34)
 		_body.add_child(_held_node)
-		_held_size = 0.4 * BuildFood.SIZE
-		_held_node.create_tween().tween_property(self, "_held_size", BuildFood.SIZE, 0.18) \
+		_held_fit = 1.0 if kind in ["dishes", "dirty_dishes"] else BuildFood.item_fit(_held_node, kind)   # carried dishes are fitted one by one
+		_held_size = 0.4
+		_held_node.create_tween().tween_property(self, "_held_size", 1.0, 0.18) \
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
@@ -481,5 +483,5 @@ func move(input: Vector2, delta: float, hold := false) -> void:
 	var lean := REACH_LEAN if game.card.reaching(self) else 0.3 * pace
 	_body.rotation.x = lerpf(_body.rotation.x, lean, 1.0 - exp(-10.0 * delta))
 	if _held_node:
-		_held_node.global_basis = Basis(Vector3(1, 0, -1).normalized(), deg_to_rad(25.0)).scaled(Vector3.ONE * _held_size)
+		_held_node.global_basis = Basis(Vector3(1, 0, -1).normalized(), deg_to_rad(25.0)).scaled(Vector3.ONE * _held_size * _held_fit)
 	_body.rotation.y = lerp_angle(_body.rotation.y, atan2(aim.x, aim.z), 1.0 - exp(-18.0 * delta))
