@@ -350,7 +350,7 @@ the pitch per guest.
 **`day.wav`** · have · 1.5 s · one-shot
 > Morning opening: a brass shop bell rung twice, a door's "Closed" sign flipped to "Open" with a light card slap, and a single cheerful toy-piano note in C. Fresh and hopeful. Dry room.
 
-**`close.wav`** · new · 1.5 s · one-shot
+**`close.wav`** · placeholder built · 1.5 s · one-shot
 > Closing up: a hanging card sign flipped with a soft slap, a small door latch clicked shut, and a gentle descending three-note toy-piano phrase in C, G E C. Content and tired. Dry.
 
 **`page.wav`** · have · 0.6 s · one-shot
@@ -407,9 +407,10 @@ The game cross-fades `room_quiet` into `room_busy` as the room fills.
 ## To build in the game
 
 - Built: track switching by phase (title, service, build, closed).
+- Built: the closing-time chime (`close`, placeholder wav), played when the service clock reaches `day_length()`.
 - Sound effects: replace the placeholder wavs as the ElevenLabs versions come in. Wire
   up the split sounds (`fail`, `coin`, `sizzle` and `step` each become several) and the
-  new hooks: the doneness sizzle cross-fade, order-ready, impatience, eating, closing,
+  new hooks: the doneness sizzle cross-fade, order-ready, impatience, eating,
   voices, and random takes with pitch variation.
 - Ambience bus with room tone cross-faded by how full the room is.
 - Layer fading by `day_progress()` and queue length.

@@ -293,8 +293,8 @@ func _free_surface(near: Vector2i, h: Helper, pass_first := false, for_plate := 
 	for st: Station in crew.game.stations.values():
 		if not st.type in ["counter", "pass"] or st.item != "" or st.prep_by >= 0:
 			continue
-		if for_plate and st.has_node("till"):
-			continue   # plates never go under the till
+		if GamePaying.holds_till(st):
+			continue   # nothing is set down on the till's counter
 		if Kitchen.has_node(st.base) and Kitchen.fit_of(st.base) == "tall":
 			continue   # a tall fridge or freezer has no worktop
 		if crew.game.kitchen.holds_cleaning(st.cell):
