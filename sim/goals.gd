@@ -21,7 +21,7 @@ const TARGET_REP := 90
 const TARGETS := {STARS: TARGET_STARS, SEATS: TARGET_SEATS, AT_ONCE: TARGET_AT_ONCE, REP: TARGET_REP}
 const LABELS := {
 	STARS: "Get 5 stars",
-	SEATS: "A restaurant that can serve 10 people",
+	SEATS: "Serve ten people",
 	AT_ONCE: "10 people at once in your restaurant",
 	REP: "Reputation above 90%",
 }

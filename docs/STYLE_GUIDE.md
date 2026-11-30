@@ -57,6 +57,8 @@ Implementers should follow these, not the individual drawings.
 
 ## As built
 
+- Difficulty card (T-148): the "How hard?" card is laid out in columns, not rows: Easy, Medium and Hard are equal-width, equal-height coral buttons side by side (name over goals, centred, wrapped), Back full width below. The card widens past its 360 px minimum to fit them, never past the viewport; under 600 px wide the text drops from 20 to 15. The framed pointer goes round the selected column; Left/Right move between them.
+
 - Thought bubbles (T-141): a waiting guest's order shows as a row of bubbles, one per unserved item, instead of sheet 13's single-icon bubble, so the side and drink are seen before the main is served.
 
 - Floor crate (T-140): a chilled or frozen box set down out of its fridge while the kitchen is rearranged stands on its floor cell as the same crate an open counter shows (`BuildStations.station` at `Station.CRATE_SCALE`, 0.72, so it reads at about 20 px), with no shadow tricks or tag; it does not block walking. The held box's ghost hovers 0.86 over a counter and 0.4 over bare floor. Screenshot: `REGULARS_DEMO=box_floor`, at about 3 s.
