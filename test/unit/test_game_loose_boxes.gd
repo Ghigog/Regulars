@@ -1,0 +1,90 @@
+extends "res://test/helpers/kitchen_case.gd"
+## A chilled box can be set down out of the fridge in the build phase; the door will not
+## open until it is back in one.
+
+const A := Vector2i(2, 5)   # a fridge holding the cheese box
+const B := Vector2i(4, 5)   # a bare counter
+const F := Vector2i(6, 6)   # bare floor
+const OUT := "Cheese is out of the fridge. Put it back in a fridge before opening."
+
+
+func _fridge_with_cheese() -> void:
+	_game()
+	var st = game.world.add_station("counter", A, 1, 0)
+	st.set_base("fridge")
+	game.kitchen.set_cell(A, "fridge")
+	game.kitchen.store(A, "box_cheese")
+	game.world._show_boxes(A)
+	game.player.position = _at(2, 6)
+
+
+func _lift_cheese() -> void:
+	assert_true(game.placing.pick_up(_at(A.x, A.y)))   # the box comes off first
+	assert_eq(game.player.hand.id, "box_cheese")
+
+
+func _floor(cell: Vector2i) -> void:
+	assert_true(game.placing.place(Vector3i(cell.x, cell.y, 0)), "set down on the floor")
+
+
+func test_a_box_set_on_the_floor_stays_while_its_fridge_moves_and_comes_back_up():
+	_fridge_with_cheese()
+	_lift_cheese()
+	_floor(F)
+	assert_eq(game.kitchen.floor_boxes[F], "box_cheese")
+	assert_true(game.world.floor_crates.has(F), "drawn as a crate")
+	assert_eq(game.kitchen.stocked().has("box_cheese"), false)
+	assert_true(game.placing.pick_up(_at(A.x, A.y)), "the empty fridge lifts")
+	assert_true(game.placing.can_place(Vector3i(8, 6, 0)), "no needs-a-fridge refusal")
+	assert_true(game.placing.place(Vector3i(8, 6, 0)))
+	assert_true(game.world.floor_crates.has(F), "the crate stays put")
+	game.player.position = _at(6, 7)
+	assert_true(game.placing.pick_up(_at(F.x, F.y)))
+	assert_eq(game.player.hand.id, "box_cheese")
+	assert_false(game.kitchen.floor_boxes.has(F))
+	assert_false(game.world.floor_crates.has(F))
+
+
+func test_hover_words_and_a_plain_counter_slot():
+	_fridge_with_cheese()
+	game.world.add_station("counter", B, 1, 0)
+	game.kitchen.set_cell(B, "counter")
+	_lift_cheese()
+	game.player.demo_hover = _at(B.x, B.y)
+	assert_eq(game.room_edit.build_action(), "Put down (out of the fridge)")
+	game.player.demo_hover = _at(A.x, A.y)
+	assert_eq(game.room_edit.build_action(), "Put in")
+	game.player.demo_hover = _at(F.x, F.y)
+	assert_eq(game.room_edit.build_action(), "Put down (out of the fridge)")
+	assert_true(game.placing.place(Vector3i(B.x, B.y, 0)))
+	assert_true(game.kitchen.stock(B).has("box_cheese"))
+	assert_false(game.kitchen.floor_boxes.has(B))
+
+
+func test_the_door_stays_shut_until_the_box_is_back_in_a_fridge():
+	_fridge_with_cheese()
+	assert_eq(game.menu_stock.open_block(), "")
+	_lift_cheese()
+	_floor(F)
+	assert_eq(game.menu_stock.open_block(), OUT)
+	game.player.position = _at(6, 7)
+	game.placing.pick_up(_at(F.x, F.y))
+	assert_true(game.placing.place(Vector3i(A.x, A.y, 0)))
+	assert_eq(game.menu_stock.open_block(), "")
+
+
+func test_undo_puts_the_box_back_in_its_slot():
+	_fridge_with_cheese()
+	_lift_cheese()
+	_floor(F)
+	assert_true(game.undo.undo(game.player))
+	assert_false(game.kitchen.floor_boxes.has(F))
+	assert_true(game.kitchen.stock(A).has("box_cheese"))
+
+
+func test_a_floor_box_blocks_a_piece_but_not_the_walk():
+	_fridge_with_cheese()
+	_lift_cheese()
+	_floor(F)
+	game.placing.pick_up(_at(A.x, A.y))
+	assert_ne(game.placing.place_refusal(Vector3i(F.x, F.y, 0)), "", "a piece does not stand on a crate")

@@ -308,6 +308,13 @@ func test_an_old_save_with_potato_fries_loads_as_fries():
 	assert_eq(other.town.people.size(), game.town.people.size())
 
 
+func test_a_box_on_the_floor_survives_a_save():
+	game.kitchen.put_floor_box(Vector2i(6, 6), "box_patty")
+	var other = _reload(SaveGame.capture(game))
+	assert_eq(other.kitchen.floor_boxes, {Vector2i(6, 6): "box_patty"})
+	assert_true(other.world.floor_crates.has(Vector2i(6, 6)))
+
+
 # ---------------------------------------------------------------- tools and dishes left out
 
 func _reload(data: Dictionary):

@@ -777,3 +777,43 @@ func test_lifting_the_shelf_forgets_its_tool():
 	k.keep_tool(W, "sponge")
 	k.remove(W, "high")
 	assert_eq(k.tool_at(W), "")
+
+
+# ---------- Boxes set down out of the cold ----------
+
+func test_loose_store_takes_a_plain_slot_for_a_chilled_kind_but_strict_does_not():
+	var k := _kitchen()
+	k.set_cell(C, "counter")
+	assert_false(k.store(C, "box_patty"), "strict: needs a fridge")
+	assert_true(k.store(C, "box_patty", true))
+	assert_eq(k.out_of_cold(), ["box_patty"])
+
+
+func test_loose_store_still_prefers_a_fridge_slot_and_keeps_the_other_rules():
+	var k := _kitchen()
+	k.set_cell(C, "fridge")
+	k.place(C, "cabinet")
+	assert_true(k.store(C, "box_patty", true))
+	assert_eq(k.cells[C].stock.base, ["box_patty"], "the fridge slot first")
+	assert_eq(k.out_of_cold(), [])
+	assert_false(k.store(C, "box_patty", true), "one of each a cell")
+	assert_eq(k.store_refusal(C, "box_patty", true), "One of each a cell")
+	k.keep_tool(C, "sponge")
+	assert_false(k.store(C, "box_cheese", true), "no food with chemicals")
+
+
+func test_frozen_kinds_are_out_of_the_cold_in_a_fridge_and_on_the_floor():
+	var k := _kitchen()
+	k.set_cell(C, "fridge")
+	k.cells[C].stock.base.append("box_ice_cream")
+	k.put_floor_box(Vector2i(3, 3), "box_cheese")
+	assert_eq(k.out_of_cold(), ["box_ice_cream", "box_cheese"])
+	assert_eq(k.take_floor_box(Vector2i(3, 3)), "box_cheese")
+	assert_eq(k.take_floor_box(Vector2i(3, 3)), "")
+
+
+func test_floor_boxes_are_not_stocked_and_a_cell_holds_one():
+	var k := _kitchen()
+	assert_true(k.put_floor_box(C, "box_patty"))
+	assert_false(k.put_floor_box(C, "box_cheese"))
+	assert_eq(k.stocked(), [])

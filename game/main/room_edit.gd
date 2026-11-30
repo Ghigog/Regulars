@@ -261,10 +261,11 @@ func _piece_in_front(ch: Player = null) -> Vector3:
 	for dx in range(-2, 3):
 		for dy in range(-2, 3):
 			var n := here + Vector2i(dx, dy)
-			if n == here or (game.world.station_at(n) == null and game.placing.rug_at(n) == null):
+			var crate: bool = game.kitchen.floor_boxes.has(n)
+			if n == here or (not crate and game.world.station_at(n) == null and game.placing.rug_at(n) == null):
 				continue
 			var faced_aim: bool = ch.aiming and n == here + ch.facing
-			if game.world.station_at(n) == null and game.placing.rug_at(n) == game.placing.rug_at(here) and not faced_aim:
+			if not crate and game.world.station_at(n) == null and game.placing.rug_at(n) == game.placing.rug_at(here) and not faced_aim:
 				continue   # the rug underfoot is not offered: it only gets in the way of the door card
 			if not game.grid.reach_open(here, n):
 				continue   # a wall or partition is in the way
@@ -353,8 +354,13 @@ func build_action(ch: Player = null) -> String:
 				return "Lay %s" % Treatments.name_of(Treatments.key_of(ch.hand.id)).to_lower()
 		if Catalog.is_box(ch.hand.id):   # where it will not go, why: chemicals and food (PRD 9.5)
 			var c := Grid.to_cell(_hover_point(ch))
-			var why := game.kitchen.store_refusal(c, ch.hand.id) if game.kitchen.slots(c) > 0 else ""
-			return why if why != "" else "Put in"
+			var loose := GamePlacing.is_loose(ch.hand)
+			var why := game.kitchen.store_refusal(c, ch.hand.id, loose) if game.kitchen.slots(c) > 0 else ""
+			if why != "":
+				return why
+			if loose and not game.kitchen.keeps_cold(c, ch.hand.id) and (game.kitchen.slots(c) > 0 or game.placing.floor_box_ok(c)):
+				return "Put down (out of the %s)" % ("freezer" if Kitchen.is_frozen(ch.hand.id) else "fridge")
+			return "Put in"
 		var over := game.placing.snap(_hover_point(ch), ch)
 		if game.placing.stack_target(Vector2i(over.x, over.y), ch) != null and game.placing.can_place(over, ch):
 			return "Make tall fridge"
@@ -561,7 +567,8 @@ func _update_ghost(ch: Player = null) -> void:
 		ch.ghost.rotation.y = int(ch.hand.facing) * PI / 2
 	ch.ghost.position.y = 0.12 + 0.04 * sin(Time.get_ticks_msec() / 160.0)   # held just off the floor
 	if Catalog.is_box(ch.hand.id):
-		ch.ghost.position.y += 0.86   # a box is held over the counter it goes into
+		# a box is held over the counter it goes into, lower over bare floor
+		ch.ghost.position.y += 0.86 if game.kitchen.slots(Vector2i(spot.x, spot.y)) > 0 else 0.4
 	ch.ghost.visible = ok
 	ch.no_mark.visible = not ok
 	ch.no_mark.position = Vector3(ch.ghost.position.x, 0, ch.ghost.position.z)

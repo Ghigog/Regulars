@@ -57,6 +57,8 @@ Implementers should follow these, not the individual drawings.
 
 ## As built
 
+- Floor crate (T-140): a chilled or frozen box set down out of its fridge while the kitchen is rearranged stands on its floor cell as the same crate an open counter shows (`BuildStations.station` at `Station.CRATE_SCALE`, 0.72, so it reads at about 20 px), with no shadow tricks or tag; it does not block walking. The held box's ghost hovers 0.86 over a counter and 0.4 over bare floor. Screenshot: `REGULARS_DEMO=box_floor`, at about 3 s.
+
 - Tall wall meeting a knee-high wall (T-138): the tall slab stops 0.02 m short of the low wall's street face and a coral cut face fills that gap, its outer plane 0.005 m inside the end, so nothing shares a plane or pokes past; the low wall's cream cap is then flush with its body (no overhang) so it cannot show as a lip.
 
 - **Graphics quality option.** Options, Graphics tab: Quality High / Medium / Low (`GameWorld.apply_quality`, saved as `quality`). High is the look this guide describes (4x MSAA, high SSAO, ultra-soft shadows on an 8192 map, glow). Medium uses 2x MSAA, low SSAO, medium-soft shadows on a 4096 map. Low drops MSAA, SSAO and glow and uses low-soft shadows. Measured at 2880x1800: about 14, 9 and 6 ms a frame. Screenshot: `REGULARS_DEMO=options_gfx`, at about 2 s.

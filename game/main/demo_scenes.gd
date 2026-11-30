@@ -83,6 +83,21 @@ func _demo_seating() -> void:
 	game.player.position = Grid.center(Vector2i(2, 6))
 
 
+## T-140: a patty crate set on the floor, the fridge it came from lifted into the chef's hands.
+func _demo_box_floor() -> void:
+	var fridge := Vector2i(2, 5)
+	game.world.add_station("counter", fridge, 1, 0).set_base("fridge")
+	game.kitchen.set_cell(fridge, "fridge")
+	game.kitchen.store(fridge, "box_patty")
+	game.player.position = Grid.center(Vector2i(2, 6))
+	game.placing.pick_up(Grid.center(fridge))   # the box comes off first
+	game.placing.place(Vector3i(1, 5, 0))
+	game.placing.pick_up(Grid.center(fridge))   # then the fridge
+	game.player.position = Grid.center(Vector2i(2, 3))
+	game.player.look(Vector2i(0, 1))
+	game._demo_hover = Grid.center(Vector2i(3, 4))
+
+
 func _demo_build(demo: String) -> void:
 	game.session.open_build()
 	if demo == "seating":
@@ -90,6 +105,9 @@ func _demo_build(demo: String) -> void:
 		return
 	if demo == "seat_cards":
 		_demo_seat_cards()
+		return
+	if demo == "box_floor":
+		_demo_box_floor()
 		return
 	if demo == "build_new":   # every PRD 7 piece placed for this theme (run once per theme)
 		var show := "jukebox" if not Scenery.seaside() else "aquarium"

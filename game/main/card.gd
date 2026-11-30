@@ -342,6 +342,8 @@ func lift_name(ch: Player = null) -> String:
 	if game.wall_nodes.has(GamePlacing.snap_edge(p)):
 		return GamePlacing.piece_name({"id": "screen", "tier": 1}).to_lower()
 	var c := Grid.to_cell(p)
+	if game.kitchen.floor_boxes.has(c):
+		return GamePlacing.piece_name({"id": game.kitchen.floor_boxes[c], "tier": 1}).to_lower()
 	var layer := _lift_layer(c, ch)
 	if layer == "till":
 		return "till"

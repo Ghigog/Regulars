@@ -160,6 +160,9 @@ var wall_cells := {}
 var cells := {}
 ## The small cleaning tool kept in a cell's wall shelf or cabinet: Vector2i -> tool id (PRD 9.5).
 var tools := {}
+## Boxes set down on a bare floor cell while a fridge is moved: Vector2i -> box id. They
+## are in no slot, so `stocked()` leaves them out; `out_of_cold()` lists the chilled ones.
+var floor_boxes := {}
 
 
 # ---------- Tree data ----------
@@ -569,8 +572,8 @@ func holds_food(cell: Vector2i) -> bool:
 
 ## Why a box cannot go in this cell, or "" if it can: the no-chemicals-with-food rule
 ## (PRD 9.5) and the fridge rules, worded for the player.
-func store_refusal(cell: Vector2i, kind: String) -> String:
-	if can_store(cell, kind):
+func store_refusal(cell: Vector2i, kind: String, loose := false) -> String:
+	if can_store(cell, kind, loose):
 		return ""
 	if slots(cell) == 0:
 		return "Nowhere to store it here"
@@ -588,6 +591,8 @@ func store_refusal(cell: Vector2i, kind: String) -> String:
 		return "No food with chemicals"
 	if holds_kind(cell, Pantry.kind_of(kind)):
 		return "One of each a cell"
+	if loose:
+		return "No free slot"
 	if is_frozen(kind) and not _has_slots(cell, "frozen"):
 		return "Needs a freezer"
 	if is_chilled(kind) and not _has_slots(cell, "chilled"):
@@ -611,7 +616,9 @@ func _has_slots(cell: Vector2i, sort: String) -> bool:
 ## The layer a kind would be stored in, or "" if there is no free slot that takes it.
 ## Unchilled kinds prefer unchilled slots, to leave fridge room free. Chemicals and food
 ## never share a cell, and chemicals never go in a fridge (PRD 9.5).
-func store_layer(cell: Vector2i, kind: String) -> String:
+## `loose`: a chilled or frozen kind may also take a plain slot (set down out of the cold),
+## but a slot that keeps it cold is still used first.
+func store_layer(cell: Vector2i, kind: String, loose := false) -> String:
 	if not cells.has(cell):
 		return ""
 	var cleaning := is_cleaning(kind)
@@ -622,29 +629,35 @@ func store_layer(cell: Vector2i, kind: String) -> String:
 		return ""
 	var chilled := is_chilled(kind) or is_frozen(kind)
 	var best := ""
+	var plain := ""
 	for layer: String in ["base", "high"]:
 		var id := get_piece(cell, layer)
 		if id == "" or cells[cell].stock[layer].size() + (1 if layer == "high" and tools.has(cell) else 0) >= slots_of(id):
 			continue
 		if cleaning and chills(id):
 			continue
-		if is_frozen(kind) and not freezes(id):
-			continue
-		if chilled and not chills(id):
+		if (is_frozen(kind) and not freezes(id)) or (chilled and not chills(id)):
+			if loose and not chills(id) and plain == "":
+				plain = layer
 			continue
 		if not chilled and not chills(id):
 			return layer
 		if best == "":
 			best = layer
-	return best
+	return best if best != "" else plain
 
 
-func can_store(cell: Vector2i, kind: String) -> bool:
+func can_store(cell: Vector2i, kind: String, loose := false) -> bool:
+	return store_layer(cell, kind, loose) != ""
+
+
+## Whether a box stored on this cell would go in a slot that keeps it cold (or needs none).
+func keeps_cold(cell: Vector2i, kind: String) -> bool:
 	return store_layer(cell, kind) != ""
 
 
-func store(cell: Vector2i, kind: String) -> bool:
-	var layer := store_layer(cell, kind)
+func store(cell: Vector2i, kind: String, loose := false) -> bool:
+	var layer := store_layer(cell, kind, loose)
 	if layer == "":
 		return false
 	cells[cell].stock[layer].append(kind)
@@ -661,6 +674,38 @@ func unstore(cell: Vector2i, kind: String, only := "") -> bool:
 			cells[cell].stock[layer].erase(kind)
 			return true
 	return false
+
+
+## Sets a box on a floor cell. Returns whether it went (the cell must hold none already).
+func put_floor_box(cell: Vector2i, box: String) -> bool:
+	if floor_boxes.has(cell):
+		return false
+	floor_boxes[cell] = box
+	return true
+
+
+## Takes the box off a floor cell ("" if none).
+func take_floor_box(cell: Vector2i) -> String:
+	var box := str(floor_boxes.get(cell, ""))
+	floor_boxes.erase(cell)
+	return box
+
+
+## Every chilled box not in a chilled slot and every frozen box not in a freezer slot,
+## floor boxes included, each once.
+func out_of_cold() -> Array[String]:
+	var out: Array[String] = []
+	for cell: Vector2i in cells:
+		for layer: String in ["base", "high"]:
+			var id := get_piece(cell, layer)
+			for box: String in cells[cell].stock[layer]:
+				if (is_frozen(box) and not freezes(id)) or (is_chilled(box) and not chills(id)):
+					if not out.has(box):
+						out.append(box)
+	for box: String in floor_boxes.values():
+		if (is_chilled(box) or is_frozen(box)) and not out.has(box):
+			out.append(box)
+	return out
 
 
 ## Whether a cell holds a box of this ingredient kind, ready-made or not.
