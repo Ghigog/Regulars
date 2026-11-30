@@ -28,6 +28,18 @@ func reaching(ch: Player) -> bool:
 	return game.controls != null and game.controls.reaching(maxi(game.chefs.find(ch), 0))
 
 
+## The cell Reach would act on: in service the faced one picked as if reaching, at night
+## the piece in front.
+func reach_cell(ch: Player) -> Vector2i:
+	if game.phase != Game.Phase.SERVICE:
+		return Grid.to_cell(game.room_edit._piece_in_front(ch))
+	var was: bool = ch.get_meta("reach", false)
+	ch.set_meta("reach", true)
+	var cell := ch.target_cell()
+	ch.set_meta("reach", was)
+	return cell
+
+
 ## What Reach would do at the faced cell, when the chef is not holding it and something
 ## hangs there ("Take cheese", "Pick up wall shelf"); "" for nothing. Asks as if reaching.
 func reach_action(ch: Player) -> String:
@@ -35,7 +47,7 @@ func reach_action(ch: Player) -> String:
 		return ""
 	var service := game.phase == Game.Phase.SERVICE
 	ch.set_meta("reach", service)   # in service the cell is picked as if reaching: the shelf's, not the floor piece's
-	var cell := ch.target_cell() if game.phase == Game.Phase.SERVICE else Grid.to_cell(game.room_edit._piece_in_front(ch))
+	var cell := reach_cell(ch)
 	var out := ""
 	if not game.highs.has(cell) and not (service and _tall_with_two_kinds(cell)):
 		pass
