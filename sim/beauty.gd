@@ -38,5 +38,10 @@ static func grade_for(pts: int) -> Dictionary:
 		"next": int(GRADES[i + 1].at) if i + 1 < GRADES.size() else -1}
 
 
+## "2.5" or "1": a multiplier as written in the menu note and on the receipt.
+static func mult_text(mult: float) -> String:
+	return String.num(mult, 2).trim_suffix(".0")
+
+
 static func mult_for(pts: int) -> float:
 	return float(GRADES[grade_for(pts).index].mult)

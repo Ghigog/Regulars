@@ -234,7 +234,7 @@ func serve(g: Guest, t: Tray) -> void:
 		if game.perfect_streak >= 2:
 			game.audio.popup("Perfect! x%d" % game.perfect_streak, g.position + Vector3(0, 2.5, 0), Color(Build.GOOD))
 	g.mood.think("Perfectly done" if perfect else ("Just right" if t.quality() >= Prep.PLAIN - 0.01 else "A bit off, this"))
-	g.bill_base = t.price()
+	g.bill_base = t.price(game.price_mult)
 	game.tickets.erase(find_ticket(t.ticket))
 	t.ticket = -1
 	game.hud.day_ui.refresh_tickets()

@@ -76,12 +76,12 @@ static func check(written: Bill, right: Bill) -> Variant:
 
 ## The sum of tonight's list prices for the bill (before mood and deals, which are per
 ## guest: `GuestMood.pay_for`). An item no longer on the menu counts nothing.
-static func price(bill: Bill, menu: Menu) -> int:
+static func price(bill: Bill, menu: Menu, mult := 1.0) -> int:
 	var total := 0
 	for id in bill.items:
 		var item := menu.find(int(id))
 		if not item.is_empty():
-			total += Menu.price_of(item) * int(bill.items[id])
+			total += Menu.price_of(item, mult) * int(bill.items[id])
 	return total
 
 

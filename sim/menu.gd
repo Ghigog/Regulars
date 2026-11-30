@@ -44,11 +44,13 @@ static func refusal(course: String, ingredients: Array) -> String:
 	return ""
 
 
-static func price_of(item: Dictionary) -> int:
+## The price of an item: its level's share of the ingredients' worth, then the room's beauty
+## multiplier `mult` (Beauty.mult_for), rounded to whole dollars, at least $1.
+static func price_of(item: Dictionary, mult := 1.0) -> int:
 	var worth := 0
 	for ing: String in item.ingredients:
 		worth += int(Pantry.ITEMS[ing].worth)
-	return maxi(1, roundi(worth * float(PRICE_MULT[item.get("price_level", "fair")])))
+	return maxi(1, roundi(roundi(worth * float(PRICE_MULT[item.get("price_level", "fair")])) * mult))
 
 
 ## The ingredients after ticking `ing` on or off: every copy out if it is in, else

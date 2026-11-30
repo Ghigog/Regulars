@@ -153,6 +153,8 @@ static func capture(g: Node3D) -> Dictionary:
 		"seat_pieces": true,
 		"endless": g.endless,
 		"theme": Scenery.theme_id,
+		"price_mult": g.price_mult,
+		"price_grade": g.price_grade,
 		"ledger": _take(g.ledger, LEDGER),
 		"menu": _take(g.menu, MENU),
 		"staff": _take(g.staff, STAFF).merged({"rng": g.staff.rng.state}),
@@ -245,6 +247,8 @@ static func _renamed(v: Variant) -> Variant:
 static func restore_world(g: Node3D, d: Dictionary) -> void:
 	_potato_to_fries(d)
 	g.endless = bool(d.get("endless", false))
+	g.price_mult = float(d.get("price_mult", 1.0))
+	g.price_grade = str(d.get("price_grade", "Plain"))
 	_put(g.ledger, LEDGER, d.ledger)
 	_put(g.menu, MENU, d.menu)
 	_put(g.staff, STAFF, d.staff)
