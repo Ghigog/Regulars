@@ -273,5 +273,6 @@ func show_won(days: int, earned: int, tier: String, points: int, best: Dictionar
 	_town_rating(box, tier, points)
 	var won: Dictionary = best.get("won", {})
 	hud.receipt_ui._centred(box, "NEW BEST RUN!" if is_record else "BEST RUN: %s, %d  (%d %s)" % [won.tier, int(won.points), int(won.days), "DAY" if int(won.days) == 1 else "DAYS"], 22)
-	hud.receipt_ui._button(box, "Play again" + hud.hints_ui._key_note("confirm"), hud.game.day.restart)
+	hud.receipt_ui._button(box, "Keep playing" + hud.hints_ui._key_note("confirm"), hud.game.session.keep_playing)
+	hud.receipt_ui._button(box, "Play again" + hud.hints_ui._key_note("back"), hud.game.day.play_again)
 	hud.receipt_ui._pop_in(menu)

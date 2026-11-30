@@ -204,10 +204,24 @@ func quit_game() -> void:
 func open_build() -> void:
 	if game.phase != Game.Phase.SUMMARY:
 		return
-	if int(game.last_day.get("review", {}).get("stars", 0)) == 5:   # the critic's five stars win the run
+	if int(game.last_day.get("review", {}).get("stars", 0)) == 5 and not game.endless:   # the critic's five stars win the run
 		game.hud.receipt_ui.hide_card()
 		game.day.win()
 		return
+	_begin_build_night()
+
+
+## Keep playing on the won card: the same restaurant, endlessly, from the build night.
+func keep_playing() -> void:
+	if not game.won_pending:
+		return
+	game.won_pending = false
+	game.endless = true
+	game.audio.play_music("night")
+	_begin_build_night()
+
+
+func _begin_build_night() -> void:
 	game.phase = Game.Phase.BUILD
 	game.undo.clear()
 	game.ready_chefs.clear()

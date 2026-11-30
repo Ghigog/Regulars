@@ -353,6 +353,9 @@ func _apply_demo(demo: String) -> void:
 		game.arrivals.clear()
 		game._critic_rated = {"walked": false, "ratings": {"speed": 5, "clean": 5, "quality": 5, "variety": 5}}
 		game.get_tree().create_timer(4.0).timeout.connect(game.session.open_build)   # the day ends on its own; confirm the receipt
+	elif demo == "won_endless":   # as won, then Keep playing is pressed at 6: shoot at 9 for the build night
+		_apply_demo("won")
+		game.get_tree().create_timer(6.0).timeout.connect(game.session.keep_playing)
 	elif demo in ["critic", "critic_bad", "critic_known", "critic_town"]:
 		_demo_critic(demo)
 	elif demo == "summary" or demo == "town" or demo == "town_person":
