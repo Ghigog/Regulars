@@ -24,7 +24,7 @@ extends CanvasLayer
 ## Controller: left stick or d-pad walk (the d-pad also browses), A use (confirm
 ## on the receipt and the end screen), B back, X sell, Y shop (town on the
 ## receipt; buys the chosen upgrade while a piece is lifted), LB/RB choose a lifted
-## piece's upgrade (turn otherwise), the right stick's click turns, either trigger held aims, Start options, Back the menu screen.
+## piece's upgrade (in the shop they switch category; turn otherwise), the right stick's click turns, either trigger held aims, Start options, Back the menu screen.
 ## Touch: a joystick bottom left, round buttons on the right, drawn by HudButtons (Aim, beside
 ## Use, is held while the joystick turns the chef); taps on
 ## the room still pick guests and place pieces, as a mouse click would.

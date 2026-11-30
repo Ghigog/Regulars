@@ -619,8 +619,8 @@ func shop_action(action: String) -> bool:
 	match action:
 		"left": hud.shop_ui.shop_move(-1)
 		"right": hud.shop_ui.shop_move(1)
-		"up": hud.shop_ui.shop_category(-1)
-		"down": hud.shop_ui.shop_category(1)
+		"prev": hud.shop_ui.shop_category(-1)
+		"next": hud.shop_ui.shop_category(1)
 		"shop" when card.storing() and card.storage_tree() != "": card.storage_upgrades()
 		"back", "shop": session.close_shop()
 		"use", "confirm": hud.shop_ui.shop_buy()
