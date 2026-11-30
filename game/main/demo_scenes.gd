@@ -371,7 +371,14 @@ func _demo_paying_party(ids: Array, table: Station) -> Array[Guest]:
 
 
 func _demo_order(take: bool) -> void:
+	if game.menu.items.size() < 3:   # a side and a drink, so the bubbles show a row
+		game.menu.add("side", ["bun"], "Bread")
+		game.menu.add("drink", ["soda"], "Soda")
 	for g in game.guests:
+		if g.state == "ordering":
+			g.planned = {}
+			for it: Dictionary in game.menu.items:
+				g.planned[it.course] = it
 		if g.state == "ordering":
 			if take:
 				game.cooking.use_station(g.table)
@@ -380,6 +387,8 @@ func _demo_order(take: bool) -> void:
 			game.player.look(Vector2i(0, -1))
 			game.hud.show_guest(g)
 			return
+	if is_instance_valid(game) and game.get_tree() != null:   # nobody sat yet (a slow machine): look again soon
+		game.get_tree().create_timer(1.0).timeout.connect(_demo_order.bind(take))
 
 
 ## Takes the seated orders, then copies the first ticket until the column overflows.
