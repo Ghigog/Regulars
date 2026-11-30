@@ -348,6 +348,20 @@ func _keys_line() -> void:
 		l.modulate.a = 0.7
 
 
+const VIEW_HEIGHT := 2.6   # what the ModelView camera shows, top to bottom (cam.size)
+
+
+## How tall the built piece stands, in its own units: the top of its highest mesh.
+static func _height_of(n: Node3D) -> float:
+	var top := 0.0
+	for m in n.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		var box := mi.get_aabb()
+		var t := n.global_transform.affine_inverse() * mi.global_transform
+		top = maxf(top, (t * box).end.y)
+	return top
+
+
 func _show_stack() -> void:
 	if _view == null:
 		return
@@ -359,12 +373,18 @@ func _show_stack() -> void:
 		for k in l.have.size():
 			l.have[k] = 1.0
 	var n := BuildFood.tray(t)
+	_view.spin.add_child(n)   # in the tree first, so the piece can be measured
 	var piece: Array = BuildFood.MEAL_SPOTS[_edit.course]
-	n.scale = Vector3.ONE * 2.7 * BuildFood.SPAN / float(piece[1])   # the piece shown as large as before
+	var k := 2.7 * BuildFood.SPAN / float(piece[1])   # the piece shown as large as before
+	if _edit.course == "drink":
+		# The drink's slot is narrow, so that scale would crop the cup: keep it as large as a
+		# main and its whole height inside the view (the camera shows VIEW_HEIGHT).
+		k = minf(k, 2.7 * BuildFood.SPAN / float(BuildFood.MEAL_SPOTS["main"][1]))
+		k = minf(k, VIEW_HEIGHT * 0.8 / maxf(_height_of(n), 0.01))
+	n.scale = Vector3.ONE * k
 	# Centre the item, not the tray: see where BuildFood.tray puts each course.
 	var spot := Vector3(float(piece[0]), 0, 0)
 	n.position = -spot * n.scale.x + Vector3(0, 0.2, 0)
-	_view.spin.add_child(n)
 
 
 func _draw_frame() -> void:

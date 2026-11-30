@@ -334,7 +334,7 @@ func _apply_demo(demo: String) -> void:
 		game.hud.options_ui.toggle_options()
 		game.hud.options_ui.options_action("down")   # the highlight on the first slider (keys and pad)
 		game.get_tree().paused = false   # so the screenshot timer still runs
-	elif demo in ["menu", "menu_name", "restock"]:  # the menu screen; naming an item; the restock note open
+	elif demo in ["menu", "menu_name", "menu_drink", "restock"]:  # the menu screen; naming an item; a drink's page; the restock note open
 		game.ledger.record_sale(Game.DEMO_BILL, 5)
 		game.arrivals.clear()
 		game.get_tree().create_timer(1.0).timeout.connect(game.demo_scenes._demo_menu.bind(demo))

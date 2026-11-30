@@ -258,7 +258,7 @@ func _demo_menu(demo: String) -> void:
 	game.menu.add("side", ["fries"], "Fries", "cheap")
 	game.menu.add("side", ["fries", "cheese"], "Cheesy Fries")
 	game.menu.add("side", ["onion"], "Onion Rings")
-	game.menu.add("drink", ["soda"], "Soda", "cheap")
+	var soda := game.menu.add("drink", ["soda"], "Soda", "cheap")
 	game.menu_stock.menu_changed()
 	if demo == "restock":
 		game.hud.menu_notes.open = true
@@ -270,6 +270,8 @@ func _demo_menu(demo: String) -> void:
 	if demo == "menu_name":
 		game.hud.menu.open_item(cheese)
 		game.hud.menu.start_naming()
+	elif demo == "menu_drink":
+		game.hud.menu.open_item(soda)
 
 
 ## PRD 11's demos. pay_call: a table ready to pay calling the chef in sight, a second
@@ -308,7 +310,7 @@ func _demo_pay(demo: String) -> void:
 			game.menu.add("side", [bread], Pantry.name_of(bread), "cheap")
 			if Scenery.theme_id == "diner":
 				game.world.add_station("fountain", Vector2i(1, 2))
-				game.menu.add("drink", ["soda"], "Soda", "cheap")
+				var soda := game.menu.add("drink", ["soda"], "Soda", "cheap")
 			game.menu_stock.menu_changed()
 			_demo_paying_party([0, 1], t1)
 			_demo_paying_party([2], t2)

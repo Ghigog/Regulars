@@ -435,3 +435,20 @@ func test_a_second_sink_and_bin_each_have_their_own_mess():
 	assert_true(game.placing.pick_up(Grid.center(game.world.find_station("sink").cell)))
 	assert_eq(game.placing.sell_block(), "", "the last sink sells too; the door waits for another")
 	game.placing.cancel_hand()
+
+
+func test_a_drinks_picture_fits_the_frame_and_a_mains_is_unchanged():
+	_to_build()
+	game.menu_stock.open_menu()
+	var ms: MenuScreen = game.hud.menu
+	var soda = game.menu.add("drink", ["soda"], "Soda")
+	var wine = game.menu.add("drink", ["wine"], "Wine")
+	var main_k := 2.7 * BuildFood.SPAN / float(BuildFood.MEAL_SPOTS["main"][1])
+	ms.open_item(game.menu.items[0])
+	var tray: Node3D = ms._view.spin.get_child(ms._view.spin.get_child_count() - 1)
+	assert_almost_eq(tray.scale.x, main_k, 0.001, "a main is sized as before")
+	for it in [soda, wine]:
+		ms.open_item(it)
+		tray = ms._view.spin.get_child(ms._view.spin.get_child_count() - 1)
+		assert_lte(MenuScreen._height_of(tray), MenuScreen.VIEW_HEIGHT, "%s fits the view's height" % it.name)
+		assert_lte(tray.scale.x, main_k + 0.001)
