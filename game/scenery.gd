@@ -6,6 +6,8 @@ extends RefCounted
 
 const WALL_H := 2.4
 const WALL_T := 0.3
+const CUT_INSET := 0.02   # a tall wall's slab stops this short of a cut end
+const CUT_FACE := 0.005   # and the cut face's outer plane sits this far inside the end
 const CUT_H := 0.55
 const KITCHEN_W := 4
 const WIN_W := 0.8   # a window is bought per 1 m wall length: frame and all, it stays inside its own length
@@ -173,6 +175,15 @@ static func _tall_run(root: Node3D, plan: Floorplan, run: Dictionary, lights: Ar
 	var ends := [_lx(axis, from - float(r0[0])), _lx(axis, to + float(r1[0]))]
 	var a: float = minf(ends[0], ends[1])
 	var b: float = maxf(ends[0], ends[1])
+	# A cut end's slab stops CUT_INSET short; the painted cut face fills the gap,
+	# its outer face just inside the slab's full end, so nothing pokes past it.
+	var outward := [-1.0 if ends[0] < ends[1] else 1.0, 1.0 if ends[0] < ends[1] else -1.0]
+	for side in 2:
+		if (r0 if side == 0 else r1)[1]:
+			if outward[side] < 0:
+				a += CUT_INSET
+			else:
+				b -= CUT_INSET
 	var top := WALL_H
 	var bot := -0.2
 	# Holes: doors and archways on their edges, then the windows the player bought.
@@ -225,8 +236,10 @@ static func _tall_run(root: Node3D, plan: Floorplan, run: Dictionary, lights: Ar
 	for side in 2:
 		var r: Array = r0 if side == 0 else r1
 		if r[1]:
-			var at: float = _lx(axis, from - float(r0[0]) if side == 0 else to + float(r1[0]))
-			_rb(holder, Vector3(at, (bot + top) / 2, -WALL_T / 2), Vector3(0.03, top - bot, WALL_T), t().cut, 0.012)
+			var e: float = ends[side]
+			var out: float = outward[side]   # which way the end faces
+			var at := e - out * (CUT_INSET + CUT_FACE) / 2
+			_rb(holder, Vector3(at, (bot + top) / 2, -WALL_T / 2), Vector3(CUT_INSET - CUT_FACE, top - bot, WALL_T), t().cut, 0.006)
 	# Paint and paper on the room face, above the wainscot where there is one.
 	for k in range(from, to):
 		var f: String = plan.finishes.get(_edge(axis, line, k), "")
@@ -302,11 +315,14 @@ static func _low_run(root: Node3D, plan: Floorplan, run: Dictionary, openings: D
 	var to: int = run.to
 	var holder := _run_holder(root, axis, line)
 	var reach := []
+	var lip := 0.03   # the cap overhangs the wall, except where a tall wall ends on it
 	for side in 2:
 		var k: int = from if side == 0 else to
 		var any := false
 		for e in [_edge(1 - axis, k, line - 1), _edge(1 - axis, k, line)]:
 			any = any or wall_look(plan, e) != ""
+			if wall_look(plan, e) == "tall":
+				lip = 0.0
 		reach.append(WALL_T / 2 if any else 0.0)
 	var gaps: Array = []
 	for k in range(from, to):
@@ -325,7 +341,7 @@ static func _low_run(root: Node3D, plan: Floorplan, run: Dictionary, openings: D
 		var k1: float = g if g != to else to + float(reach[1])
 		if k1 - k0 > 0.01:
 			var x0 := minf(_lx(axis, k0), _lx(axis, k1))
-			_wall(holder, Vector3(x0, 0, -WALL_T / 2), Vector3(absf(k1 - k0), CUT_H, WALL_T), t().cut)
+			_wall(holder, Vector3(x0, 0, -WALL_T / 2), Vector3(absf(k1 - k0), CUT_H, WALL_T), t().cut, lip)
 		k0 = g + 1
 	for k in range(from, to):   # paint and paper on both faces
 		var f: String = plan.finishes.get(_edge(axis, line, k), "")
@@ -476,10 +492,10 @@ static func _arch_header(root: Node3D, cx: float, r: float, spring: float, y1: f
 
 ## The knee-high entrance wall from its low corner: a painted face under a flat
 ## cream cap, both crisp.
-static func _wall(root: Node3D, from: Vector3, size: Vector3, face := "") -> void:
+static func _wall(root: Node3D, from: Vector3, size: Vector3, face := "", lip := 0.03) -> void:
 	var c := from + Vector3(size.x / 2, 0, size.z / 2)
 	Build._add(root, Build.bevel_mesh(Vector3(size.x, size.y + 0.08, size.z), 0.025), c + Vector3(0, size.y / 2 - 0.16, 0), Color(face), 0.0)
-	Build._add(root, Build.bevel_mesh(Vector3(size.x + 0.03, 0.12, size.z + 0.03), 0.02), c + Vector3(0, size.y - 0.06, 0), Color(t().wall), 0.0)
+	Build._add(root, Build.bevel_mesh(Vector3(size.x + lip, 0.12, size.z + lip), 0.02), c + Vector3(0, size.y - 0.06, 0), Color(t().wall), 0.0)
 
 
 ## A holder a quarter turn round, so pieces drawn along the x axis run along z:

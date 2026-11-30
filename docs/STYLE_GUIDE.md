@@ -57,6 +57,8 @@ Implementers should follow these, not the individual drawings.
 
 ## As built
 
+- Tall wall meeting a knee-high wall (T-138): the tall slab stops 0.02 m short of the low wall's street face and a coral cut face fills that gap, its outer plane 0.005 m inside the end, so nothing shares a plane or pokes past; the low wall's cream cap is then flush with its body (no overhang) so it cannot show as a lip.
+
 - **Graphics quality option.** Options, Graphics tab: Quality High / Medium / Low (`GameWorld.apply_quality`, saved as `quality`). High is the look this guide describes (4x MSAA, high SSAO, ultra-soft shadows on an 8192 map, glow). Medium uses 2x MSAA, low SSAO, medium-soft shadows on a 4096 map. Low drops MSAA, SSAO and glow and uses low-soft shadows. Measured at 2880x1800: about 14, 9 and 6 ms a frame. Screenshot: `REGULARS_DEMO=options_gfx`, at about 2 s.
 
 - Won card (T-118): the closed-down tent card with a coral "FIVE STARS" ribbon, the same ornament rules and centred lines, and the town grade as a 64 px coral-dark letter over "TOWN RATING: n"; the closed-down card shows the same grade.
