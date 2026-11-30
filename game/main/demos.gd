@@ -463,7 +463,7 @@ func _apply_demo(demo: String) -> void:
 		game.ledger.record_sale(Game.DEMO_BILL, 5)
 		game.arrivals.clear()
 		game.get_tree().create_timer(1.0).timeout.connect(game.session.open_build)
-	elif demo.begins_with("build") or demo in ["door", "seat_cards", "seating", "box_floor", "build_dish_storage"]:  # box_floor (T-140: a patty crate on the floor beside the empty fridge the chef holds; shoot at 3), seating (EPIC-87: Fast, Comfortable and Booth seats and tables with a guest at each; shoot at 3), seat_cards (EPIC 28: a pair, a lone table, a run of three; shoot at about 4), build (the shop), build_find (a search), build_no (refused spot), build_refused (E pressed on it; shoot at 1.4), build_move, build_window (two windows and one alone, a cabinet between; shoot at 3), build_dish_storage (a stored rack on a counter, cups in a cabinet; shoot at 3), door
+	elif demo.begins_with("build") or demo in ["door", "seat_cards", "seating", "box_floor", "build_dish_storage", "loose_box"]:  # box_floor (T-140: a patty crate on the floor beside the empty fridge the chef holds; shoot at 3), seating (EPIC-87: Fast, Comfortable and Booth seats and tables with a guest at each; shoot at 3), seat_cards (EPIC 28: a pair, a lone table, a run of three; shoot at about 4), build (the shop), build_find (a search), build_no (refused spot), build_refused (E pressed on it; shoot at 1.4), build_move, build_window (two windows and one alone, a cabinet between; shoot at 3), loose_box (T-162: a patty crate on the floor and one on a bare counter, red-lined, a third in a fridge, normal; shoot at 3), build_dish_storage (a stored rack on a counter, cups in a cabinet; shoot at 3), door
 		game.ledger.record_sale(Game.DEMO_BILL, 5)
 		game.ledger.money = 300
 		game.ledger.xp = 250

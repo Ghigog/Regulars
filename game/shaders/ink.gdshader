@@ -4,6 +4,8 @@ render_mode unshaded, cull_front, world_vertex_coords, shadows_disabled, fog_dis
 // thin dark rim shows around it. Tinted by the surface so it never reads black.
 uniform vec3 albedo : source_color = vec3(1.0);
 uniform float width = 0.011;
+// A warning line: when set (alpha above 0) it replaces the surface tint.
+uniform vec4 line_color : source_color = vec4(0.0);
 
 void vertex() {
 	// Lathed meshes carry a smooth push direction in CUSTOM0 (their NORMAL is
@@ -16,5 +18,9 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = mix(vec3(0.24, 0.16, 0.12), albedo * 0.5, 0.6);
+	if (line_color.a > 0.0) {
+		ALBEDO = line_color.rgb;
+	} else {
+		ALBEDO = mix(vec3(0.24, 0.16, 0.12), albedo * 0.5, 0.6);
+	}
 }

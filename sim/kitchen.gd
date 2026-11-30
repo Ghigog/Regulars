@@ -701,20 +701,41 @@ func take_floor_box(cell: Vector2i) -> String:
 	return box
 
 
+## Whether a box kept in a slot holding this piece is out of the cold: a frozen box needs
+## a freezer, a chilled one a fridge or freezer. The door's rule and the red outline's.
+func _warm_for(box: String, piece: String) -> bool:
+	return (is_frozen(box) and not freezes(piece)) or (is_chilled(box) and not chills(piece))
+
+
+## The boxes at one cell that are out of the cold, each once: those in a slot that does not
+## keep them cold, and the one set down on the floor there.
+func out_of_cold_at(cell: Vector2i) -> Array[String]:
+	var out: Array[String] = []
+	if cells.has(cell):
+		for layer: String in ["base", "high"]:
+			var id := get_piece(cell, layer)
+			for box: String in cells[cell].stock[layer]:
+				if _warm_for(box, id) and not out.has(box):
+					out.append(box)
+	var loose := str(floor_boxes.get(cell, ""))
+	if (is_chilled(loose) or is_frozen(loose)) and not out.has(loose):
+		out.append(loose)
+	return out
+
+
 ## Every chilled box not in a chilled slot and every frozen box not in a freezer slot,
 ## floor boxes included, each once.
 func out_of_cold() -> Array[String]:
 	var out: Array[String] = []
+	var seen := {}
 	for cell: Vector2i in cells:
-		for layer: String in ["base", "high"]:
-			var id := get_piece(cell, layer)
-			for box: String in cells[cell].stock[layer]:
-				if (is_frozen(box) and not freezes(id)) or (is_chilled(box) and not chills(id)):
-					if not out.has(box):
-						out.append(box)
-	for box: String in floor_boxes.values():
-		if (is_chilled(box) or is_frozen(box)) and not out.has(box):
-			out.append(box)
+		seen[cell] = true
+	for cell: Vector2i in floor_boxes:
+		seen[cell] = true
+	for cell: Vector2i in seen:
+		for box in out_of_cold_at(cell):
+			if not out.has(box):
+				out.append(box)
 	return out
 
 

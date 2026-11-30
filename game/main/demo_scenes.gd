@@ -83,6 +83,23 @@ func _demo_seating() -> void:
 	game.player.position = Grid.center(Vector2i(2, 6))
 
 
+## T-162: a patty crate on the floor and one on a bare counter (red ink), a third in a fridge (normal).
+func _demo_loose_box() -> void:
+	var fridge := Vector2i(2, 5)
+	var bare := Vector2i(4, 5)
+	game.world.add_station("counter", fridge, 1, 0).set_base("fridge")
+	game.kitchen.set_cell(fridge, "fridge")
+	game.kitchen.store(fridge, "box_patty")
+	game.world.add_station("counter", bare, 1, 0)
+	game.kitchen.set_cell(bare, "counter")
+	game.kitchen.store(bare, "box_patty", true)
+	game.kitchen.put_floor_box(Vector2i(6, 6), "box_patty")
+	game.world._show_boxes(fridge)
+	game.world._show_boxes(bare)
+	game.world.show_floor_box(Vector2i(6, 6))
+	game.player.position = Grid.center(Vector2i(3, 3))
+
+
 ## T-140: a patty crate set on the floor, the fridge it came from lifted into the chef's hands.
 func _demo_box_floor() -> void:
 	var fridge := Vector2i(2, 5)
@@ -108,6 +125,9 @@ func _demo_build(demo: String) -> void:
 		return
 	if demo == "box_floor":
 		_demo_box_floor()
+		return
+	if demo == "loose_box":
+		_demo_loose_box()
 		return
 	if demo == "build_new":   # every PRD 7 piece placed for this theme (run once per theme)
 		var show := "jukebox" if not Scenery.seaside() else "aquarium"

@@ -75,6 +75,37 @@ static func mat(col: Color, emit := 0.0, rough := R_MATTE, ink := true) -> Mater
 	return m
 
 
+const DANGER_INK_WIDTH := 0.03
+static var _danger := {}   # cel material -> its red-lined twin
+
+
+## Redraws every solid under `node` with a thick red ink line instead of the thin dark one.
+## Twins are cached; the shared materials themselves are never touched.
+static func danger_ink(node: Node3D) -> void:
+	for n in node.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.material_override:
+			mi.material_override = _danger_twin(mi.material_override)
+		for s in mi.mesh.get_surface_count() if mi.mesh else 0:
+			var m := mi.get_surface_override_material(s)
+			if m:
+				mi.set_surface_override_material(s, _danger_twin(m))
+
+
+static func _danger_twin(m: Material) -> Material:
+	var cel := m as ShaderMaterial
+	if cel == null or cel.next_pass == null:
+		return m
+	if not _danger.has(cel):
+		var twin := cel.duplicate() as ShaderMaterial
+		var line := (cel.next_pass as ShaderMaterial).duplicate() as ShaderMaterial
+		line.set_shader_parameter("line_color", Color(DANGER))
+		line.set_shader_parameter("width", DANGER_INK_WIDTH)
+		twin.next_pass = line
+		_danger[cel] = twin
+	return _danger[cel]
+
+
 static func _add(parent: Node3D, mesh: Mesh, pos: Vector3, col: Color, emit: float, rough := R_MATTE) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh

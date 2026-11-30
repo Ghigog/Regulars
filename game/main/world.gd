@@ -339,15 +339,16 @@ func _register(st: Station) -> void:
 func _show_boxes(cell: Vector2i) -> void:
 	var up := game.kitchen.get_piece(cell, "high") != "" or Kitchen.is_tall(game.kitchen.get_piece(cell, "base"))
 	var y := 2.62 if up else 1.6
+	var cold := game.kitchen.out_of_cold_at(cell)
 	var loads := {}
 	for id: String in Kitchen.DISH_CAPACITY:
 		loads[id] = game.kitchen.dishes_at(cell, id)
 	if game.stations.has(cell):
-		(game.stations[cell] as Station).set_boxes(game.kitchen.stock(cell), y, loads)
+		(game.stations[cell] as Station).set_boxes(game.kitchen.stock(cell), y, loads, cold)
 		if game.highs.has(cell):
 			(game.highs[cell] as Station).set_boxes([])
 	elif game.highs.has(cell):
-		(game.highs[cell] as Station).set_boxes(game.kitchen.stock(cell), y, loads)
+		(game.highs[cell] as Station).set_boxes(game.kitchen.stock(cell), y, loads, cold)
 
 
 ## The crates standing on the floor (Kitchen.floor_boxes): Vector2i -> node.
@@ -369,6 +370,8 @@ func show_floor_box(cell: Vector2i) -> void:
 	n.position = Grid.center(cell)
 	n.scale = Vector3.ONE * Station.CRATE_SCALE
 	BuildStations.station(n, box, 1)
+	if game.kitchen.out_of_cold_at(cell).has(box):
+		Build.danger_ink(n)
 	floor_crates[cell] = n
 
 
