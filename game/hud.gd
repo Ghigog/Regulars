@@ -83,7 +83,7 @@ var _info_blurb: Label
 var _shop_items: Array[Dictionary] = []
 var _shop_index := 0
 var _items: Array[Control] = []      # one per piece in the row, laid out by _lay_out
-var _views: Array[HudWidgets.ModelView] = []
+var _views: Dictionary = {}   # item index -> its 3D preview, for the cards near the middle only
 var _row_pos := 0.0                  # which piece is in the middle; fractional while sliding
 var _row_tween: Tween
 var _toast_tween: Tween
@@ -425,7 +425,7 @@ func _process(delta: float) -> void:
 		return
 	buttons_ui.update()
 	dangle.step(calendar.knot(), delta)
-	for j in _views.size() if _shop else 0:   # the piece in the middle turns ever so slowly
+	for j in _views.keys() if _shop else []:   # the piece in the middle turns ever so slowly
 		var turn: Node3D = _views[j].spin
 		if j == _shop_index:
 			turn.rotate_y(delta * 0.45)
