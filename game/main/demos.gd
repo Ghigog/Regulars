@@ -113,12 +113,8 @@ func _demo_mop_line() -> void:
 	if not game.stations.has(Vector2i(x, 6)) and game.plan.floors.has(Vector2i(x, 6)):
 		game.world.add_station("robot_dock", Vector2i(x, 6))
 	_shelve_small_tools()
-	var hood := Vector2i(0, 4)
-	if game.highs.has(hood) and game.kitchen.hood_at(hood) == "hood":   # the second hood, up its tree
-		game.kitchen.remove(hood, "high")
-		(game.highs[hood] as Station).queue_free()
-		game.highs.erase(hood)
-		game.world.add_high("extractor", hood)
+	game.world.add_high("hood", Vector2i(0, 3))   # a hood beside an extractor
+	game.world.add_high("extractor", Vector2i(0, 4))
 	for d: Array in [[Vector2i(7, 4), 2], [Vector2i(7, 3), 3], [Vector2i(7, 2), 4]]:
 		for i in d[1]:
 			game.floor_dirt.mess.add_dirt(d[0])
@@ -638,7 +634,7 @@ func _demo_storage(demo: String) -> void:
 	game._demo_hover = Vector3(4.5, 0, 3.5)
 
 
-## The wall layer (PRD 8.5) at night. "wall": the start's hoods over the stoves and
+## The wall layer (PRD 8.5) at night. "wall": hoods hung over the stoves and
 ## cabinets by the back door (one holding a box), a hung shelf holding two boxes,
 ## and the grill fridge turned into a tall fridge. "wall_build": a wall cabinet in hand,
 ## its ghost hung over the plate stack with the high band lit behind it.
@@ -651,6 +647,8 @@ func _demo_wall(demo: String) -> void:
 	game.kitchen.set_cell(corner, "tall_fridge")
 	game.menu_stock.stock_box("cheese" if not sea else "calamari", corner)
 	game.world._show_boxes(corner)
+	game.world.add_high("hood", Vector2i(0, 3))
+	game.world.add_high("hood", Vector2i(0, 4))
 	game.world.add_high("shelf", Vector2i(1, 2))
 	game.menu_stock.stock_box("onion" if not sea else "lemon", Vector2i(1, 2))
 	game.menu_stock.stock_box("lettuce" if not sea else "courgette", Vector2i(1, 2))

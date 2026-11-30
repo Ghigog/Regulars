@@ -189,7 +189,7 @@ func test_night_zero_starts_with_a_stove_a_fridge_and_the_starting_mains_boxes()
 		assert_eq(game.phase, game.Phase.BUILD, theme)
 		assert_eq(game.ledger.money, 150)
 		var fm: Dictionary = game.world.fixed_main()
-		assert_eq(game.stations[Vector2i(0, 3)].type, "stove", theme + ": a stove under the hood")
+		assert_eq(game.stations[Vector2i(0, 3)].type, "stove", theme + ": a stove on the cooking line")
 		assert_eq(game.stations[Vector2i(0, 2)].base, "fridge", theme + ": a fridge in the corner")
 		for kind: String in [fm.grill, fm.bread]:
 			assert_not_null(game.menu_stock.storage_of(kind), theme + ": " + kind + " is stocked")
@@ -269,16 +269,17 @@ func test_first_room_hangs_its_fixtures_as_pieces_in_both_themes():
 	for theme in Pantry.THEMES:
 		_night_zero(theme)
 		for at: Vector2i in [Vector2i(0, 3), Vector2i(0, 4)]:
-			assert_true(game.kitchen.has_hood(at), theme + ": a hood where the stoves go")
+			assert_false(game.kitchen.has_hood(at), theme + ": no hood where the stoves go")
+			assert_false(game.highs.has(at), theme)
 		for at: Vector2i in [Vector2i(0, 5), Vector2i(0, 6)]:
 			assert_eq(game.kitchen.get_piece(at, "high"), "cabinet", theme)
 		assert_eq(game.kitchen.get_piece(Vector2i(3, 2), "high"), "shelf", theme + ": the jar shelf over the sink")
-		assert_eq(game.highs.size(), 5, "and no wall hook")
+		assert_eq(game.highs.size(), 3, "and no wall hook")
 		assert_eq(game.highs.values().filter(func(h: Station) -> bool: return h.node == "hook").size(), 0)
 		assert_eq(game.highs[Vector2i(3, 2)].kit_tool, "sponge", theme + ": the sponge is kept on the jar shelf")
 		assert_eq(game.stations.values().filter(func(st: Station) -> bool: return st.item == "tool:sponge").size(), 0, "none on a sink or counter")
-		assert_eq(game.highs[Vector2i(0, 3)].facing, 1, "faces off the left wall")
 		assert_eq(game.highs[Vector2i(3, 2)].facing, 0, "faces off the back wall")
+		game.world.add_high("hood", Vector2i(0, 4))
 		assert_true(game.placing.pick_up(_at(0, 4), game.player, true, "high"), "the hood over the starter's bread counter")
 		assert_eq(game.player.hand.id, "hood")
 		assert_eq(game.placing.sell_block(), "", theme + ": sellable")
@@ -425,6 +426,7 @@ func test_boxes_go_into_a_cabinet_and_come_out_from_below():
 
 func test_no_floor_or_door_takes_the_wall_from_a_hung_piece():
 	_game()
+	game.world.add_high("hood", Vector2i(0, 4))
 	game.placing.pick_catalog("floor_tile")
 	assert_false(game.placing.can_place(Vector3i(-1, 4, 0)), "floor behind the hood would take its wall away")
 	assert_true(game.placing.can_place(Vector3i(-1, 2, 0)) or not game.plan.can_lay(Vector2i(-1, 2), "tile"), "beside it is fine")
@@ -443,6 +445,8 @@ func test_no_floor_or_door_takes_the_wall_from_a_hung_piece():
 func test_a_hood_over_a_stove_is_the_grease_flag():
 	_game()
 	var stove: Station = game.stations[Vector2i(0, 3)]
+	assert_eq(game.floor_dirt.grease_factors(stove).hood, "")
+	game.world.add_high("hood", Vector2i(0, 3))
 	assert_eq(game.floor_dirt.grease_factors(stove).hood, "hood")
 	game.world.add_station("counter", Vector2i(2, 5))
 	game.world.add_station("stove", Vector2i(2, 5))

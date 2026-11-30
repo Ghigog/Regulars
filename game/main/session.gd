@@ -37,7 +37,7 @@ func _starter_kitchen() -> void:
 	if not game.stations.has(Vector2i(0, 2)):
 		game.menu_stock.stock_box(fm.grill, Vector2i(0, 2), false, 1)   # the corner fridge, the chilled kind in it
 	if not game.stations.has(Vector2i(0, 3)):
-		game.world.add_station("stove", Vector2i(0, 3), 1, 1)   # under the hood: a counter grown into a stove
+		game.world.add_station("stove", Vector2i(0, 3), 1, 1)   # a counter grown into a stove
 	if not game.stations.has(Vector2i(0, 4)):
 		game.menu_stock.stock_box(fm.bread, Vector2i(0, 4), false, 1)
 	if game.world.find_station("cups") == null and not game.stations.has(Vector2i(1, 2)):

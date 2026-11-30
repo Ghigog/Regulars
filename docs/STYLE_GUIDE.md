@@ -150,7 +150,8 @@ all, and why. Screenshots: see `CLAUDE.md` for the `REGULARS_SHOT` and `REGULARS
   for crates, so that counter keeps the card too.
 
 **The wall layer (PRD 8.5)**
-- The kitchen's fixed hood, wall cabinets and jar shelf are placed pieces now, one cell
+- The starter kitchen has no hood: the canopy shows only once the player buys one.
+- The kitchen's wall cabinets and jar shelf (and any bought hood) are placed pieces now, one cell
   each: two hoods side by side read as the one long canopy (a square frustum squashed to
   0.56 m deep, with a duct to the top of the wall), two teal two-door cabinets, and an
   open shelf of jars over the sink. High pieces hang between 1.38 m and 2.32 m, back on

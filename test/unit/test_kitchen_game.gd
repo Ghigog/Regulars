@@ -57,6 +57,7 @@ func test_a_stove_lifts_and_sells_whole_with_its_counter():
 	_game()
 	var c := Vector2i(0, 3)
 	assert_eq(game.stations[c].type, "stove")
+	game.world.add_high("hood", c)
 	game.player.set_meta("reach", true)
 	assert_true(game.placing.pick_up(_at(0, 3)))
 	assert_eq(game.player.hand.id, "hood", "the hood over it, with Reach (PRD 8.5)")
@@ -93,7 +94,6 @@ func test_a_moved_tool_goes_back_onto_its_counter():
 func test_a_moved_stove_goes_on_the_floor_never_onto_a_counter():
 	_game()
 	var stove: Station = game.stations[Vector2i(0, 4)]
-	game.highs.erase(Vector2i(0, 4))   # the hood over it is not this test's
 	assert_true(game.placing.pick_up(_at(0, 4)))
 	assert_eq(game.player.hand.get("node"), stove)
 	assert_false(game.placing.can_place(Vector3i(4, 3, 0)), "not onto the pass: it is a counter itself")
