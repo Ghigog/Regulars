@@ -21,6 +21,15 @@ func table_patience(party_size := 1) -> float:
 	return Town.party_patience(game.ledger.day, party_size)
 
 
+## The clock reaches closing time: a chime so the chef knows no more guests come. Guests
+## still in stay; the door card and the day are untouched. Not on a practice day, and not
+## after "Close early", which the chef chose and already heard.
+func closing_time() -> void:
+	if game.practice or not game.door_open:
+		return
+	game.audio.sfx("close", 0.0)
+
+
 func day_progress() -> float:
 	return clampf(game.clock / day_length(), 0.0, 1.0) if game.phase == Game.Phase.SERVICE else 1.0
 

@@ -389,7 +389,7 @@ func _use_station(st: Station, dry_run := false, ch: Player = null) -> String:
 			return _finish_use(st, r, dry_run, ch)
 	if act == "" and held != "" and held != "dishes" and Kitchen.is_top(st.type) and not st.type in ["stove", "fryer", "pot"]:
 		var r := _use_surface(st, true, ch)   # a thing the tool cannot use goes down on its surface
-		if r[0] != "":
+		if r[0] != "" or (GamePaying.holds_till(st) and r[1] == NOTHING_ON_TILL):
 			return _finish_use(st, _use_surface(st, dry_run, ch), dry_run, ch)
 	return _finish_use(st, [act, why], dry_run, ch)
 
@@ -577,6 +577,9 @@ static func _from_box(box: String) -> String:
 	return Tray.kind("raw", s.id)
 
 
+const NOTHING_ON_TILL := "Nothing goes on the till"
+
+
 ## A counter's worktop, and the free surface of any tool on one: it holds one thing,
 ## a tray to build on or a single item. Returns [action, refusal].
 func _use_surface(st: Station, dry_run: bool, ch: Player) -> Array:
@@ -588,6 +591,8 @@ func _use_surface(st: Station, dry_run: bool, ch: Player) -> Array:
 	var items := game.menu.items
 	var act := ""
 	var why := ""
+	if GamePaying.holds_till(st) and (not held_ing.is_empty() or (held in ["dishes", "dirty_dishes"] and st.item == "")):
+		return [act, NOTHING_ON_TILL]   # the till's counter stays clear; Pick up is still allowed
 	if not held_ing.is_empty():
 		if st.item == "":
 			if held_ing.state != "burnt":

@@ -79,3 +79,18 @@ func test_a_stranger_pad_offers_to_join():
 	game.controls._offer_join("pad:1")
 	var l: Label = m._chefs.get_child(1).get_child(1).get_child(0)
 	assert_true(l.text.begins_with("Controller ready"))
+
+
+func test_back_in_service_pauses_with_a_cup_in_hand():
+	var ds: Array = [Dish.make(Dish.PLATE, false)]
+	game.player.set_held("dishes", 1.0, ds)
+	game.coop.act(0, "back")
+	assert_true(game.hud.options_ui.pause_open(), "Esc pauses while carrying")
+	assert_eq(game.player.held, "dishes", "the cup stays in hand")
+
+
+func test_back_in_service_still_throws_away_a_bill_slip_and_does_not_pause():
+	game.player.set_held("bill")
+	game.coop.act(0, "back")
+	assert_eq(game.player.held, "")
+	assert_false(game.hud.options_ui.pause_open())

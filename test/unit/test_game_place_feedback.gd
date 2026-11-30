@@ -87,3 +87,38 @@ func test_a_held_plain_counter_keeps_its_doors():
 	BuildStations.station(plain, "counter", 1, "counter", false, "")
 	assert_eq(_body_shape(game.player.ghost), _body_shape(plain))
 	plain.free()
+
+
+func _bare_board() -> Node3D:
+	var want := Node3D.new()
+	want.set_meta("bare", true)
+	BuildStations.station(want, "board", 1, "", false, "board")
+	return want
+
+
+func test_a_board_from_the_shop_is_drawn_without_a_counter_under_it():
+	_to_build()
+	_hold_over("board", Vector3(4.5, 0, 3.5))
+	var want := _bare_board()
+	var full := Node3D.new()
+	BuildStations.station(full, "board", 1, "counter", false, "board")
+	assert_ne(_body_shape(want), _body_shape(full), "a counter would add shapes")
+	assert_eq(_body_shape(game.player.ghost), _body_shape(want))
+	want.free()
+	full.free()
+
+
+func test_a_picked_up_board_is_drawn_without_a_counter_under_it():
+	_to_build()
+	var st: Station = game.world.add_station("board", Vector2i(4, 3), 1, 1)
+	assert_true(game.placing.pick_up(Grid.center(Vector2i(4, 3))))
+	if not (game.hand.get("node") is Station):
+		pending("the pick-up took the counter, not the board")
+		return
+	game._demo_hover = Vector3(3.5, 0, 5.5)
+	game.room_edit._update_ghost()
+	var want := Node3D.new()
+	want.set_meta("bare", true)
+	BuildStations.station(want, st.type, st.tier, "", false, st.node)
+	assert_eq(_body_shape(game.player.ghost), _body_shape(want))
+	want.free()

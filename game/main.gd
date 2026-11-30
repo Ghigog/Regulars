@@ -57,7 +57,7 @@ const ORDER_RELIEF := 0.1           # patience back when the chef comes over and
 const ORDER_HANDS_FREE := true      # the chef needs empty hands to take an order
 const SOUNDS := {  # name -> volume in dB
 	"pickup": -5.0, "putdown": -5.0, "ding": -1.7, "serve": -3.0, "coin": -4.0, "fail": -3.0, "burn": 0.5,
-	"day": -4.0, "wash": -6.0, "step": -16.0, "bell": -15.2, "perfect": -4.0, "sizzle": -10.0,
+	"day": -4.0, "close": -4.0, "wash": -6.0, "step": -16.0, "bell": -15.2, "perfect": -4.0, "sizzle": -10.0,
 	"roll": -8.0, "lift": -10.0, "rattle": -9.0, "page": -7.0, "thump": -6.0, "rip": -6.0,
 	"flutter": -10.0, "rustle": -9.0, "rope": -8.0, "stamp": -4.0,
 	"slide": -8.0, "clack": -7.0, "tick": -9.0, "tab": -8.0, "flip": -5.0,
@@ -447,7 +447,10 @@ func step(delta: float) -> void:
 	if phase != Phase.SERVICE:
 		crew.tick(delta)   # the night: staff finish up and go home
 		return
+	var before := clock
 	clock += delta
+	if before < day.day_length() and clock >= day.day_length():
+		day.closing_time()
 	while not arrivals.is_empty() and float(arrivals[0].time) <= clock:
 		var a: Dictionary = arrivals.pop_front()
 		seating.spawn_group(a.get("group", [a.get("idx", 0)]), a.get("critic", false))

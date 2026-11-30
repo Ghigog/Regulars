@@ -93,7 +93,7 @@ func set_down(ch: Player) -> void:
 	var best: Station = null
 	var best_d := INF
 	for st: Station in game.stations.values():
-		if st.type in ["counter", "pass"] and st.item == "":
+		if st.type in ["counter", "pass"] and st.item == "" and not GamePaying.holds_till(st):
 			var d := st.position.distance_to(ch.position)
 			if d < best_d:
 				best_d = d
@@ -241,7 +241,7 @@ func act(p: int, action: String, echo := false) -> void:
 			elif action == "back" and ch.held == "bill":
 				ch.set_held("")   # the slip is thrown away (PRD 11)
 				game.audio.sfx("putdown")
-			elif action == "back" and ch.held == "" and game.inspected == null:
+			elif action == "back" and game.inspected == null:   # a cup or plate in hand stays there
 				game.hud.options_ui.toggle_pause()
 			elif action == "turn":
 				game.serving.turn_tap(game.stations.get(ch.target_cell()))
