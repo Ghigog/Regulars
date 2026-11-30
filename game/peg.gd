@@ -74,9 +74,9 @@ static func rigged(peg: Peg) -> Node3D:
 	return rig
 
 
-static func guest(person_name: String) -> Peg:
+static func guest(person_name: String, wooden_hands := false) -> Peg:
 	var p := Peg.new()
-	p._build(look_for(person_name), false, 0)
+	p._build(look_for(person_name), false, 0, wooden_hands)
 	return p
 
 
@@ -111,11 +111,11 @@ static func look_for(person_name: String) -> Dictionary:
 
 static func chef(player := 0) -> Peg:
 	var p := Peg.new()
-	p._build({"skin": 2, "hair": "bald"}, true, player)
+	p._build({"skin": 2, "hair": "bald"}, true, player, true)
 	return p
 
 
-func _build(look: Dictionary, is_chef: bool, player: int) -> void:
+func _build(look: Dictionary, is_chef: bool, player: int, wooden_hands := false) -> void:
 	skin = SKINS[look.skin]
 	var outfit: String = Build.CHEF_WHITE if is_chef else OUTFITS[look.outfit]
 	var top := outfit
@@ -160,10 +160,13 @@ func _build(look: Dictionary, is_chef: bool, player: int) -> void:
 	for side: float in [-1.0, 1.0]:
 		var hand := Node3D.new()
 		add_child(hand)
-		var mitt := Build.ball(hand, Vector3.ZERO, 0.095, MITT, 0.0, R_PAINT)
+		var skin_col := Build.WOOD if wooden_hands else MITT   # wood: cream plates and white cups stand out
+		var skin_rough := Build.R_WOOD if wooden_hands else R_PAINT
+		var cuff_col := Build.WOOD_DARK if wooden_hands else "#e9dfcf"
+		var mitt := Build.ball(hand, Vector3.ZERO, 0.095, skin_col, 0.0, skin_rough)
 		mitt.scale = Vector3(0.82, 1.08, 0.95)
-		Build.ball(hand, Vector3(-side * 0.058, 0.028, 0.03), 0.038, MITT, 0.0, R_PAINT)  # thumb
-		Build.lathe(hand, Vector3(0, 0.055, 0), [[0.05, 0.0], [0.062, 0.01], [0.062, 0.04], [0.05, 0.05]], "#e9dfcf")  # cuff
+		Build.ball(hand, Vector3(-side * 0.058, 0.028, 0.03), 0.038, skin_col, 0.0, skin_rough)  # thumb
+		Build.lathe(hand, Vector3(0, 0.055, 0), [[0.05, 0.0], [0.062, 0.01], [0.062, 0.04], [0.05, 0.05]], cuff_col)  # cuff
 		hand.position = _hand_rest(side)
 		_hands.append(hand)
 	_head = Build.ball(self, Vector3(0, HEAD_Y, 0), HEAD_R, skin)
