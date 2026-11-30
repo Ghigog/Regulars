@@ -104,7 +104,7 @@ func _start(h: Helper, s: Dictionary) -> bool:
 			if st != null and st.dish.vessel == Dish.CUP:
 				step = {"do": "pick_dish", "at": st.cell}
 			else:
-				var stack: Station = crew.game.world.find_station("cups")
+				var stack: Variant = crew.game.world.dish_home("cups", h.cell(), false, true)
 				var line := -1
 				for li: int in crew.task_end._unplated(tk):
 					if (tk.order.lines[li].item.ingredients as Array).has(s.kind) and tk.order.lines[li].item.course == "drink":
@@ -136,7 +136,7 @@ func _start(h: Helper, s: Dictionary) -> bool:
 		"restack":
 			if h.held != "dishes":
 				return false
-			var stack: Station = crew.room_view._nearest("cups", h.cell()) if h.dishes[0].vessel == Dish.CUP else crew.room_view.rack_near(h.cell(), true)
+			var stack: Variant = crew.game.world.dish_home("cups", h.cell(), true) if h.dishes[0].vessel == Dish.CUP else crew.room_view.rack_near(h.cell(), true)
 			if stack == null:
 				return false
 			s.at = stack.cell
@@ -286,7 +286,8 @@ func _work(h: Helper, s: Dictionary) -> float:
 				return -1.0
 			return HelperWork.task_seconds("put", h.rating, sat)
 		"take_plate":
-			if st == null or st.count <= 0 or not h.has_room():
+			var home: Variant = crew.room_view.dish_at(s.at, str(s.get("vessel", Dish.PLATE)))
+			if home == null or home.count <= 0 or not h.has_room():
 				return -1.0
 			return HelperWork.task_seconds("pick", h.rating, sat)
 		"pick_dish":

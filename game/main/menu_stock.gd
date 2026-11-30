@@ -257,7 +257,7 @@ func open_block() -> String:
 	for id in Game.ESSENTIALS:
 		if game.placing.missing(id):
 			return "The kitchen needs a %s. Buy one in the shop (%s)." % [GamePlacing.piece_name({"id": id, "tier": 1}).to_lower(), game.controls.glyph("shop")]
-	if game.world.find_station("cups") == null and tonight_menu().any(func(it: Dictionary) -> bool: return it.course == "drink"):
+	if game.world.dish_home("cups") == null and tonight_menu().any(func(it: Dictionary) -> bool: return it.course == "drink"):
 		return "Drinks go out in cups: the kitchen needs a cup stack. Buy one in the shop (%s)." % game.controls.glyph("shop")
 	if not Menu.has_main(tonight_menu()):
 		if game.ledger.history.is_empty():

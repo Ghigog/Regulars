@@ -282,6 +282,8 @@ static func restore_world(g: Node3D, d: Dictionary) -> void:
 		# Before there was one cheese box, grated cheese had its own: it is the cheese box now,
 		# or dropped when the cell already has one (a cell holds one box of a kind).
 		for layer: String in held:
+			if not held[layer] is Array:
+				continue   # the clean counts of stored racks and cup stacks
 			var boxes: Array = (held[layer] as Array).duplicate()
 			var at := boxes.find("box_shredded_cheese")
 			if at >= 0:

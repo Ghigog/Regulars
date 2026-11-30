@@ -245,6 +245,8 @@ func shop_items(query := "", category := "") -> Array[Dictionary]:
 		if not game.card.card_keeps_boxes():
 			return acts
 		for box: String in game.kitchen.stock(game.storing_cell):
+			if Kitchen.is_dish(box):
+				continue   # a rack or cup stack lifts with E, not from the card
 			found.append({"id": box, "tier": 1, "stored": true})
 		for bp in Catalog.search(query, "Pantry", Scenery.theme_id, game.ledger.level()):
 			if not game.kitchen.stock(game.storing_cell).has(bp.id):
