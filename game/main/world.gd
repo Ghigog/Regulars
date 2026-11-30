@@ -136,7 +136,7 @@ static func fixed_main() -> Dictionary:
 
 func _build_layout() -> void:
 	for spot: Array in [
-		# The cooking line runs down the left wall down the left wall, as in sheet 1 (the hood is the player's to buy).
+		# The cooking line runs down the left wall, as in sheet 1 (the hood is the player's to buy).
 		# The cell in front of the back doorway stays clear, so the patties can be reached.
 		# The kitchen starts empty but for the sink, the bin, the dish rack and the
 		# counters: the player buys the first stations and writes the menu on night zero.

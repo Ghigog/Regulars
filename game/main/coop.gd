@@ -93,7 +93,7 @@ func set_down(ch: Player) -> void:
 	var best: Station = null
 	var best_d := INF
 	for st: Station in game.stations.values():
-		if st.type in ["counter", "pass"] and st.item == "":
+		if st.type in ["counter", "pass"] and st.item == "" and not GamePaying.holds_till(st):
 			var d := st.position.distance_to(ch.position)
 			if d < best_d:
 				best_d = d
