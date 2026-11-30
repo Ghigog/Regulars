@@ -943,6 +943,17 @@ placed. (Floors, walls and doors are built; ceilings are not planned.)
 - **Night zero**: *built*: the run opens with $150 and a starter kitchen (the first
   main's stove, fridge and boxes, and cups); the menu is the player's.
 - **Local co-op**: *built* for two chefs (PRD 4, section 1); chefs 3 and 4 and online play are later.
+- **Difficulty and goals**: *built*: a run starts with Easy, Medium or Hard (picked on a
+  card after Play, remembered), and the difficulty sets the goals that win it (`Goals`).
+  Easy: five stars from the critic. Medium: also a restaurant that can serve 10 people and
+  10 guests seated at once. Hard: all of those and a reputation above 90%. A ticked goal
+  stays ticked; build mode shows a goals card and the receipt stamps goals met that night.
+  The won sheet names the difficulty (EASY, MEDIUM, HARD), lists the goals met, and
+  reports DAYS TO WIN. The best win is kept per difficulty in `user://regulars_best.json`
+  (`won_by`: points, tier, days; an old file's `won` counts as Easy), so a record is
+  compared only with wins of the same difficulty.
+- **Price pressure**: higher menu prices make every guest slightly less tolerant, richer
+  guests most of all, so dear dishes need better standards.
 - **Lose condition**: *built* (review, item 9): a rolling reputation meter, 0 to 100,
   that ends the run when it hits 0 (`Ledger.reputation`). Rent you must make each week
   is still an idea.

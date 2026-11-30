@@ -400,7 +400,9 @@ func _close_down() -> void:
 	var best := load_best()
 	var is_record: bool = days > int(best.days) or (days == int(best.days) and earned > int(best.earned))
 	if is_record:
-		best_written({"days": days, "earned": earned, "won": best.get("won", {})})
+		best["days"] = days
+		best["earned"] = earned
+		best_written(best)
 	var points := game.town.sentiment_points()
 	game.hud.screens_ui.show_closed(days, earned, best, is_record, Town.tier_for(points), points)
 	game.audio.sfx("fail")
@@ -416,13 +418,24 @@ func win() -> void:
 	var points := game.town.sentiment_points()
 	var tier := Town.tier_for(points)
 	var best := load_best()
-	var old: Dictionary = best.get("won", {})
+	var difficulty: String = game.goals_state.difficulty
+	var won_by := won_records(best)
+	var old: Dictionary = won_by.get(difficulty, {})
 	var is_record: bool = old.is_empty() or points > int(old.points) or (points == int(old.points) and days < int(old.days))
 	if is_record:
-		best["won"] = {"points": points, "tier": tier, "days": days}
+		won_by[difficulty] = {"points": points, "tier": tier, "days": days}
+		best["won_by"] = won_by
 		best_written(best)
-	game.hud.screens_ui.show_won(days, earned, tier, points, best, is_record)
+	game.hud.screens_ui.show_won(days, earned, tier, points, won_by[difficulty], is_record)
 	game.audio.sfx("perfect")
+
+
+## The best win of each difficulty. An old file's single `won` counts as Easy.
+static func won_records(best: Dictionary) -> Dictionary:
+	var won_by: Dictionary = best.get("won_by", {}).duplicate()
+	if best.has("won") and not won_by.has("easy"):
+		won_by["easy"] = best.won
+	return won_by
 
 
 func best_written(data: Dictionary) -> void:

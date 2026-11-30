@@ -42,7 +42,7 @@ func test_won_card_offers_both_buttons_and_does_not_end_the_run():
 	assert_true(game.won_pending)
 	assert_ne(game.phase, Game.Phase.CLOSED)
 	assert_true(SaveGame.exists(SAVE_TEST_PATH), "the run has not ended yet")
-	assert_eq(int(game.day.load_best().won.days), 6, "the best won run is recorded")
+	assert_eq(int(game.day.load_best().won_by.easy.days), 6, "the best won run is recorded")
 
 
 func test_keep_playing_opens_the_build_night_intact():
@@ -90,7 +90,7 @@ func test_losing_in_endless_keeps_best_won_run():
 	game.ledger.day = 12
 	game.day._close_down()
 	assert_eq(game.phase, Game.Phase.CLOSED)
-	assert_eq(int(game.day.load_best().won.days), 6)
+	assert_eq(int(game.day.load_best().won_by.easy.days), 6)
 	assert_false(SaveGame.exists(SAVE_TEST_PATH))
 
 
