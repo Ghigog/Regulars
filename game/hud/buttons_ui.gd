@@ -97,8 +97,8 @@ func specs() -> Array[Dictionary]:
 	var top := 18.0 + r
 	var back: bool = (free and not hand.is_empty()) or shop or ((card or options) and not touch)
 	if back:
-		want.append({"id": "back", "centre": Vector2(x, top)})
-	want.append({"id": "options", "centre": Vector2(x, top + d + 26.0)})
+		want.append({"id": "back", "centre": Vector2(x - step, top)})
+	want.append({"id": "options", "centre": Vector2(x, top)})
 	for w in want:
 		var id: String = w.id
 		w["label"] = c.glyph(id, p)
@@ -133,6 +133,10 @@ func update() -> void:
 		b.set_held(s.held or s.id in fingers)
 		b.position = s.centre - Vector2(b.disc_width() / 2.0, b.disc_width() / 2.0)
 		b.visible = true
+		if s.id == "options" and hud.board != null:   # the reputation board hangs left of the cog, never under it
+			var gap: float = hud.root.get_rect().size.x - (s.centre.x - s.r) + 22.0
+			hud.board.offset_right = -gap
+			hud.board.offset_left = -gap - Hud.BOARD_W
 	for id: String in _nodes:
 		if not on.has(id):
 			_nodes[id].visible = false

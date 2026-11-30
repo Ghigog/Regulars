@@ -252,7 +252,7 @@ static func restore_world(g: Node3D, d: Dictionary) -> void:
 		g.goals_state = Goals.from_dict(d.goals)
 	else:   # an old save: Easy, stars ticked only if already earned
 		g.goals_state = Goals.new("easy")
-		g.goals_state.observe(float(d.get("critic", {}).get("last_review", {}).get("stars", 0)), 0, 0, 0)
+		g.goals_state.observe(float(d.get("critic", {}).get("last_review", {}).get("stars", 0)), 0, 0)
 	Game._difficulty = g.goals_state.difficulty
 	g.price_mult = float(d.get("price_mult", 1.0))
 	g.price_grade = str(d.get("price_grade", "Plain"))

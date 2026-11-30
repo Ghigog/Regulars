@@ -945,8 +945,8 @@ placed. (Floors, walls and doors are built; ceilings are not planned.)
 - **Local co-op**: *built* for two chefs (PRD 4, section 1); chefs 3 and 4 and online play are later.
 - **Difficulty and goals**: *built*: a run starts with Easy, Medium or Hard (picked on a
   card after Play, remembered), and the difficulty sets the goals that win it (`Goals`).
-  Easy: five stars from the critic. Medium: also serve ten people and
-  10 guests seated at once. Hard: all of those and a reputation above 90%. A ticked goal
+  Easy: five stars from the critic. Medium: also serve 10 guests in one day
+  ("Served today"). Hard: all of those and a reputation above 90%. A ticked goal
   stays ticked; build mode shows a goals card and the receipt stamps goals met that night.
   The won sheet names the difficulty (EASY, MEDIUM, HARD), lists the goals met, and
   reports DAYS TO WIN. The best win is kept per difficulty in `user://regulars_best.json`
