@@ -261,7 +261,12 @@ func act(p: int, action: String, echo := false) -> void:
 				elif not game.day.use_door(ch) and st != null:
 					game.cooking.use_station(st, false, ch)
 		Game.Phase.SUMMARY:
-			if action == "confirm":
+			if game.won_pending:   # the FIVE STARS card: confirm keeps playing, back plays again
+				if action == "confirm":
+					game.session.keep_playing()
+				elif action == "back":
+					game.day.play_again()
+			elif action == "confirm":
 				confirm_receipt(p)
 			elif action == "back":
 				if game.hud._town_open:
