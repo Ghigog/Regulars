@@ -39,7 +39,10 @@ func apply_quality(level: String) -> void:
 			vp.msaa_3d = Viewport.MSAA_4X
 			rs.directional_soft_shadow_filter_set_quality(rs.SHADOW_QUALITY_SOFT_ULTRA)
 			rs.directional_shadow_atlas_set_size(8192, true)
-			rs.environment_set_ssao_quality(rs.ENV_SSAO_QUALITY_HIGH, false, 0.5, 3, 50, 300)
+			# Half-size SSAO: looks the same from this camera and is the one high setting
+			# that measurably costs frame rate fullscreen on a Retina screen (ultra shadows
+			# and 4x MSAA measured no different there).
+			rs.environment_set_ssao_quality(rs.ENV_SSAO_QUALITY_HIGH, true, 0.5, 3, 50, 300)
 	if game._env != null:
 		game._env.ssao_enabled = level != "low"
 		game._env.glow_enabled = level != "low"
