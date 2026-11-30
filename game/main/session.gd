@@ -92,6 +92,20 @@ func continue_game() -> void:
 		game.get_tree().call_deferred("reload_current_scene")
 
 
+## End practice: the scene reloads on the night as it was saved, so nothing done in
+## practice is kept.
+func end_practice() -> void:
+	var data := SaveGame.read(game.save_path)
+	if data.is_empty():
+		quit_to_title()
+		return
+	Game._resume_data = data
+	Scenery.theme_id = SaveGame.theme_of(data)
+	Game._kept_seats = game.controls.seats.duplicate()
+	game.get_tree().paused = false
+	game.get_tree().reload_current_scene()
+
+
 ## Save and quit from the pause menu: in the build phase the night's work so far is
 ## saved first; in any other phase the night-start save stands and the day is lost.
 func save_and_quit() -> void:
@@ -141,14 +155,16 @@ func play() -> void:
 	game.hud.options_ui.title.show_themes()
 
 
-## Practice on the title screen: the starter kitchen in service with no guests, in the
-## room's current theme. Nothing is paid, rolled or saved; the pause menu ends it.
+## Practice from the pause menu in the build phase: the night is saved, then the player's
+## own kitchen opens for service with no guests. Nothing is paid or rolled; the pause
+## menu's "End practice" reloads the saved night (end_practice).
 func practice() -> void:
-	if game.phase != Game.Phase.TITLE:
+	if game.phase != Game.Phase.BUILD or game.practice:
 		return
-	game.hud.options_ui.hide_title()
+	if game.hud.options_ui.pause != null:
+		game.hud.options_ui.toggle_pause()
+	save_night()
 	game.practice = true
-	_starter_kitchen()
 	game.day.open_room()
 	game.arrivals.clear()
 	game.audio.play_music("day")
