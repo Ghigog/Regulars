@@ -450,5 +450,5 @@ func test_a_drinks_picture_fits_the_frame_and_a_mains_is_unchanged():
 	for it in [soda, wine]:
 		ms.open_item(it)
 		tray = ms._view.spin.get_child(ms._view.spin.get_child_count() - 1)
-		assert_lte(MenuScreen._height_of(tray), MenuScreen.VIEW_HEIGHT, "%s fits the view's height" % it.name)
+		assert_lte(MenuScreen._height_of(tray) * tray.scale.x, MenuScreen.VIEW_HEIGHT * 0.8 + 0.001, "%s stands inside the view's height" % it.name)
 		assert_lte(tray.scale.x, main_k + 0.001)
