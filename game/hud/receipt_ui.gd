@@ -215,6 +215,12 @@ func show_summary(rec: Dictionary, animate := true) -> void:
 			purse.rotation = [-0.12, 0.08, -0.04, 0.14, -0.1][k]
 			ub.get_parent().add_child(purse)
 			ub.get_parent().move_child(purse, ub.get_index())
+	for id: String in rec.get("goals", []):   # a goal first ticked today: a gold star stamp on its line
+		var gr := _row(box, "", "GOAL MET:", HudGoals.NAMES.get(id, id))
+		var stamp := HudWidgets.Icon.new("star", 34, false)
+		stamp.rotation = [-0.12, 0.08, -0.04, 0.14][box.get_child_count() % 4]
+		gr.get_parent().add_child(stamp)
+		gr.get_parent().move_child(stamp, gr.get_index())
 	_row(box, "", "STOCK:", "-$%d" % int(rec.get("stock", 0)))
 	if int(rec.get("staff", 0)) > 0 or int(rec.get("unpaid", 0)) > 0:   # wages, paid with the stock (PRD 10.4)
 		_row(box, "", "STAFF:", "-$%d" % int(rec.get("staff", 0)))

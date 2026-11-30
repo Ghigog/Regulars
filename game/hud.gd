@@ -90,6 +90,7 @@ var _toast_tween: Tween
 var day_ui := HudDay.new(self)   # the clock, the calendar's day tags, the board, prompts, tickets and banners
 var options_ui := HudOptions.new(self)   # the options screen, the title and the pause menu
 var receipt_ui := HudReceipt.new(self)   # the end-of-day receipt and the critic's review
+var goals_ui := HudGoals.new(self)   # the build night's goals card
 var beauty_ui := HudBeauty.new(self)   # the beauty plaque of the build view
 var hints_ui := HudHints.new(self)   # ready marks, the build notes and the lifted piece's strip
 var board_key_ui := HudBoardKey.new(self)   # the glowing menu key over the board by the door
@@ -415,6 +416,7 @@ func update_status() -> void:
 		_shown_money = l.money
 		money.text = "$%d" % l.money
 		money_tag.reset_size()
+	goals_ui.refresh()
 	if rep_meter and absf(rep_meter.value - l.reputation) > 0.01:
 		rep_meter.set_value(l.reputation)
 
@@ -524,6 +526,7 @@ func hide_build() -> void:
 		if n:
 			n.queue_free()
 	hints_ui._drop_row()
+	goals_ui.close()
 	beauty_ui.hide_plaque()
 	build_bar = null
 	_shop = null
