@@ -82,6 +82,7 @@ func setup(game_, idx_: int, start: Vector2i) -> void:
 	mood.patience = hello.patience
 	mood.tolerance = info.tolerance   # shared, so training (PRD 10) carries into later visits
 	mood.wealth = int(info.get("wealth", 3))
+	mood.apply_price_pressure(Menu.dearness(game.menu_stock.tonight_menu()))
 	mood.delight(hello.joy, hello.thought)
 	cell = start
 	position = Grid.center(start)

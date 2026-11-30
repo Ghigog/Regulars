@@ -239,6 +239,19 @@ static func pick(course: String, available: Array, likes: Array, dislikes: Array
 	return pool[-1]
 
 
+## How dear tonight's menu is: the mean of cheap -1, fair 0, dear +1 over its items,
+## never below 0 (a cheap menu does not relax anyone).
+static func dearness(items: Array) -> float:
+	if items.is_empty():
+		return 0.0
+	var total := 0.0
+	for it in items:
+		match (it as Dictionary).get("price_level", "fair"):
+			"cheap": total -= 1.0
+			"dear": total += 1.0
+	return maxf(0.0, total / items.size())
+
+
 ## How many of an order's items ({main, side, drink}) are at the Dear price level.
 static func dear_count(o: Dictionary) -> int:
 	var n := 0
