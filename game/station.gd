@@ -6,8 +6,8 @@ const COOK_TIME := Prep.GRILL_DONE       # raw until here
 const PERFECT_END := Prep.GRILL_PERFECT  # juicy until here, then it dries out
 const BURN_TIME := Prep.GRILL_BURN
 const NEARLY_TIME := Prep.GRILL_NEARLY   # the raw patty starts to colour
-const PLATES := 8          # plates in a new dish rack
-const CUPS := 6            # cups in a new cup stack
+const PLATES: int = Kitchen.DISH_CAPACITY.dish_rack          # plates in a new dish rack
+const CUPS: int = Kitchen.DISH_CAPACITY.cups            # cups in a new cup stack
 const TRAYS := 2           # trays in a tray stack
 const DIAL_SWEEP := 150.0  # degrees either side of straight up
 const SINK_PILED := 6      # this many dishes soaking and the washing-up shows (and bothers guests)
@@ -635,7 +635,8 @@ func _show_grime(on: bool) -> void:
 
 
 ## Shows which kinds this cell stores: a row of tags over it (PRD 8.4).
-func set_boxes(b: Array, y := 1.6) -> void:
+## `loads`: the clean plates or cups of a stored dish rack or cup stack, by id.
+func set_boxes(b: Array, y := 1.6, loads := {}) -> void:
 	boxes = b.duplicate()
 	if _tags:
 		_tags.queue_free()
@@ -656,7 +657,10 @@ func set_boxes(b: Array, y := 1.6) -> void:
 			cr.position = Vector3(-0.43 + gap * (i + 0.5), CRATE_Y, -0.2)
 			cr.scale = Vector3.ONE * minf(CRATE_SCALE, gap * 0.95)
 			_crates.add_child(cr)
-			BuildStations.station(cr, str(boxes[i]), 1)
+			if Kitchen.is_dish(boxes[i]):   # the load alone on the worktop, not a whole counter body
+				BuildStations.dish_load(cr, boxes[i], int(loads.get(boxes[i], 0)))
+			else:
+				BuildStations.station(cr, str(boxes[i]), 1)
 		return
 	_tags = Node3D.new()
 	_tags.name = "box_tags"

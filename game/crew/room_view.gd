@@ -40,8 +40,8 @@ func world() -> Dictionary:
 		var kinds := []
 		var boxed := []
 		for b: String in crew.game.kitchen.stock(c):
-			if Kitchen.is_cleaning(b):
-				continue   # chemicals: nothing to cook (PRD 9.5)
+			if Kitchen.is_cleaning(b) or Kitchen.is_dish(b):
+				continue   # chemicals: nothing to cook (PRD 9.5); racks and cup stacks, no food
 			var si := Pantry.station_ingredient(b)
 			(boxed if si.ready else kinds).append(si.id)
 		if not kinds.is_empty() or not boxed.is_empty():
@@ -79,7 +79,7 @@ func world() -> Dictionary:
 		match st.type:
 			"sink":
 				has_sink = true
-				if rack_near(c, true) != null or _nearest("cups", c) != null:   # a washed dish needs a place to go
+				if rack_near(c, true) != null or crew.game.world.dish_home("cups", c) != null:   # a washed dish needs a place to go
 					sinks.append({"cell": c, "dishes": st.dirty})
 			"bin":
 				bins.append({"cell": c, "full": st.count >= Crew.BIN_FULL})
@@ -242,7 +242,7 @@ static func _wait_of(g: Guest) -> float:
 
 ## Where plates for a ticket are built: the pass nearest the dish rack, else the rack.
 func _assembly_cell() -> Vector2i:
-	var stack: Station = crew.game.world.find_station("dish_rack")
+	var stack: Variant = crew.game.world.dish_home("dish_rack")
 	var from: Vector2i = stack.cell if stack != null else Vector2i.ZERO
 	var best := from
 	var best_d := INF
@@ -259,7 +259,7 @@ func _assembly_cell() -> Vector2i:
 ## box is chemicals, never food (PRD 9.5).
 func _box_with(cell: Vector2i, kind: String, ready := false) -> String:
 	for b: String in crew.game.kitchen.stock(cell):
-		if Kitchen.is_cleaning(b):
+		if Kitchen.is_cleaning(b) or Kitchen.is_dish(b):
 			continue
 		var si := Pantry.station_ingredient(b)
 		if si.get("id", "") == kind and bool(si.get("ready", false)) == ready:
@@ -315,7 +315,7 @@ func _free_surface(near: Vector2i, h: Helper, pass_first := false, for_plate := 
 ## Whether the stacks hold a plate or cup for any of these lines of a ticket.
 func _plates_left(tk: Dictionary, lines: Array) -> bool:
 	for li: int in lines:
-		var stack: Station = crew.game.world.find_station("cups") if tk.order.lines[li].item.course == "drink" else rack_with_plates()
+		var stack: Variant = crew.game.world.dish_home("cups") if tk.order.lines[li].item.course == "drink" else rack_with_plates()
 		if stack != null and stack.count > 0:
 			return true
 	return false
@@ -358,26 +358,24 @@ func _made_at(kind: String, near: Vector2i, taken: Dictionary) -> Variant:
 	return best
 
 
-## The nearest dish rack (with room for a plate, when `with_room`), or null.
-func rack_near(near: Vector2i, with_room := false) -> Station:
-	var best: Station = null
-	var best_d := INF
-	for st: Station in crew.game.stations.values():
-		if st.type != "dish_rack" or (with_room and st.count >= Station.RACK_CAPACITY):
-			continue
-		var d := float(absi(st.cell.x - near.x) + absi(st.cell.y - near.y))
-		if d < best_d:
-			best_d = d
-			best = st
-	return best
+## The nearest dish rack, standing or stored (with room for a plate, when `with_room`), or null.
+func rack_near(near: Vector2i, with_room := false) -> Variant:
+	return crew.game.world.dish_home("dish_rack", near, with_room)
 
 
 ## The first dish rack with a clean plate on it, or null.
-func rack_with_plates() -> Station:
-	for st: Station in crew.game.stations.values():
-		if st.type == "dish_rack" and st.count > 0:
-			return st
-	return null
+func rack_with_plates() -> Variant:
+	return crew.game.world.dish_home("dish_rack", Vector2i(-1000, -1000), false, true)
+
+
+## Where a vessel's home is at a cell: the standing rack or cup stack there, else the
+## stored one in its storage; null when there is none.
+func dish_at(cell: Vector2i, vessel: String) -> Variant:
+	var type := "cups" if vessel == Dish.CUP else "dish_rack"
+	var st: Station = crew.game.world.station_at(cell)
+	if st != null and st.type == type:
+		return st
+	return DishSlot.new(crew.game, type, cell) if crew.game.kitchen.dish_layer(cell, type) != "" else null
 
 
 func _nearest(type: String, near: Vector2i, with_room := false) -> Station:

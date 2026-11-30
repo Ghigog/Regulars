@@ -32,7 +32,7 @@ func setup_helper(game_, person_: int, start: Vector2i) -> void:
 	position = Grid.center(start)
 	name = "Helper%d" % person
 	var info: Dictionary = game.town.people[person]
-	_body = Peg.guest(str(info.name))
+	_body = Peg.guest(str(info.name), true)
 	_apron(_body)
 	add_child(Peg.rigged(_body))
 	bubble = Fx.bubble()

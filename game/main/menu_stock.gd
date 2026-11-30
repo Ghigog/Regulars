@@ -260,7 +260,7 @@ func open_block() -> String:
 	var cold := game.kitchen.out_of_cold()
 	if not cold.is_empty():
 		return _out_of_cold_line(cold)
-	if game.world.find_station("cups") == null and tonight_menu().any(func(it: Dictionary) -> bool: return it.course == "drink"):
+	if game.world.dish_home("cups") == null and tonight_menu().any(func(it: Dictionary) -> bool: return it.course == "drink"):
 		return "Drinks go out in cups: the kitchen needs a cup stack. Buy one in the shop (%s)." % game.controls.glyph("shop")
 	if not Menu.has_main(tonight_menu()):
 		if game.ledger.history.is_empty():
