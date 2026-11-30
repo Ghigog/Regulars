@@ -218,6 +218,11 @@ func station_use(st: Station, dry_run: bool, ch: Player) -> String:
 				game.audio.burst(st.position + Vector3(0, 1.0, 0), "bubbles", 0.4)
 			return "Rinse %s" % nm
 		if CleanTools.counter_only(tool) and st.type in COUNTER_TYPES and st.item == "":
+			if GamePaying.holds_till(st):
+				if not dry_run:
+					game.hud.day_ui.say(GameCooking.NOTHING_ON_TILL + ".")
+					game.audio.sfx("fail")
+				return GameCooking.NOTHING_ON_TILL
 			if not dry_run:
 				st.set_item(PREFIX + tool, CleanTools.cleanness(tool, used))
 				ch.set_held("")

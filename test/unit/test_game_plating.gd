@@ -132,8 +132,8 @@ func _hold_plate() -> Dish:
 func test_a_plate_is_not_put_down_on_the_till_counter():
 	var till: Station = game.paying.till_station()
 	var plate := _hold_plate()
-	assert_eq(game.cooking.prompt_for(till), "Plates go on a clear counter")
-	assert_eq(game.cooking.use_station(till), "Plates go on a clear counter")
+	assert_eq(game.cooking.prompt_for(till), "Nothing goes on the till")
+	assert_eq(game.cooking.use_station(till), "Nothing goes on the till")
 	assert_eq(game.player.dishes, [plate] as Array[Dish])
 	assert_eq(till.item, "")
 
