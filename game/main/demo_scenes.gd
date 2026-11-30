@@ -124,6 +124,13 @@ func _demo_build(demo: String) -> void:
 	if demo == "door":  # at the doorway, about to flip the card
 		game.player.position = Grid.center(Vector2i(Game.W - 1, Game.DOOR.y))
 		game.player.look(Vector2i(1, 0))
+	elif demo == "build_dish_storage":   # a rack and a bun box on an open counter, a cup stack in a wall cabinet; shoot at 3
+		game.world.add_station("counter", Vector2i(4, 3), 1, 0, "double_counter")
+		game.kitchen.store_dish(Vector2i(4, 3), "dish_rack", 6)
+		game.world.add_high("cabinet", Vector2i(6, 0))
+		game.kitchen.store_dish(Vector2i(6, 0), "cups", 4)
+		for c: Vector2i in [Vector2i(4, 3), Vector2i(6, 0)]:
+			game.world._show_boxes(c)
 	elif demo == "build_window":   # two windows side by side and one alone, a cabinet hung between them, the tool over a street-side wall (refused); shoot at 3
 		game.ledger.money = 500
 		game.placing.pick_catalog("window")

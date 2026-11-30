@@ -76,8 +76,12 @@ func _finish(h: Helper, s: Dictionary) -> Variant:
 				h.set_held("")
 				crew.game.audio.sfx("putdown")
 		"take_plate":
-			st.count -= 1
-			st.refresh()
+			var home: Variant = crew.room_view.dish_at(s.at, str(s.get("vessel", Dish.PLATE)))
+			if home == null or home.count <= 0:
+				return null
+			home.count -= 1
+			home.refresh()
+			home.used()
 			var d := Dish.make(str(s.get("vessel", Dish.PLATE)))
 			d.ticket = int(s.get("ticket", -1))
 			d.line = int(s.get("line", -1))
@@ -146,9 +150,13 @@ func _finish(h: Helper, s: Dictionary) -> Variant:
 				h.set_held("")
 		"restack":
 			var d: Dish = h.dishes[0]
+			var home: Variant = crew.room_view.dish_at(s.at, d.vessel)
+			if home == null:
+				return null
 			h.drop_dish(d)
-			st.count += 1
-			st.refresh()
+			home.count += 1
+			home.refresh()
+			home.used()
 			crew.game.audio.sfx("putdown")
 			if h.held == "dishes":
 				return [{"do": "restack"}]
@@ -157,7 +165,7 @@ func _finish(h: Helper, s: Dictionary) -> Variant:
 				return null   # the sink was sold under them: the task ends
 			# A washed plate goes on the nearest rack with room, a washed cup on the cup stack.
 			var cup := st.dirty_cups >= st.dirty
-			var home: Station = crew.room_view._nearest("cups", st.cell) if cup else crew.room_view.rack_near(st.cell, true)
+			var home: Variant = crew.game.world.dish_home("cups", st.cell, true) if cup else crew.room_view.rack_near(st.cell, true)
 			if home == null:
 				return null   # nowhere to put a clean dish: the step ends
 			if JobBoard.roll_task(crew.game.staff, h.person).ok:
@@ -285,7 +293,7 @@ func _plate_steps(h: Helper, ticket: int) -> Variant:
 			break
 		var it: Dictionary = tk.order.lines[li].item
 		var type := "cups" if it.course == "drink" else "plates"
-		var stack: Station = crew.game.world.find_station("cups") if type == "cups" else crew.room_view.rack_with_plates()
+		var stack: Variant = crew.game.world.dish_home("cups", Vector2i(-1000, -1000), false, true) if type == "cups" else crew.room_view.rack_with_plates()
 		if stack == null or stack.count - int(left[type]) <= 0:
 			continue
 		left[type] = int(left[type]) + 1
