@@ -329,4 +329,12 @@ for i in range(3):
     tone(b, i * 0.07, 330 + i * 60, 0.08, 0.7, SOFT, decay=40, bend=1.5)
 save("glug", b, 0.5)
 
+b = buf(1.5)   # close: a card slap, a latch click, then a descending toy-piano C, G, E, C
+noise(b, 0, 0.1, 0.5, 0.6, decay=25)
+tone(b, 0.16, 520, 0.06, 0.7, WOOD, decay=60)
+noise(b, 0.16, 0.015, 0.4, 0.5, decay=160)
+for t, m in [(0.4, 84), (0.64, 79), (0.88, 76), (1.12, 72)]:
+    tone(b, t, midi(m), 0.4, 0.55, BELL if m == 84 else SOFT, decay=7)
+save("close", reverb(b, 0.15), 0.6)
+
 print("wrote", sorted(f for f in os.listdir(OUT) if f.endswith(".wav")))
