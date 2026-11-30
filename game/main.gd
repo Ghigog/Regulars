@@ -116,6 +116,8 @@ var perfect_streak := 0   # perfect trays served in a row today (review, item 6)
 var clock := 0.0
 var practice := false   # a practice day from the title: no guests, nothing kept; the pause menu ends it
 var last_day := {}
+var price_mult := 1.0        # tonight's beauty multiplier on every menu price, fixed when the door opens
+var price_grade := "Plain"   # the beauty grade it came from
 var catalog: Catalog
 var menu := Menu.new()
 var tickets: Array[Dictionary] = []   # open orders, oldest first: {id, guest, items}

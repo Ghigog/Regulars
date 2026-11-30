@@ -135,10 +135,10 @@ func ingredients() -> Array[String]:
 
 
 ## The sum of the item prices: the bill before mood and deals.
-func price() -> int:
+func price(mult := 1.0) -> int:
 	var total := 0
 	for l in lines:
-		total += Menu.price_of(l.item)
+		total += Menu.price_of(l.item, mult)
 	return total
 
 

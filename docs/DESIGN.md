@@ -1039,3 +1039,14 @@ Not built yet, except where marked; this is the agreed direction for future sess
   until after co-op; the name ("Regulars" is a working title) and the "Town Diner"
   subtitle are still open.
 - Building happens between days only. Live building during service is not planned.
+
+## Beauty and prices
+
+Tonight's menu price is `Menu.price_of(item, mult)`: the ingredients' worth times the level
+(cheap 0.8, fair 1.0, dear 1.25), rounded, then times the beauty multiplier (`Beauty.mult_for`
+of `game.decor.beauty_points()`), rounded to whole dollars, at least $1. `GameDay.start_day` fixes
+`game.price_mult` / `game.price_grade` when the door opens; decor sold or added during service
+changes them only for the next day. The menu, the written bill, the guest's bill and the
+receipt ("Prices set at Smart (x2.5)") all read `game.price_mult`. The raise is never "pricey" to
+guests: `GuestMood.read_prices` still counts only the player's Dear items. The menu screen's
+note shows the grade the next day will open at at night, and tonight's fixed one in service.

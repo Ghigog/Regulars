@@ -55,6 +55,9 @@ func start_day() -> void:
 		return
 	game.session.save_night()   # Continue comes back to this night as built, before the day changes anything
 	open_room()
+	var grade := game.decor.beauty_grade()   # tonight's prices are fixed now; decor moved in service waits for tomorrow
+	game.price_grade = str(grade.name)
+	game.price_mult = Beauty.mult_for(game.decor.beauty_points())
 	game.desk._clear_applicants()
 	game.ledger.pay_stock(game.menu_stock.night_cost())   # the door checked it can be paid (tests may skip the door)
 	game.floor_dirt.mess.treat = game.menu_stock.treat_active()   # tonight's laying lasts the day (PRD 9.5)
@@ -369,6 +372,8 @@ func _end_day() -> void:
 		game.last_day["rep_change"] = float(game.last_day.get("rep_change", 0.0)) + game.ledger.reputation - before
 		game.last_day["reputation"] = game.ledger.reputation
 		game.ledger.today.rep_change = 0.0   # counted on tonight's receipt
+	game.last_day["beauty_grade"] = game.price_grade
+	game.last_day["price_mult"] = game.price_mult
 	game.last_day["points"] = game.town.sentiment_points()
 	game.last_day["tier"] = Town.tier_for(int(game.last_day.points))
 	game.hud.receipt_ui.show_summary(game.last_day)
