@@ -159,6 +159,8 @@ var save_path := SaveGame.PATH   # the saved game, written at the start of each 
 var theme_path := "user://regulars_theme.cfg"   # the last theme picked, preselected next time
 var allow_quit := true           # tests turn this off to check Quit without leaving
 var quit_asked := false
+var endless := false             # kept playing after the critic's five stars: no second win
+var won_pending := false         # the FIVE STARS card is up and the run has not ended yet
 var shopper: Player              # the chef whose player opened the shop; they stand still while it is open
 var upgrading := false           # the shop is showing the upgrade tree of what the shopper holds (PRD 8.3)
 ## Floor treatments (PRD 9.5): Vector2i -> Treatments key, laid at night and re-laid each
@@ -617,8 +619,8 @@ func shop_action(action: String) -> bool:
 	match action:
 		"left": hud.shop_ui.shop_move(-1)
 		"right": hud.shop_ui.shop_move(1)
-		"up": hud.shop_ui.shop_category(-1)
-		"down": hud.shop_ui.shop_category(1)
+		"prev": hud.shop_ui.shop_category(-1)
+		"next": hud.shop_ui.shop_category(1)
 		"shop" when card.storing() and card.storage_tree() != "": card.storage_upgrades()
 		"back", "shop": session.close_shop()
 		"use", "confirm": hud.shop_ui.shop_buy()

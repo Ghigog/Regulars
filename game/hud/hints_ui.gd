@@ -57,10 +57,10 @@ func _shop_keys_text() -> String:
 		return "E choose      Arrows browse      Esc back"
 	match hud._mode():
 		"pad":
-			return "A buy      D-pad browse      B close"
+			return "A buy      %s %s category      D-pad browse      B close" % [hud._g("prev"), hud._g("next")]
 		"touch":
 			return "Tap a piece, then tap it again to buy"
-	return "E buy      Tab close"
+	return "E buy      %s %s category      Tab close" % [hud._g("prev"), hud._g("next")]
 
 
 ## Redraws every hint for a new device: the prompt's keycap, the strip and the shop's key line.

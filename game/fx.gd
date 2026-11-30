@@ -79,8 +79,13 @@ static func bubble() -> Node3D:
 ## `size` is the bubble's scale when it has popped up; a side bubble is smaller.
 static func set_bubble(b: Node3D, id: String, size := 0.3) -> void:
 	if b.get_meta("icon") == id:
+		# Same icon at a new size (a row that shrank or grew): glide, no re-pop.
+		if id != "" and not is_equal_approx(float(b.get_meta("size", size)), size):
+			b.set_meta("size", size)
+			b.create_tween().tween_property(b, "scale", Vector3(size, size, 1.0), 0.15)
 		return
 	b.set_meta("icon", id)
+	b.set_meta("size", size)
 	var holder: Node3D = b.get_node("icon")
 	for c in holder.get_children():
 		c.queue_free()

@@ -6,6 +6,7 @@ const SPEED := 2.4
 const QUEUE_PATIENCE := 50.0
 const EAT_TIME := 5.0
 const BAR_WIDTH := 0.6
+const ROW_STEP := 0.3   # screen-side gap between order bubbles in a waiting guest's row
 const SEAT_HEIGHT := 0.33
 const PERSONAL := 0.6     # another guest closer than this, straight ahead, is in the way
 const GIVE_WAY := 1.0     # the longest a walker waits behind someone before carrying on
@@ -65,7 +66,9 @@ var _heart_time := 0.0
 var _last_stage := 0
 var _age := 0.0
 var helping: Node3D       # someone down after a slip (9.3) this guest is helping up
-var _gross_bubble: Node3D   # the disgust stage icon, up and to one side of `_order`
+var _more: Array[Node3D] = []   # the other order bubbles of a waiting guest's row, beside `_order`
+var _row_last: Node3D   # the last order bubble showing (the disgust bubble sits beside it)
+var _gross_bubble: Node3D   # the disgust stage icon, up and to one side of the last order bubble
 var _alarm_time := 0.0    # saw someone fall: a "!" in the bubble for a moment
 const DOWN_TILT := -1.45   # lying on their back after a slip, face to the sky
 const DOWN_LIFT := 0.24    # so the body lies on the floor, not through it
@@ -98,6 +101,10 @@ func setup(game_, idx_: int, start: Vector2i) -> void:
 	_order = Fx.bubble()
 	_order.position = Vector3(0, 2.0 * Peg.SCALE - 0.1, 0)
 	add_child(_order)
+	for k in 2:
+		var more := Fx.bubble()
+		add_child(more)
+		_more.append(more)
 	# Disgust has its own smaller bubble beside it, so the request stays readable.
 	_gross_bubble = Fx.bubble()
 	add_child(_gross_bubble)
@@ -236,15 +243,57 @@ func ordered_items() -> Array[Dictionary]:
 	return out
 
 
-## What the bubble shows while they wait: the main, or the drink if that is all. Once part
-## of the order is on the table, the first item still missing.
-func want_icon() -> String:
+## What the bubbles show while they wait: one dish icon per item still to come, in course
+## order (main, side, drink); `food` alone if nothing is known.
+func want_icons() -> Array[String]:
 	var items := ordered_items()
 	if _meal_tray != null:
 		var missing := _meal_tray.waiting_items()
 		if not missing.is_empty() and missing.size() < items.size():
 			items = missing
-	return "food" if items.is_empty() else Icons.dish_id(items[0])
+	var out: Array[String] = []
+	for it in items:
+		out.append(Icons.dish_id(it))
+	if out.is_empty():
+		out.append("food")
+	return out
+
+
+## The first of them: the main, or what is next once part of the order is down.
+func want_icon() -> String:
+	return want_icons()[0]
+
+
+## Lays the waiting guest's order out as a row of bubbles. Each icon keeps the bubble it
+## already has, so serving one item removes only its bubble and nothing re-pops.
+func _show_row(icons: Array[String]) -> void:
+	var pool: Array[Node3D] = [_order]
+	pool.append_array(_more)
+	var slots := {}   # icon index -> bubble
+	var free: Array[Node3D] = []
+	for b in pool:
+		var at := -1
+		for i in icons.size():
+			if not slots.has(i) and b.get_meta("icon") == icons[i]:
+				at = i
+				break
+		if at >= 0:
+			slots[at] = b
+		else:
+			free.append(b)
+	for i in icons.size():
+		if not slots.has(i):
+			slots[i] = free.pop_front()
+	var size := 0.3 if icons.size() == 1 else 0.24
+	var bob := 2.72 + sin(_age * 3.0) * 0.03   # clear of the patience bar below it
+	for i in icons.size():
+		var b: Node3D = slots[i]
+		Fx.set_bubble(b, icons[i], size)
+		b.position = Vector3(0, bob, 0) + Build.CAM_BASIS.x * ROW_STEP * (i - (icons.size() - 1) * 0.5)
+	for b in free:
+		Fx.set_bubble(b, "")
+		b.position.y = bob
+	_row_last = slots[icons.size() - 1]
 
 
 ## How long this guest eats, once served: longer when they are comfortable.
@@ -366,6 +415,8 @@ func _lie(delta: float) -> void:
 	_body.pose = "idle"
 	_body.position.x = 0.0
 	Fx.set_bubble(_order, "")
+	for b in _more:
+		Fx.set_bubble(b, "")
 	Fx.set_bubble(_gross_bubble, "")
 	_label.position = FloorDirt.lying_dir(self) * 1.0 + Vector3(0, 1.75, 0)   # over the head
 	_alarm_time -= delta
@@ -388,6 +439,8 @@ func _help(delta: float) -> void:
 	_alarm_time -= delta
 	Fx.set_bubble(_order, "warning" if _alarm_time > 0.0 else "")
 	Fx.set_bubble(_gross_bubble, "")
+	for b in _more:
+		Fx.set_bubble(b, "")
 	_order.position.y = 2.72
 	_label.position.y = 3.24 if _alarm_time > 0.0 else 2.1
 
@@ -543,12 +596,14 @@ func _refresh(delta: float) -> void:
 	_gross_time -= delta
 	_heart_time -= delta
 	var want := ""
+	var row: Array[String] = []
 	if _alarm_time > 0.0:
 		want = "warning"   # someone just fell beside them
 	elif state == "ordering" and not orders_nothing:
 		want = "order"   # a notepad: come and take my order (not from one who wants nothing)
 	elif state == "waiting":
-		want = want_icon()
+		row = want_icons()
+		want = row[0]
 	elif state == "at_till" or state == "to_till" or (state == "to_pay" and calling):
 		want = "bill"   # PRD 11: the call; at the till it is up all the time
 	elif state == "chatting" and party.size() > 1 and fmod(_age + idx * 0.7, 2.4) < 1.4:
@@ -559,16 +614,22 @@ func _refresh(delta: float) -> void:
 		want = "zzz"
 	elif _heart_time > 0.0:
 		want = "heart"
-	Fx.set_bubble(_order, want)
-	_order.position.y = 2.72 + sin(_age * 3.0) * 0.03   # clear of the patience bar below it
+	if not row.is_empty():
+		_show_row(row)
+	else:
+		for b in _more:
+			Fx.set_bubble(b, "")
+		Fx.set_bubble(_order, want)
+		_order.position = Vector3(0, 2.72 + sin(_age * 3.0) * 0.03, 0)
+		_row_last = _order
 	var gross := ""
 	if stage > 0 and (seated_waiting() or state == "eating") and (_gross_time > 0.0 or fmod(_age, 7.0) < 2.0):
 		gross = GuestMood.DISGUST_ICONS[stage]
 	if disgust_from.get("kind", "") == "smell" and stage > 0 and (seated_waiting() or state == "eating"):
 		gross = "stink"   # the smell is named whatever the stage
 	Fx.set_bubble(_gross_bubble, gross, 0.3 if want == "" else 0.2)
-	# Beside the main bubble (up and to the camera's right), or in its place when that is empty.
-	_gross_bubble.position = _order.position + (Build.CAM_BASIS.x * 0.62 + Build.CAM_BASIS.y * 0.3 if want != "" else Vector3.ZERO)
+	# Beside the last order bubble (up and to the camera's right), or in its place when none is up.
+	_gross_bubble.position = _row_last.position + (Build.CAM_BASIS.x * 0.62 + Build.CAM_BASIS.y * 0.3 if want != "" else Vector3.ZERO)
 	if gross != "" and want == "":
 		want = gross   # the name tag rides above whichever bubble is up
 	_label.position.y = 3.24 if want != "" else (2.32 if _bar.visible else 2.1)

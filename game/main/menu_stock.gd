@@ -257,6 +257,9 @@ func open_block() -> String:
 	for id in Game.ESSENTIALS:
 		if game.placing.missing(id):
 			return "The kitchen needs a %s. Buy one in the shop (%s)." % [GamePlacing.piece_name({"id": id, "tier": 1}).to_lower(), game.controls.glyph("shop")]
+	var cold := game.kitchen.out_of_cold()
+	if not cold.is_empty():
+		return _out_of_cold_line(cold)
 	if game.world.dish_home("cups") == null and tonight_menu().any(func(it: Dictionary) -> bool: return it.course == "drink"):
 		return "Drinks go out in cups: the kitchen needs a cup stack. Buy one in the shop (%s)." % game.controls.glyph("shop")
 	if not Menu.has_main(tonight_menu()):
@@ -266,6 +269,18 @@ func open_block() -> String:
 	if night_cost() > game.ledger.money:
 		return "Tomorrow's stock costs $%d. You have $%d. %s" % [night_cost(), game.ledger.money, money_remedy()]
 	return ""
+
+
+## "Patty is out of the fridge. Put it back in a fridge before opening." for boxes set down out of the cold.
+static func _out_of_cold_line(boxes: Array[String]) -> String:
+	var names: Array[String] = []
+	var frozen := false
+	for b in boxes:
+		names.append(Pantry.name_of(Pantry.kind_of(b)))
+		frozen = frozen or Kitchen.is_frozen(b)
+	var cold := "freezer" if frozen else "fridge"
+	var list := names[0] if names.size() == 1 else ", ".join(names.slice(0, -1)) + " and " + names[-1]
+	return "%s %s out of the %s. Put %s back in a %s before opening." % [list, "is" if names.size() == 1 else "are", cold, "it" if names.size() == 1 else "them", cold]
 
 
 ## The receipt's nudges (review, item 11): each side or drink on tonight's menu that

@@ -151,6 +151,7 @@ static func capture(g: Node3D) -> Dictionary:
 	return {
 		"version": VERSION,
 		"seat_pieces": true,
+		"endless": g.endless,
 		"theme": Scenery.theme_id,
 		"ledger": _take(g.ledger, LEDGER),
 		"menu": _take(g.menu, MENU),
@@ -161,6 +162,7 @@ static func capture(g: Node3D) -> Dictionary:
 		"plan": _take(g.plan, ["floors", "built", "openings", "finishes", "windows"]),
 		"pieces": pieces,
 		"stock": stock,
+		"floor_boxes": g.kitchen.floor_boxes.duplicate(),
 		"screens": screens,
 		"rugs": rugs,
 		"treat_laid": g.treat_laid.duplicate(true),
@@ -242,6 +244,7 @@ static func _renamed(v: Variant) -> Variant:
 
 static func restore_world(g: Node3D, d: Dictionary) -> void:
 	_potato_to_fries(d)
+	g.endless = bool(d.get("endless", false))
 	_put(g.ledger, LEDGER, d.ledger)
 	_put(g.menu, MENU, d.menu)
 	_put(g.staff, STAFF, d.staff)
@@ -294,6 +297,12 @@ static func restore_world(g: Node3D, d: Dictionary) -> void:
 				held[layer] = boxes
 		g.kitchen.give_stock(c, held)
 		g.world._show_boxes(c)
+	for c: Vector2i in g.world.floor_crates.keys():
+		g.kitchen.floor_boxes.erase(c)
+		g.world.show_floor_box(c)
+	for c: Vector2i in d.get("floor_boxes", {}):
+		g.kitchen.floor_boxes[c] = d.floor_boxes[c]
+		g.world.show_floor_box(c)
 	g.treat_laid = d.treat_laid.duplicate(true)
 	g.treat_off = d.treat_off.duplicate(true)
 	g.flyers_out = bool(d.flyers_out)

@@ -194,7 +194,8 @@ func _refresh_ready() -> void:
 func act(p: int, action: String, echo := false) -> void:
 	if action == "aim" or action == "reach":
 		return   # held, not pressed: read each frame (`Controls.aiming`, `Controls.reaching`)
-	if action in ["buy", "prev", "next"] and not game.upgrades.strip_open(p):
+	var shopping: bool = game.phase == Game.Phase.BUILD and p < game.chefs.size() and game.shopper == game.chefs[p]
+	if action in ["buy", "prev", "next"] and not game.upgrades.strip_open(p) and not (shopping and action != "buy"):
 		if action == "buy":
 			action = "use"   # Space is E everywhere but the lifted piece's strip
 		elif game.controls and p < game.controls.players.size() and game.controls.players[p].mode == "pad":
@@ -261,7 +262,12 @@ func act(p: int, action: String, echo := false) -> void:
 				elif not game.day.use_door(ch) and st != null:
 					game.cooking.use_station(st, false, ch)
 		Game.Phase.SUMMARY:
-			if action == "confirm":
+			if game.won_pending:   # the FIVE STARS card: confirm keeps playing, back plays again
+				if action == "confirm":
+					game.session.keep_playing()
+				elif action == "back":
+					game.day.play_again()
+			elif action == "confirm":
 				confirm_receipt(p)
 			elif action == "back":
 				if game.hud._town_open:

@@ -58,3 +58,19 @@ func test_a_steel_bodied_tool_on_a_fridge_is_white_not_steel():
 		assert_false(_meshes(n).any(func(m: MeshInstance3D) -> bool:
 			var size := m.mesh.get_aabb().size * m.scale
 			return _colour(m).is_equal_approx(Color(Build.STEEL)) and size.x >= 0.9 and size.y >= 0.69), "%s keeps no steel body" % type)
+
+
+func test_the_fridge_door_sits_flush_in_the_body_front():
+	for pass_look in [false, true]:
+		var n := _build("counter", "fridge", pass_look)
+		var door := n.get_node_or_null("door") as Node3D
+		assert_not_null(door, "a hinged door (pass %s)" % pass_look)
+		var body_front := 0.54 if pass_look else 0.47
+		var slab: MeshInstance3D = null
+		for m in _meshes(door):
+			if _colour(m).is_equal_approx(WHITE):
+				slab = m
+		var size := slab.mesh.get_aabb().size * slab.scale
+		var front := door.position.z + slab.position.z + size.z / 2.0
+		assert_almost_eq(front, body_front, 0.01, "door front is flush (pass %s)" % pass_look)
+		assert_true(size.x <= 0.94, "door no wider than the body (pass %s)" % pass_look)

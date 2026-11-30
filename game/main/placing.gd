@@ -130,6 +130,14 @@ func pick_up(p: Vector3, ch: Player = null, whole := false, layer := "") -> bool
 		return false   # hands full: a bag, a plate, a mop (PRD 9.4)
 	var c := Grid.to_cell(p)
 	var edge := snap_edge(p)
+	if game.kitchen.floor_boxes.has(c):   # a box set down on the floor comes up first
+		var box := game.kitchen.take_floor_box(c)
+		game.world.show_floor_box(c)
+		ch.hand = {"id": box, "tier": 1, "price": 0, "facing": 0, "moving": true,
+			"from": Vector3i(c.x, c.y, 0), "from_facing": 0}
+		game.audio.sfx("pickup")
+		game.menu_stock.menu_changed()
+		return true
 	if layer == "":
 		layer = game.card._lift_layer(c, ch)
 	var carried: Array = []
@@ -239,7 +247,10 @@ func _warn_shut_in() -> void:
 ## Stands the carried piece on a spot. No checks: callers have made them.
 func _put_down(h: Dictionary, spot: Vector3i, facing: int) -> void:
 	if Catalog.is_box(h.id):
-		_store_box(Vector2i(spot.x, spot.y), h.id)
+		var at := Vector2i(spot.x, spot.y)
+		if not _store_box(at, h.id, true) and game.kitchen.put_floor_box(at, h.id):
+			game.world.show_floor_box(at)
+			game.menu_stock.menu_changed()
 		return
 	var n: Node3D = h.node
 	n.visible = true
@@ -299,8 +310,8 @@ func _restock(h: Dictionary, cell: Vector2i) -> void:
 
 
 ## Puts a box of stock in a cell's storage: that kind is stocked from tonight (PRD 8.4).
-func _store_box(cell: Vector2i, box: String) -> bool:
-	if not game.kitchen.store(cell, box):
+func _store_box(cell: Vector2i, box: String, loose := false) -> bool:
+	if not game.kitchen.store(cell, box, loose):
 		return false
 	game.world._show_boxes(cell)
 	game.menu_stock.menu_changed()
@@ -526,6 +537,21 @@ func can_place(spot: Vector3i, ch: Player = null) -> bool:
 	return place_refusal(spot, ch) == ""
 
 
+## A lifted box that should be kept cold: while the build phase lasts it may be set down out
+## of the cold (a plain slot, the floor); the door will not open until it is back.
+static func is_loose(h: Dictionary) -> bool:
+	return h.get("moving", false) and (Kitchen.is_chilled(h.id) or Kitchen.is_frozen(h.id))
+
+
+## Whether a box may stand on this floor cell: indoor floor with nothing on it, not a seat
+## cell, the doorway, the queue line or the pavement.
+func floor_box_ok(cell: Vector2i) -> bool:
+	return game.lot.has_point(cell) and game.plan.has_floor(cell) and not game.kitchen.floor_boxes.has(cell) \
+		and not game.stations.has(cell) and not game.highs.has(cell) and not game.grid.blocked.has(cell) \
+		and not game.grid.reserved.has(cell) and cell != Game.DOOR and cell != Game.BOARD_CELL \
+		and not _on_queue_line(cell)
+
+
 ## The line for a box put down where nothing stores: names what that box really needs.
 static func _no_storage_refusal(box: String) -> String:
 	if Kitchen.is_frozen(box):
@@ -563,8 +589,13 @@ func place_refusal(spot: Vector3i, ch: Player = null, strict := false) -> String
 		return ""
 	var cell := Vector2i(spot.x, spot.y)
 	if Catalog.is_box(ch.hand.id):   # a box goes into a free storage slot that takes it
-		var why := game.kitchen.store_refusal(cell, ch.hand.id)
-		return "" if why == "" else (why if game.kitchen.slots(cell) > 0 else _no_storage_refusal(ch.hand.id))
+		var loose := is_loose(ch.hand)
+		var why := game.kitchen.store_refusal(cell, ch.hand.id, loose)
+		if why == "":
+			return ""
+		if game.kitchen.slots(cell) > 0:
+			return why
+		return "" if loose and floor_box_ok(cell) else _no_storage_refusal(ch.hand.id)
 	if Kitchen.is_dish(ch.hand.id) and game.kitchen.slots(cell) > 0:   # a rack or cup stack goes in a slot, or stands on a bare cell
 		return game.kitchen.store_refusal(cell, ch.hand.id)
 	var reach := _reach()
@@ -604,6 +635,8 @@ func place_refusal(spot: Vector3i, ch: Player = null, strict := false) -> String
 		return "" if game.world.layer_for(cell, hn) == "high" else NO_WALL
 	elif Kitchen.is_tall(hn) and game.kitchen.get_piece(cell, "high") != "":
 		return TAKEN   # a tall piece fills both wall layers
+	if game.kitchen.floor_boxes.has(cell):
+		return TAKEN   # a box stands there: lift it first
 	if Kitchen.grows_from_counter(hn):   # a stove is its counter upgraded: the floor only
 		if game.stations.has(cell) or game.kitchen.layer_for(cell, "counter") != "base":
 			return "A stove stands on the floor"

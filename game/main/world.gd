@@ -350,6 +350,28 @@ func _show_boxes(cell: Vector2i) -> void:
 		(game.highs[cell] as Station).set_boxes(game.kitchen.stock(cell), y, loads)
 
 
+## The crates standing on the floor (Kitchen.floor_boxes): Vector2i -> node.
+var floor_crates := {}
+
+
+## Redraws the crate set down on a floor cell (or takes it away when the cell holds none): the
+## same crate as stands on an open counter, so it reads from the camera.
+func show_floor_box(cell: Vector2i) -> void:
+	if floor_crates.has(cell):
+		(floor_crates[cell] as Node3D).queue_free()
+		floor_crates.erase(cell)
+	var box := str(game.kitchen.floor_boxes.get(cell, ""))
+	if box == "":
+		return
+	var n := Node3D.new()
+	n.name = "floor_crate"
+	game.add_child(n)
+	n.position = Grid.center(cell)
+	n.scale = Vector3.ONE * Station.CRATE_SCALE
+	BuildStations.station(n, box, 1)
+	floor_crates[cell] = n
+
+
 # ---------------------------------------------------------------- the wall layer (PRD 8.5)
 
 ## The back walls behind a cell that a piece can hang on: full height, with floor on
