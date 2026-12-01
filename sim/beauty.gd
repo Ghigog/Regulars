@@ -7,7 +7,7 @@ extends RefCounted
 ## Grades, lowest first: "at" is the points needed, "mult" the blanket price multiplier.
 const GRADES: Array[Dictionary] = [
 	{"name": "Plain", "at": 0, "mult": 1.0},
-	{"name": "Pleasant", "at": 100, "mult": 1.5},
+	{"name": "Pleasant", "at": 100, "mult": 1.0},
 	{"name": "Smart", "at": 250, "mult": 2.5},
 	{"name": "Grand", "at": 500, "mult": 4.0},
 ]
