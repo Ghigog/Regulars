@@ -16,7 +16,7 @@ func _fridge(cell: Vector2i, facing: int, box: String) -> Station:
 
 func _carry_a() -> void:
 	game.player.position = _at(2, 6)
-	assert_true(game.placing.pick_up(_at(2, 5)))
+	assert_true(game.placing.pick_up(_at(2, 5), null, true))   # whole: the boxes go with it
 
 
 func test_stacking_makes_a_tall_fridge_with_both_boxes():
@@ -47,9 +47,7 @@ func test_a_stacked_tall_fridge_lifts_whole_and_sells_for_half():
 	_carry_a()
 	assert_true(game.placing.place(Vector3i(B.x, B.y, 0)))
 	game.player.position = _at(4, 6)
-	assert_true(game.placing.pick_up(_at(4, 5)))   # boxes come first
-	assert_true(game.placing.pick_up(_at(4, 5)))
-	assert_true(game.placing.pick_up(_at(4, 5)))
+	assert_true(game.placing.pick_up(_at(4, 5), null, true))   # whole: boxes and all
 	assert_eq(game.player.hand.node.base, "tall_fridge")
 	assert_eq(game.placing.sell_value(game.player), Kitchen.price_of("tall_fridge") / 2)
 
@@ -70,12 +68,12 @@ func test_a_cabinet_above_or_a_tool_on_the_target_refuses():
 func test_only_an_existing_fridge_stacks():
 	_game()
 	_fridge(B, 0, "box_cheese")
-	assert_true(game.placing.pick_catalog("fridge"))
+	assert_true(game.placing.pick_catalog("counter", 1, null, "fridge"))
 	assert_eq(game.placing.place_refusal(Vector3i(B.x, B.y, 0)), GamePlacing.TAKEN, "new from the shop")
 	game.placing.cancel_hand()
 	game.placing.pick_catalog("counter")
 	game.placing.place(Vector3i(2, 5, 0))
 	game.placing.cancel_hand()
 	game.player.position = _at(2, 6)
-	assert_true(game.placing.pick_up(_at(2, 5)))
+	assert_true(game.placing.pick_up(_at(2, 5), null, true))   # whole: the boxes go with it
 	assert_eq(game.placing.place_refusal(Vector3i(B.x, B.y, 0)), GamePlacing.TAKEN, "a counter")

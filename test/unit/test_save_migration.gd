@@ -24,6 +24,16 @@ func _load(pieces: Array) -> Array:
 	return d.pieces
 
 
+## The pieces numbered as the room numbers them for TableJoins (in order, from 1).
+func _numbered(pieces: Array) -> Array:
+	var out: Array = []
+	for p in pieces:
+		var q: Dictionary = p.duplicate()
+		q["number"] = out.size() + 1
+		out.append(q)
+	return out
+
+
 func test_each_set_becomes_a_tile_and_its_seats():
 	var pieces := _load([
 		_old_set("table", Vector2i(2, 2), 0, 2),
@@ -31,13 +41,13 @@ func test_each_set_becomes_a_tile_and_its_seats():
 		_old_set("table4", Vector2i(10, 2), 0, 1),
 		_old_set("stool", Vector2i(14, 2), 1, 2),
 	])
-	var tables := TableJoins.tables(pieces)
+	var tables := TableJoins.tables(_numbered(pieces))
 	assert_eq(tables.size(), 4)
 	var seats: Array = []
 	for t in tables:
 		seats.append(t.seats)
 	assert_eq(seats, [2, 2, 4, 1])
-	assert_eq(TableJoins.unseated(pieces), [])
+	assert_eq(TableJoins.unseated(_numbered(pieces)), [])
 	var cells := {}
 	for p in pieces:
 		cells[p.cell] = p
