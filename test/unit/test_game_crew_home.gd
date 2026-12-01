@@ -3,8 +3,8 @@ extends "res://test/helpers/game_case.gd"
 ## nobody takes a new task, and each stops by a desk for their things and walks out.
 
 const PERSON := 9
-const WASHER := ["wash_up", "empty_bin", "clear_tables", "mop"]
-const COOK := ["fetch", "grill", "assemble"]
+const WASHER := ["sink", "bin", "clear_tables", "mop"]
+const COOK := ["stove"]
 
 
 func _day_with(duties: Array, at := Vector2i(3, 3)) -> Helper:
@@ -120,7 +120,7 @@ func test_a_mopper_stays_until_the_floor_is_clean_then_goes_home():
 
 
 func test_a_washer_washes_and_empties_the_bin_before_going_home():
-	var h := _day_with(["wash_up", "empty_bin"])
+	var h := _day_with(["sink", "bin"])
 	var sink: Station = game.world.find_station("sink")
 	_rack(sink)
 	var bin: Station = game.world.find_station("bin")
@@ -135,7 +135,7 @@ func test_a_washer_washes_and_empties_the_bin_before_going_home():
 
 
 func test_a_server_leaves_at_once_and_takes_no_task_at_night():
-	var h := _day_with(["take_orders", "carry_trays"])
+	var h := _day_with(["take_orders", "serve_tables"])
 	_end()
 	assert_true(h.going_home)
 	game.floor_dirt.mess.dirt[Vector2i(6, 6)] = 2
@@ -146,7 +146,7 @@ func test_a_server_leaves_at_once_and_takes_no_task_at_night():
 
 
 func test_a_cleaner_goes_home_when_nothing_is_left_their_duties_allow():
-	var h := _day_with(["empty_bin"])
+	var h := _day_with(["bin"])
 	_end()
 	game.floor_dirt.mess.dirt[Vector2i(6, 6)] = 2   # a mess, but no mop among their duties
 	assert_true(_gone(h, 1500), "they did not wait all night")

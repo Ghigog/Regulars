@@ -43,7 +43,7 @@ func test_a_potato_is_fetched_to_the_board_first():
 
 func test_the_fetch_chops_and_leaves_the_cut_potato_on_the_board():
 	var t: Dictionary = _board(_world(_tools())).tasks["fetch:1:0"]
-	var steps := HelperWork.steps(t, ["fetch", "board"], "board")
+	var steps := HelperWork.steps(t, ["board"], "board")
 	assert_eq(steps.map(func(s: Dictionary) -> String: return s.do), ["take", "cook", "leave"])
 	assert_eq(steps[1].kind, "potato")
 	assert_eq(steps[1].hold, "raw:potato")

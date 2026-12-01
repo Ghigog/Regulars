@@ -12,7 +12,7 @@ const NEW := Vector2i(4, 3)
 func _walking_server(start := Vector2i(1, 6)) -> Dictionary:
 	_to_build()
 	game.day.start_day()
-	game.crew.crew_demos.demo_hire(PERSON, "Server", ["carry_trays"], start)
+	game.crew.crew_demos.demo_hire(PERSON, "Server", ["serve_tables"], start)
 	var h: Helper = game.crew.helpers[0]
 	var g := _ordered_guest()
 	_cook_burger()

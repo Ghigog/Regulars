@@ -8,7 +8,7 @@ func _helper() -> Helper:
 	_to_build()
 	game.day.start_day()
 	game.arrivals.assign([{"time": 99999.0, "idx": 13}])
-	return game.crew.crew_demos.demo_hire(PERSON, "Cook", ["fetch"], Vector2i(5, 3))
+	return game.crew.crew_demos.demo_hire(PERSON, "Cook", ["stove"], Vector2i(5, 3))
 
 
 func _station_at(at: Vector2i, shut: Array[Vector2i]) -> void:

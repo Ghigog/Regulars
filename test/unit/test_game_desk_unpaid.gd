@@ -5,7 +5,7 @@ extends "res://test/helpers/game_case.gd"
 func _hire3() -> Array:
 	var ids: Array = []
 	for person in [2, 5, 9]:
-		var pid: int = game.staff.add_post("Job", ["grill"], 0, 0, 99)
+		var pid: int = game.staff.add_post("Job", ["stove"], 0, 0, 99)
 		var cv: Dictionary = game.staff._make_cv(person, Staff.skills_from(EVEN), 3, 1.0, pid)
 		game.staff.cvs.append(cv)
 		game.staff.hire(cv.id, -1, 1)

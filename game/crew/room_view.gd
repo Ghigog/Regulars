@@ -29,7 +29,7 @@ func world() -> Dictionary:
 		var jobs := Kitchen.jobs_of(st.node) if Kitchen.has_node(st.node) else {}
 		var is_tool := false
 		for j: String in jobs:
-			is_tool = is_tool or (Staff.TOOL_DUTIES.has(j) and float(jobs[j]) > 0.0)
+			is_tool = is_tool or (float(jobs[j]) > 0.0 and Staff.duty_of_tool(st.node) != "")
 		if is_tool:
 			var row := {"id": c, "cell": c, "tool": st.node, "busy": st.item != "" or st.prep_by >= 0}
 			if jobs.has("pour"):

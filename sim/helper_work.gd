@@ -118,7 +118,7 @@ static func work_drain(clean_tolerance: float, level: int, delta: float) -> floa
 ## it from the room), so a fetcher who also cooks there cooks it, and one who does not
 ## leaves it by the tool for a cook.
 static func steps(task: Dictionary, duties: Array, dest_duty := "") -> Array:
-	var may_assemble := duties.has("assemble")
+	var may_assemble := duties.any(Staff.is_cooking)
 	match str(task.get("type", "")):
 		"fetch":
 			var kind := str(task.kind)

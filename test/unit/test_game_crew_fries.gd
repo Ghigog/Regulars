@@ -3,7 +3,7 @@ extends "res://test/helpers/game_case.gd"
 ## fries the cut potato (on a fryer, or a stove without one), and the chef touches none of it.
 
 const PERSON := 5
-const DUTIES := ["fetch", "board", "fry", "grill", "assemble", "carry_trays"]
+const DUTIES := ["board", "fryer", "stove", "serve_tables"]
 
 
 func _kitchen(fryer: bool) -> void:

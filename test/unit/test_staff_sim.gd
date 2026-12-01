@@ -22,7 +22,7 @@ func _hire(s: Staff, person: int, duties: Array, tol := EVEN, rating := 3, break
 
 func test_post_clamps_breaks_and_days_off():
 	var s := _staff()
-	var id := s.add_post("Grill cook", ["grill", "grill", "fetch"], 9, -1, 1)
+	var id := s.add_post("Grill cook", ["stove", "stove", "board"], 9, -1, 1)
 	assert_eq(s.posts[id].breaks, 3)
 	assert_eq(s.posts[id].days_off, 0)
 	assert_eq(s.posts[id].duties.size(), 2, "a duty once")
@@ -30,8 +30,8 @@ func test_post_clamps_breaks_and_days_off():
 
 func test_posts_and_hires_capped_by_desks():
 	var s := _staff()
-	assert_true(s.add_post("A", ["grill"], 0, 0, 1) > 0)
-	assert_eq(s.add_post("B", ["grill"], 0, 0, 1), -1, "one desk, one opening")
+	assert_true(s.add_post("A", ["stove"], 0, 0, 1) > 0)
+	assert_eq(s.add_post("B", ["stove"], 0, 0, 1), -1, "one desk, one opening")
 	assert_false(s.can_sell_desk(1))
 	assert_true(s.can_sell_desk(2))
 	_hire(s, 4, ["mop"], EVEN, 3, 0, 0)
@@ -45,7 +45,7 @@ func test_duty_kinds_and_registering():
 	assert_true(s.duty_weight("fryer") > s.duty_weight("board"))
 	s.register_duty("smoker", "food", 5.0)
 	assert_eq(s.duty_kind("smoker"), "food")
-	assert_eq(s.kinds_of(["mop", "grill", "sponge"]), ["food", "clean"] as Array[String])
+	assert_eq(s.kinds_of(["mop", "stove", "sponge"]), ["food", "clean"] as Array[String])
 
 
 # ---------- Applying ----------
@@ -61,15 +61,15 @@ func test_skill_is_six_minus_tolerance():
 func test_fit_penalises_weak_kind_duties():
 	var s := _staff()
 	var messy := Staff.skills_from({"food": 1, "service": 3, "clean": 5})
-	assert_almost_eq(s.fit(messy, ["grill"]), 1.0, 0.001)
-	assert_true(s.fit(messy, ["grill", "mop"]) < s.fit(messy, ["grill", "take_orders"]),
+	assert_almost_eq(s.fit(messy, ["stove"]), 1.0, 0.001)
+	assert_true(s.fit(messy, ["stove", "mop"]) < s.fit(messy, ["stove", "take_orders"]),
 		"a messy person avoids a post with the mop in it")
 	assert_eq(s.fit(messy, []), 0.0)
 
 
 func test_apply_chance_scales_with_like():
 	var s := _staff()
-	var pid := s.add_post("Cook", ["grill"], 0, 0, 3)
+	var pid := s.add_post("Cook", ["stove"], 0, 0, 3)
 	var sk := Staff.skills_from(EVEN)
 	assert_eq(s.apply_chance(sk, 0.0, pid), 0.0)
 	assert_almost_eq(s.apply_chance(sk, 1.0, pid), 2.0 * s.apply_chance(sk, 0.5, pid), 0.001)
@@ -77,14 +77,14 @@ func test_apply_chance_scales_with_like():
 
 func test_applicants_skip_away_employed_and_piled():
 	var s := _staff()
-	s.add_post("Cook", ["grill"], 0, 0, 5)
+	s.add_post("Cook", ["stove"], 0, 0, 5)
 	var keen := {"food": 1, "service": 1, "clean": 1}
 	var cands := [
 		{"id": 0, "tolerance": keen, "rating": 3, "like": 1.0, "away": true},
 		{"id": 1, "tolerance": keen, "rating": 3, "like": 1.0},
 	]
 	_hire(s, 1, ["mop"])
-	s.add_post("Cook", ["grill"], 0, 0, 5)
+	s.add_post("Cook", ["stove"], 0, 0, 5)
 	for i in 20:
 		s.roll_applicants(cands)
 	assert_eq(s.cvs.size(), 0, "staying away and already employed never apply")
@@ -96,8 +96,8 @@ func test_applicants_skip_away_employed_and_piled():
 
 func test_applicants_capped_per_night():
 	var s := _staff()
-	s.add_post("Cook", ["grill"], 0, 0, 5)
-	s.add_post("Cook 2", ["grill"], 0, 0, 5)
+	s.add_post("Cook", ["stove"], 0, 0, 5)
+	s.add_post("Cook 2", ["stove"], 0, 0, 5)
 	var cands := []
 	for i in 30:
 		cands.append({"id": i, "tolerance": {"food": 1, "service": 1, "clean": 1}, "rating": 3, "like": 1.0})
@@ -108,7 +108,7 @@ func test_applicants_capped_per_night():
 
 func test_cv_stays_until_dismissed():
 	var s := _staff()
-	var pid := s.add_post("Cook", ["grill"], 0, 0, 5)
+	var pid := s.add_post("Cook", ["stove"], 0, 0, 5)
 	var cv := s._make_cv(3, Staff.skills_from(EVEN), 3, 0.5, pid)
 	s.cvs.append(cv)
 	s.roll_applicants([])
@@ -130,7 +130,7 @@ func test_asking_wage_from_rating_and_duties():
 
 func test_hire_fills_post_and_clears_its_pile():
 	var s := _staff()
-	var pid := s.add_post("Cook", ["grill"], 2, 1, 5)
+	var pid := s.add_post("Cook", ["stove"], 2, 1, 5)
 	var a := s._make_cv(1, Staff.skills_from(EVEN), 3, 0.5, pid)
 	var b := s._make_cv(2, Staff.skills_from(EVEN), 3, 0.5, pid)
 	s.cvs.append(a)
@@ -154,13 +154,13 @@ func test_haggle_chance_falls_with_gap_and_low_satisfaction():
 
 func test_haggle_hire_two_refusals_then_take_or_walk():
 	var s := _staff()
-	var pid := s.add_post("Cook", ["grill"], 0, 0, 5)
+	var pid := s.add_post("Cook", ["stove"], 0, 0, 5)
 	var keen := s._make_cv(1, Staff.skills_from(EVEN), 3, 0.9, pid)
 	s.cvs.append(keen)
 	assert_eq(s.haggle_hire(keen.id, 1), "refuse")
 	assert_eq(s.haggle_hire(keen.id, 2), "take_last", "a keen applicant takes the last offer")
 	assert_eq(s.employee(1).wage, 2)
-	var pid2 := s.add_post("Cook", ["grill"], 0, 0, 5)
+	var pid2 := s.add_post("Cook", ["stove"], 0, 0, 5)
 	var cool := s._make_cv(2, Staff.skills_from(EVEN), 3, 0.1, pid2)
 	s.cvs.append(cool)
 	s.haggle_hire(cool.id, 1)
@@ -171,7 +171,7 @@ func test_haggle_hire_two_refusals_then_take_or_walk():
 
 func test_haggle_at_ask_accepts():
 	var s := _staff()
-	var pid := s.add_post("Cook", ["grill"], 0, 0, 5)
+	var pid := s.add_post("Cook", ["stove"], 0, 0, 5)
 	var c := s._make_cv(1, Staff.skills_from(EVEN), 3, 0.1, pid)
 	s.cvs.append(c)
 	assert_eq(s.haggle_hire(c.id, c.ask), "accept")
@@ -445,29 +445,42 @@ func test_training_raises_skill_and_lowers_tolerance():
 
 # ---------- The desk (PRD 10.3) ----------
 
-func test_room_duties_list_tool_kinds_in_the_room_and_the_fixed_tasks():
-	var room := Staff.room_duties(["grill", "chop", "pour"], ["stove", "stove", "sink", "bin", "mop"])
-	assert_eq(room.food, ["grill", "board", "tap", "fetch", "assemble"] as Array[String])
-	assert_eq(room.service, ["take_orders", "take_payment", "carry_trays", "clear_tables", "help_up"] as Array[String])
-	assert_eq(room.clean, ["mop", "wash_up", "empty_bin"] as Array[String], "a cleaning tool by its piece")
+func test_room_duties_list_the_tools_in_the_room_and_the_fixed_tasks():
+	var room := Staff.room_duties(["stove", "board", "fountain"], ["stove", "sink", "bin", "till"])
+	assert_eq(room.food, ["stove", "board", "fountain"] as Array[String], "no fetch, plate up or pour drinks")
+	assert_eq(room.service, ["till", "take_orders", "serve_tables", "clear_tables"] as Array[String])
+	assert_eq(room.clean, ["sink", "bin"] as Array[String])
 	var empty := Staff.room_duties([], [])
-	assert_eq(empty.food, ["fetch", "assemble"] as Array[String], "no prep tools: only the fixed tasks")
-	assert_false((empty.clean as Array).has("mop"))
+	assert_eq(empty.food, [] as Array[String], "no tools: no cooking duties")
+	assert_eq(empty.service, ["take_orders", "serve_tables", "clear_tables"] as Array[String], "no till, no Till row")
+	assert_eq(empty.clean, [] as Array[String])
+
+
+func test_a_line_shows_when_any_node_on_it_is_in_the_room():
+	assert_eq(Staff.room_duties(["two_hob_range"], []).food, ["stove"] as Array[String])
+	assert_eq(Staff.room_duties(["butcher_block"], []).food, ["board"] as Array[String])
+	assert_eq(Staff.room_duties(["beer_tap", "wine_barrel"], []).food, ["wine_barrel", "beer_tap"] as Array[String])
+
+
+func test_no_duty_offers_a_discount():
+	for id: String in Staff.DUTIES:
+		assert_false(id.contains("discount") or id.contains("free") or id.contains("half"), id)
 
 
 func test_every_listed_duty_has_words_and_a_kind():
-	var room := Staff.room_duties(Staff.TOOL_DUTIES.keys(), Staff.CLEAN_TOOLS)
+	var room := Staff.room_duties(Kitchen.NODES.keys(), ["till", "bin", "sink", "mop_bucket", "sponge", "grease_scraper", "spill_kit"])
 	var s := _staff()
 	for k in Staff.KINDS:
 		for d: String in room[k]:
 			assert_eq(s.duty_kind(d), k, d)
-			assert_true(Staff.DUTY_WORDS.has(d), "%s has words" % d)
+			assert_true(Staff.DUTY_WORDS.has(d) or Kitchen.has_node(d), "%s has words" % d)
+	assert_eq(Staff.duty_word("stove"), "Hob")
+	assert_eq(Staff.duty_word("fountain"), "Soda fountain")
 
 
 func test_a_duty_whose_tool_left_the_room_is_missing():
-	var room := Staff.room_duties(["chop"], [])
-	assert_eq(Staff.missing_duties(["board", "grill", "fetch"], room), ["grill"] as Array[String])
-	assert_eq(Staff.missing_duties(["wash_up"], room), [] as Array[String])
+	var room := Staff.room_duties(["board"], [])
+	assert_eq(Staff.missing_duties(["board", "stove", "bin"], room), ["stove", "bin"] as Array[String])
 
 
 func test_like_follows_affinity():
@@ -500,7 +513,7 @@ func test_the_town_applies_to_a_post_from_its_candidates():
 	for p in town.people:
 		p.affinity = 0.5
 	var s := _staff()
-	s.add_post("Grill cook", ["grill", "fetch"], 1, 1, 2)
+	s.add_post("Grill cook", ["stove"], 1, 1, 2)
 	var cvs := s.roll_applicants(Staff.candidates(town, 1))
 	assert_between(cvs.size(), 1, Staff.MAX_NEW_CVS)
 	for cv in cvs:
@@ -608,33 +621,39 @@ func test_firing_drops_opinion_and_friends_hear_without_severance():
 
 # ---------- New jobs and cleaning tools in the duty lists (PRD 10.5) ----------
 
-func test_every_job_a_tool_does_has_a_duty_with_words_and_a_kind():
+func test_every_cooking_node_has_a_duty_with_words_and_a_kind():
 	var s := _staff()
-	for job in Kitchen.jobs_known():
-		assert_true(Staff.TOOL_DUTIES.has(job), "%s has a duty" % job)
-		var d: String = Staff.TOOL_DUTIES.get(job, "")
+	for n: String in Kitchen.NODES:
+		if Kitchen.jobs_of(n).is_empty():
+			continue
+		var d := Staff.duty_of_tool(n)
+		assert_ne(d, "", "%s has a duty" % n)
 		assert_eq(s.duty_kind(d), "food", d)
-		assert_true(Staff.DUTY_WORDS.has(d), "%s has words" % d)
+		assert_eq(Kitchen.root_of(d) if Kitchen.is_root(d) else d, d, "keyed by a line's own node")
 
 
 func test_the_new_tools_list_their_duties_in_the_room():
-	var room := Staff.room_duties(["grate", "saw", "juice", "blend", "steam"], [])
+	var room := Staff.room_duties(["grater", "bread_knife", "juicer", "blender", "steamer"], [])
 	for d in ["grater", "bread_knife", "juicer", "blender", "steamer"]:
 		assert_true((room.food as Array).has(d), d)
 
 
 func test_cleaning_pieces_bring_their_duty():
 	var room := Staff.room_duties([], ["mop_bucket", "sponge", "robot_dock"])
-	assert_eq(room.clean, ["mop", "sponge", "wash_up", "empty_bin"] as Array[String])
+	assert_eq(room.clean, ["mop", "sponge"] as Array[String])
 
 
 func test_a_tool_s_duty_is_the_job_it_does_best():
-	assert_eq(Staff.duty_of_tool("stove"), "grill")
-	assert_eq(Staff.duty_of_tool("pot"), "pot", "a stock pot is the pot's duty, not the grill's")
+	assert_eq(Staff.duty_of_tool("stove"), "stove")
+	assert_eq(Staff.duty_of_tool("two_hob_range"), "stove", "efficient steps belong to the line above")
+	assert_eq(Staff.duty_of_tool("pot"), "pot", "a stock pot is the pot's duty, not the hob's")
+	assert_eq(Staff.duty_of_tool("two_tap_fountain"), "fountain")
+	assert_eq(Staff.duty_of_tool("beer_tap"), "beer_tap")
+	assert_eq(Staff.duty_of_tool("sink"), "")
 	assert_eq(Staff.duty_of_tool("sharp_knife"), "board")
 	assert_eq(Staff.duty_of_tool("rotary_grater"), "grater")
 	assert_eq(Staff.duty_of_tool("blender"), "blender")
-	assert_eq(Staff.duty_of_tool("coffee_machine"), "tap")
+	assert_eq(Staff.duty_of_tool("coffee_machine"), "coffee_machine")
 	assert_eq(Staff.duty_of_tool("counter"), "", "no job, no duty")
 
 
@@ -672,22 +691,22 @@ func test_every_task_kind_comes_with_its_duty():
 		"bins": [{"cell": Vector2i(0, 5), "full": true}, {"cell": Vector2i(0, 6), "full": false}],
 	})
 	assert_eq(_types(b), ["assemble", "bin", "carry", "clear", "dirt", "dirt", "fetch", "help_up", "order", "wash"])
-	assert_eq(b.tasks["fetch:1:0"].duties, ["fetch"])
+	assert_eq(b.tasks["fetch:1:0"].duties, ["stove"])
 	assert_eq(b.tasks["fetch:1:0"].dest, Vector2i(1, 0), "fetched to the stove")
-	assert_eq(b.tasks["carry:9"].duties, ["carry_trays"])
+	assert_eq(b.tasks["carry:9"].duties, ["serve_tables"])
 	assert_eq(b.tasks["order:4"].duties, ["take_orders"])
 	assert_eq(b.tasks["clear:5"].duties, ["clear_tables"])
-	assert_eq(b.tasks["help_up:12"].duties, ["help_up"])
-	assert_eq(b.tasks["wash:0,3"].duties, ["wash_up"])
-	assert_eq(b.tasks["bin:0,5"].duties, ["empty_bin"])
-	assert_eq(b.tasks["assemble:2"].duties, ["assemble"])
+	assert_eq(b.tasks["help_up:12"].duties, [])
+	assert_eq(b.tasks["wash:0,3"].duties, ["sink"])
+	assert_eq(b.tasks["bin:0,5"].duties, ["bin"])
+	assert_eq(b.best_for(["stove"], Vector2i(3, 1)).type, "assemble", "any cooking duty may finish a plate")
 	assert_true(b.tasks["dirt:6,5"].duties.has("mop") and b.tasks["dirt:6,5"].duties.has("sponge"))
 	assert_true(b.tasks.has("dirt:5,5"), "level 1 dirt is a task too")
 	assert_lt(b.tasks["dirt:5,5"].urgency, b.tasks["dirt:6,5"].urgency)
 
 
 func test_level_1_dirt_comes_after_a_carry_and_below_level_2_dirt():
-	var s := _crew({1: ["carry_trays", "mop"]})
+	var s := _crew({1: ["serve_tables", "mop"]})
 	var h := [{"id": 1, "cell": Vector2i(0, 0), "idle": 5.0}]
 	var b := _board({"dishes": [{"id": 3, "cell": Vector2i(3, 0)}], "dirt": {Vector2i(0, 3): 1}})
 	assert_eq(b.assign(s, h, 1, 0.0, 100.0)[1].key, "carry:3", "the carry first")
@@ -709,7 +728,7 @@ func test_a_raw_item_at_a_station_is_a_prep_and_items_in_hand_cover_their_lack()
 	})
 	assert_eq(_types(b), ["fetch", "prep"], "one raw, one cooking, one still to fetch")
 	var prep: Dictionary = b.tasks["prep:7"]
-	assert_eq(prep.duties, ["grill"])
+	assert_eq(prep.duties, ["stove"])
 	assert_eq(prep.cell, Vector2i(1, 0))
 
 
@@ -722,7 +741,7 @@ func test_prep_lists_only_tools_that_do_the_job():
 		"tickets": [{"id": 1, "cell": Vector2i(3, 0), "lacks": ["patty"]}],
 	})
 	var prep: Dictionary = b.tasks["prep:3"]
-	assert_eq(prep.duties, ["grill"], "the hob; a stock pot only boils")
+	assert_eq(prep.duties, ["stove"], "the hob; a stock pot only boils")
 	assert_eq(prep.options.size(), 1)
 	assert_eq(b.best_for(["pot"], Vector2i(0, 0)), {}, "a pot cook cannot grill")
 	assert_eq(b.best_for(["board"], Vector2i(0, 0)), {}, "a board cannot grill")
@@ -801,14 +820,14 @@ func test_a_helper_takes_the_most_urgent_task_their_duties_allow_and_reserves_it
 
 
 func test_of_two_like_tasks_the_nearest_is_taken():
-	var s := _crew({1: ["wash_up"]})
+	var s := _crew({1: ["sink"]})
 	var b := _board({"sinks": [{"cell": Vector2i(9, 9), "dishes": 1}, {"cell": Vector2i(1, 1), "dishes": 1}]})
 	var got := b.assign(s, [{"id": 1, "cell": Vector2i(0, 0), "idle": 5.0}], 1, 0.0, 100.0)
 	assert_eq(got[1].key, "wash:1,1")
 
 
 func test_two_helpers_never_take_the_same_task_or_station():
-	var s := _crew({1: ["grill"], 2: ["grill"]})
+	var s := _crew({1: ["stove"], 2: ["stove"]})
 	var b := _board({
 		"stations": [{"id": "a", "cell": Vector2i(1, 0), "tool": "stove"}],
 		"tickets": [{"id": 1, "cell": Vector2i(3, 0), "lacks": ["patty", "patty"]}],
@@ -825,7 +844,7 @@ func test_two_helpers_never_take_the_same_task_or_station():
 
 
 func test_a_chef_doing_a_task_takes_it_off_the_board():
-	var s := _crew({1: ["carry_trays"]})
+	var s := _crew({1: ["serve_tables"]})
 	var b := _board({"dishes": [{"id": 3, "cell": Vector2i(1, 0)}]})
 	assert_eq(b.chef_takes("carry:3"), -1, "no helper held it")
 	assert_eq(b.assign(s, [{"id": 1, "cell": Vector2i(0, 0), "idle": 5.0}], 1, 0.0, 100.0), {})
@@ -836,7 +855,7 @@ func test_a_chef_doing_a_task_takes_it_off_the_board():
 
 
 func test_a_chef_takes_what_a_helper_holds_and_the_helper_moves_on():
-	var s := _crew({1: ["carry_trays"]})
+	var s := _crew({1: ["serve_tables"]})
 	var b := _board({"dishes": [{"id": 3, "cell": Vector2i(1, 0)}, {"id": 4, "cell": Vector2i(5, 0)}]})
 	var h := [{"id": 1, "cell": Vector2i(0, 0), "idle": 5.0}]
 	assert_eq(b.assign(s, h, 1, 0.0, 100.0)[1].key, "carry:3")
@@ -847,7 +866,7 @@ func test_a_chef_takes_what_a_helper_holds_and_the_helper_moves_on():
 
 func test_breaks_days_off_and_falls_take_a_helper_off_the_board():
 	var s := _staff()
-	_hire(s, 1, ["carry_trays"], EVEN, 3, 1)
+	_hire(s, 1, ["serve_tables"], EVEN, 3, 1)
 	var b := _board({"dishes": [{"id": 3, "cell": Vector2i(1, 0)}]})
 	var h := [{"id": 1, "cell": Vector2i(0, 0), "idle": 5.0}]
 	assert_eq(b.assign(s, h, 1, 0.0, 100.0).size(), 1)
@@ -863,7 +882,7 @@ func test_breaks_days_off_and_falls_take_a_helper_off_the_board():
 
 
 func test_an_unhappy_helper_reacts_slower():
-	var s := _crew({1: ["carry_trays"]})
+	var s := _crew({1: ["serve_tables"]})
 	var b := _board({"dishes": [{"id": 3, "cell": Vector2i(1, 0)}]})
 	s.employee(1).satisfaction = 0.0
 	assert_almost_eq(JobBoard.reaction(0.0), JobBoard.REACT_BASE * (1.0 + Staff.SLOW_MAX), 0.001)
@@ -885,11 +904,11 @@ func test_prep_odds_rise_with_skill_and_tool_quality():
 
 
 func test_helper_preps_roll_from_skill_and_satisfaction():
-	var skilled := _crew({1: ["grill"]}, {"food": 1, "service": 3, "clean": 3})
+	var skilled := _crew({1: ["stove"]}, {"food": 1, "service": 3, "clean": 3})
 	skilled.employee(1).satisfaction = 1.0
-	var weak := _crew({1: ["grill"]}, {"food": 5, "service": 3, "clean": 3})
+	var weak := _crew({1: ["stove"]}, {"food": 5, "service": 3, "clean": 3})
 	weak.employee(1).satisfaction = 1.0
-	var sour := _crew({1: ["grill"]}, {"food": 1, "service": 3, "clean": 3})
+	var sour := _crew({1: ["stove"]}, {"food": 1, "service": 3, "clean": 3})
 	sour.employee(1).satisfaction = 0.0
 	var bad := {"skilled": 0, "weak": 0, "sour": 0}
 	for i in 400:
@@ -915,7 +934,7 @@ func test_a_bad_helper_prep_drops_grease_by_the_floor_s_rules():
 
 
 func test_other_tasks_roll_mistakes_from_satisfaction():
-	var s := _crew({1: ["carry_trays"]})
+	var s := _crew({1: ["serve_tables"]})
 	s.employee(1).satisfaction = 1.0
 	for i in 50:
 		assert_true(JobBoard.roll_task(s, 1).ok)
@@ -939,7 +958,7 @@ func test_a_kind_made_from_another_s_stock_is_fetched_as_its_source():
 	assert_eq(lemonade.source, "lemon", "lemonade has no box: a lemon is fetched")
 	assert_eq(lemonade.dest, Vector2i(1, 0), "to the juicer")
 	assert_eq(b.tasks["fetch:1:1"].dest, Vector2i(2, 0), "ice cream to the blender")
-	var steps := HelperWork.steps(lemonade, ["fetch", "juicer"], "juicer")
+	var steps := HelperWork.steps(lemonade, ["juicer"], "juicer")
 	assert_eq(steps[0].kind, "lemon", "the lemon's box")
 	assert_eq(steps[1].hold, "raw:lemon")
 	assert_eq(steps[1].kind, "lemonade")
@@ -971,7 +990,7 @@ func test_a_ready_made_box_needs_no_tool():
 	var f: Dictionary = b.tasks["fetch:1:0"]
 	assert_true(f.ready)
 	assert_eq(f.dest, Vector2i(3, 0), "straight to the ticket, not the board")
-	var steps := HelperWork.steps(f, ["fetch", "board"], "board")
+	var steps := HelperWork.steps(f, ["board"], "board")
 	assert_eq(steps.map(func(s: Dictionary) -> String: return str(s.do)), ["take", "deliver"])
 	assert_true(steps[0].ready)
 
@@ -981,11 +1000,11 @@ func test_a_ticket_s_plates_are_set_out_first_when_there_is_room():
 		"tickets": [{"id": 1, "cell": Vector2i(3, 0), "lacks": ["bun"], "plated": false, "unplated": 1},
 			{"id": 2, "cell": Vector2i(3, 0), "lacks": ["bun"], "plated": false, "unplated": 1}]}
 	var b := _board(w)
-	assert_eq(b.tasks["plates:1"].duties, ["assemble"])
+	assert_eq(b.tasks["plates:1"].duties, [])
 	assert_gt(b.tasks["plates:1"].urgency, b.tasks["fetch:1:0"].urgency, "the plate before its food")
 	assert_false(b.tasks.has("plates:2"), "one worktop, one plate")
 	assert_false(b.tasks.has("fetch:2:0"), "no plate and nowhere for its food: it waits")
-	assert_eq(HelperWork.steps(b.tasks["plates:1"], ["assemble"]), [{"do": "set_plates", "ticket": 1}])
+	assert_eq(HelperWork.steps(b.tasks["plates:1"], ["stove"]), [{"do": "set_plates", "ticket": 1}])
 	w.plate_room = 0
 	assert_eq(_board(w).tasks.size(), 0)
 	w.tickets[0].started = true
@@ -994,14 +1013,14 @@ func test_a_ticket_s_plates_are_set_out_first_when_there_is_room():
 
 func test_leftover_plates_are_cleared_away():
 	var b := _board({"leftovers": [{"cell": Vector2i(4, 3)}]})
-	assert_eq(b.tasks["tidy:4,3"].duties, ["assemble"])
+	assert_eq(b.best_for(["stove"], Vector2i(4, 3)).type, "tidy")
 
 
 func test_burnt_food_on_a_tool_is_scraped_by_whoever_works_it():
-	var b := _board({"burnt": [{"cell": Vector2i(1, 0), "kind": "patty", "duty": "grill"}]})
+	var b := _board({"burnt": [{"cell": Vector2i(1, 0), "kind": "patty", "duty": "stove"}]})
 	var t: Dictionary = b.tasks["scrap:1,0"]
-	assert_eq(t.duties, ["grill"])
-	assert_eq(HelperWork.steps(t, ["grill"]).map(func(s: Dictionary) -> String: return str(s.do)), ["pick", "bin"])
+	assert_eq(t.duties, ["stove"])
+	assert_eq(HelperWork.steps(t, ["stove"]).map(func(s: Dictionary) -> String: return str(s.do)), ["pick", "bin"])
 	assert_eq(HelperWork.TASK_KIND.scrap, "food")
 
 
@@ -1023,8 +1042,8 @@ func test_the_cleaning_trees_bring_their_line_s_duty():
 	assert_eq(Staff.clean_duty("spill_kit"), "spill_kit")
 	assert_eq(Staff.clean_duty("robot_dock"), "")
 	var room := Staff.room_duties([], ["flat_mop", "scourer", "grease_scraper", "spill_kit", "robot_dock"])
-	assert_eq(room.clean, ["mop", "sponge", "scraper", "spill_kit", "wash_up", "empty_bin"] as Array[String])
-	assert_eq(Staff.room_duties([], ["wringer_bucket"]).clean, ["mop", "wash_up", "empty_bin"] as Array[String])
+	assert_eq(room.clean, ["mop", "sponge", "scraper", "spill_kit"] as Array[String])
+	assert_eq(Staff.room_duties([], ["wringer_bucket"]).clean, ["mop"] as Array[String])
 
 
 func test_a_wipe_clears_what_the_tool_and_a_cleaner_allow():
@@ -1064,7 +1083,7 @@ func test_mistakes_are_never_on_purpose_and_chat_moves_nothing():
 
 func test_a_post_draws_applicants_only_after_the_day_it_went_up():
 	var s := Staff.new()
-	s.add_post("Cook", ["grill"], 0, 0, 5, 3)
+	s.add_post("Cook", ["stove"], 0, 0, 5, 3)
 	var keen := {"food": 1, "service": 1, "clean": 1}
 	var cands := [{"id": 1, "tolerance": keen, "rating": 3, "like": 1.0}]
 	for i in 40:
@@ -1085,3 +1104,23 @@ func test_a_marinated_box_is_the_plain_box_to_a_helper():
 	var f: Dictionary = b.tasks["fetch:1:0"]
 	assert_false(f.ready)
 	assert_eq(f.dest, Vector2i(1, 0), "to the board, as from a plain box")
+
+
+func test_which_duties_may_take_fetch_plates_bill_and_help_up():
+	var b := _board({
+		"stations": [{"id": "b", "cell": Vector2i(1, 0), "tool": "board"}],
+		"storage": [{"cell": Vector2i(0, 0), "kinds": ["cheese", "bun"]}],
+		"tickets": [{"id": 1, "cell": Vector2i(3, 0), "lacks": ["cheese", "bun"], "plated": false, "unplated": 2}],
+		"bills": [{"id": 4, "cell": Vector2i(8, 8)}],
+		"fallen": [{"id": 12, "cell": Vector2i(6, 6)}],
+	})
+	assert_true(b._allowed(b.tasks["plates:1"], ["stove"]), "plates: any cooking duty")
+	assert_false(b._allowed(b.tasks["plates:1"], ["till", "sink"]), "plates: not a server or cleaner")
+	assert_true(b._allowed(b.tasks["fetch:1:0"], ["board"]), "a fetch for the board: the board's duty")
+	assert_false(b._allowed(b.tasks["fetch:1:0"], ["stove"]), "...not another tool's")
+	assert_true(b._allowed(b.tasks["fetch:1:1"], ["stove"]), "a fetch with no tool to go to: any cook")
+	assert_false(b._allowed(b.tasks["fetch:1:1"], ["serve_tables"]))
+	assert_true(b._allowed(b.tasks["bill:4"], ["till"]))
+	assert_false(b._allowed(b.tasks["bill:4"], ["serve_tables", "take_orders"]))
+	assert_true(b._allowed(b.tasks["help_up:12"], ["stove"]), "help up is open to every hire")
+	assert_true(b._allowed(b.tasks["help_up:12"], []))
