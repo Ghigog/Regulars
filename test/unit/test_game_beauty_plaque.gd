@@ -9,6 +9,7 @@ func _jukebox() -> Station:
 
 
 func test_plaque_follows_placing_and_selling() -> void:
+	game.phase = Game.Phase.BUILD   # the plaque belongs to the night
 	game.hud.hints_ui.show_build()
 	var ui: HudBeauty = game.hud.beauty_ui
 	assert_true(ui.is_open())
@@ -27,6 +28,7 @@ func test_plaque_follows_placing_and_selling() -> void:
 
 
 func test_new_grade_stamps_and_hide_frees() -> void:
+	game.phase = Game.Phase.BUILD   # the plaque belongs to the night
 	game.hud.hints_ui.show_build()
 	var ui: HudBeauty = game.hud.beauty_ui
 	var made: Array[Station] = []

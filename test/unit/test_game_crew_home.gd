@@ -45,7 +45,7 @@ func test_a_washer_mid_wash_finishes_it_after_the_day_ends():
 		n += 1
 	assert_lt(n, 300, "the washer started washing")
 	_end()
-	assert_true(h.going_home)
+	assert_true(h.night_clean, "a cleaner stays after closing")
 	assert_false(h.task.is_empty(), "the wash is kept")
 	for i in 400:
 		game.step(0.1)
@@ -90,18 +90,67 @@ func test_a_food_task_is_dropped_at_nightfall():
 	assert_true(h.steps.is_empty(), "no steps left")
 
 
-func test_nobody_takes_a_task_at_night():
-	var h := _day_with(WASHER)
+func _gone(h: Helper, steps := 3000) -> bool:
+	for i in steps:
+		game.step(0.1)
+		if not game.crew.helpers.has(h):
+			return true
+	return false
+
+
+func test_a_mopper_stays_until_the_floor_is_clean_then_goes_home():
+	var h := _day_with(["mop"])
+	_desk()
+	_end()
+	assert_false(h.going_home, "a cleaner stays after closing")
+	var mess: FloorMess = game.floor_dirt.mess
+	mess.dirt[Vector2i(6, 6)] = 2
+	mess.dirt[Vector2i(5, 7)] = 1
+	var left_early := false
+	for i in 3000:
+		game.step(0.1)
+		if not game.crew.helpers.has(h):
+			break
+		if h.going_home and (mess.level(Vector2i(6, 6)) > 0 or mess.level(Vector2i(5, 7)) > 0):
+			left_early = true
+	assert_false(left_early, "no going home while dirt they can clean is left")
+	assert_eq(mess.level(Vector2i(6, 6)), 0)
+	assert_eq(mess.level(Vector2i(5, 7)), 0)
+	assert_false(game.crew.helpers.has(h), "then they went home")
+
+
+func test_a_washer_washes_and_empties_the_bin_before_going_home():
+	var h := _day_with(["wash_up", "empty_bin"])
 	var sink: Station = game.world.find_station("sink")
 	_rack(sink)
+	var bin: Station = game.world.find_station("bin")
 	_end()
-	sink.dirty = 4
+	sink.dirty = 3
+	sink.refresh()
+	bin.count = Crew.BIN_FULL
+	bin.refresh()
+	assert_true(_gone(h), "they went home")
+	assert_eq(sink.dirty, 0, "the sink is empty")
+	assert_eq(bin.count, 0, "the bin is empty")
+
+
+func test_a_server_leaves_at_once_and_takes_no_task_at_night():
+	var h := _day_with(["take_orders", "carry_trays"])
+	_end()
+	assert_true(h.going_home)
 	game.floor_dirt.mess.dirt[Vector2i(6, 6)] = 2
 	for i in 30:
 		game.step(0.1)
 		assert_true(h.task.is_empty(), "no task at night")
-	assert_eq(sink.dirty, 4)
 	assert_eq(game.floor_dirt.mess.level(Vector2i(6, 6)), 2)
+
+
+func test_a_cleaner_goes_home_when_nothing_is_left_their_duties_allow():
+	var h := _day_with(["empty_bin"])
+	_end()
+	game.floor_dirt.mess.dirt[Vector2i(6, 6)] = 2   # a mess, but no mop among their duties
+	assert_true(_gone(h, 1500), "they did not wait all night")
+	assert_eq(game.floor_dirt.mess.level(Vector2i(6, 6)), 2, "the floor is left")
 
 
 func test_a_free_helper_stops_at_the_desk_gets_the_bag_and_is_freed_at_the_exit():

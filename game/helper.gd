@@ -20,6 +20,7 @@ var resting := false         # on a break (or with nothing to do and nowhere to 
 var chatting := false
 var bubble: Node3D
 var going_home := false      # the day is over: they finish any cleaning, collect their things and leave
+var night_clean := false     # a cleaner still at work after closing: they stay until no cleaning they can do is left
 var home_stage := ""         # "", "collect" (at the desk), "out" (walking to the exit)
 var collect_left := 0.0      # seconds left at the desk collecting their things
 var desk := Vector2i(-999, -999)   # the desk they face while collecting
@@ -91,6 +92,9 @@ func arrived() -> bool:
 func walk(delta: float) -> void:
 	var input := Vector2.ZERO
 	var target := Vector3.INF
+	if not path.is_empty() and game.grid.chef_blocked(path[0]) and path[0] != cell():
+		# The way ahead was shut (a piece placed, a counter moved): find another from here.
+		path = game.grid.find_path(cell(), stand)
 	if not path.is_empty():
 		target = Grid.center(path[0])
 	elif stand.x > -999 and not arrived():
