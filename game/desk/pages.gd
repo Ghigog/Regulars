@@ -157,6 +157,8 @@ func _post_page() -> void:
 		screen._line.max_length = Staff.MAX_POST_NAME
 		screen._line.custom_minimum_size = Vector2(380, 0)
 		screen._line.add_theme_font_size_override("font_size", 24)
+		screen._line.text_changed.connect(func(t: String) -> void: screen._draft.name = t)
+		screen._line.focus_exited.connect(screen.posting._name_left)
 		screen._line.text_submitted.connect(func(_t: String) -> void: screen.posting._finish_name())
 		name_row.add_child(screen._line)
 		screen.posting._focus_line.call_deferred()
