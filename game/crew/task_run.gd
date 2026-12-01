@@ -6,6 +6,8 @@ extends RefCounted
 var crew: Crew
 
 
+const DISH_GRACE := 3.0   # seconds a plate may be off every station before the walk to it is given up
+
 func _init(crew_: Crew) -> void:
 	crew = crew_
 
@@ -21,6 +23,13 @@ func _run(h: Helper, delta: float) -> void:
 			return
 		s = h.steps[0]   # an assemble step has become its parts
 	if h.work_left < 0.0:
+		if s.do == "pick_dish":
+			var seen := _follow_dish(h, s, delta)
+			if seen == "fail":
+				crew._fail(h)
+				return
+			if seen == "wait":
+				return
 		if not h.arrived():
 			if h.path.is_empty() and h.cell() != h.stand and not h.go_to(h.stand):
 				crew._fail(h)
@@ -57,8 +66,43 @@ func _run(h: Helper, delta: float) -> void:
 		crew._complete(h)
 
 
+## While a helper is on their way to a plate: it may have been moved to another station
+## (go there instead), be in a chef's hands (stand and wait) or be gone (give up after a
+## short grace). "" to carry on, "wait", or "fail".
+func _follow_dish(h: Helper, s: Dictionary, delta: float) -> String:
+	if not s.has("dish"):
+		return ""
+	var dish: Dish = s.dish
+	var here: Station = crew.game.world.station_at(s.at)
+	if here != null and here.item == "dish" and here.dish == dish:
+		s.gone = 0.0
+		return ""
+	for st: Station in crew.game.stations.values():
+		if st.item == "dish" and st.dish == dish:
+			s.gone = 0.0
+			s.at = st.cell
+			var stand: Variant = _stand_for(h, s)
+			return "" if stand != null and h.go_to(stand) else "fail"
+	for chef: Player in crew.game.chefs:
+		if chef.dishes.has(dish):
+			s.gone = 0.0
+			h.path.clear()
+			h.stand = h.cell()
+			return "wait"
+	s.gone = float(s.get("gone", 0.0)) + delta
+	if s.gone > DISH_GRACE:
+		return "fail"
+	h.path.clear()
+	h.stand = h.cell()
+	return "wait"
+
+
 ## A step begins: work out where it happens and set off. False when it cannot.
 func _start(h: Helper, s: Dictionary) -> bool:
+	if s.do == "pick_dish":
+		var from: Station = crew.game.world.station_at(s.at)
+		if from != null and from.item == "dish" and from.dish != null:
+			s.dish = from.dish
 	match str(s.do):
 		"deliver":
 			var st: Station = crew.task_end._dish_needing(int(s.ticket), str(Tray.parse(h.held).get("id", ""))) \
