@@ -529,9 +529,11 @@ Win by earning five stars from the critic, then choose to stop (Play again) or k
     satisfaction; after two refused counters they take the last offer (satisfaction 0.5
     or more) or walk.
   - *Pay and satisfaction (10.4).* Ask = $5 x rating + each duty's weight (mop 4,
-    sponge 2, grill 4, board 2 ...). Wages are paid at the end of the night in hiring
-    order while the money lasts, days off included, as a STAFF line on the restock note
-    and the receipt. An unpaid wage is not owed later: they lose 0.4 satisfaction
+    sponge 2, grill 4, board 2 ...). Wages are paid as the door opens, days off
+    included, as a STAFF line on the restock note and the receipt. When the money cannot
+    cover every wage, the owner is asked who goes unpaid (a card on Open up, pre-ticked
+    in hiring order, which is only the default); Open up works once the unticked wages
+    fit. An unpaid wage is not owed later: they lose 0.4 satisfaction
     instead. Satisfaction (0 to 1) closes 35% of the gap to its target each night: 0.6
     when paid what the duties are worth to them (a duty in a weak kind counts double),
     +0.05 a break, +0.1 a day off. In the day it drops with their own tolerances at work

@@ -437,7 +437,7 @@ func _apply_demo(demo: String) -> void:
 		_demo_hires()
 		game.ledger.money = 40
 		game.desk.pay_staff()
-	elif demo.begins_with("desk_"):   # PRD 10.3/10.4: desk_line, desk_post, desk_cvs, desk_haggle, desk_staff, desk_raise, desk_restock, desk_fire; shoot at 3
+	elif demo.begins_with("desk_"):   # PRD 10.3/10.4: desk_line, desk_post, desk_cvs, desk_haggle, desk_staff, desk_raise, desk_restock, desk_fire, desk_unpaid; shoot at 3
 		game.ledger.record_sale(Game.DEMO_BILL, 5)
 		game.arrivals.clear()
 		game.get_tree().create_timer(1.0).timeout.connect(_demo_desk.bind(demo))
@@ -844,12 +844,17 @@ func _demo_jobs() -> void:
 func _demo_desk(demo: String) -> void:
 	for c: Vector2i in [Vector2i(8, 6), Vector2i(9, 6)]:
 		game.world.add_station("desk", c)
-	if demo in ["desk_staff", "desk_raise", "desk_restock", "desk_fire"]:   # PRD 10.4: three hires, the week of days 6 to 10
+	if demo in ["desk_staff", "desk_raise", "desk_restock", "desk_fire", "desk_unpaid"]:   # PRD 10.4: three hires, the week of days 6 to 10
 		for c: Vector2i in [Vector2i(7, 6), Vector2i(6, 6)]:
 			game.world.add_station("desk", c)
 		_demo_hires()
 		game.ledger.day = 6   # a new week: everyone picks their days off as the build phase opens
 		game.session.open_build()
+		if demo == "desk_unpaid":   # T-177: money short by one wage, the "who goes unpaid" card open
+			game.ledger.money = game.menu_stock.night_cost() + game.staff.wages_due() - 1
+			game.hud.wages_ui.open()
+			game.get_tree().paused = false   # so the screenshot timer still runs
+			return
 		if demo == "desk_restock":
 			game.hud.menu_notes.open = true
 			game.player.position = Grid.center(Vector2i(1, 5))

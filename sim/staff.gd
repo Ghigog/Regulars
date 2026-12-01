@@ -443,7 +443,9 @@ func reasons(person: int) -> Array[String]:
 ## off are paid). Satisfaction moves toward its target; anyone unpaid takes `UNPAID_HIT`.
 ## `QUIT_NIGHTS` nights in a row at the bottom fifth and they quit. Returns
 ## {paid: coins, unpaid: [person], quit: [person]}.
-func end_night(cash: int) -> Dictionary:
+## With `unpaid_ids` (the owner's choice; empty means the hiring-order rule) exactly those hires go unpaid and the rest are paid.
+func end_night(cash: int, unpaid_ids: Array[int] = []) -> Dictionary:
+	var chosen := not unpaid_ids.is_empty()
 	var paid := 0
 	var unpaid: Array[int] = []
 	var quit: Array[int] = []
@@ -452,7 +454,7 @@ func end_night(cash: int) -> Dictionary:
 		e.satisfaction += (target(person) - e.satisfaction) * SAT_STEP
 		e.hits = {}   # a new day's wear
 		e.unpaid_last = false
-		if cash - paid >= e.wage:
+		if (not unpaid_ids.has(person)) if chosen else cash - paid >= e.wage:
 			paid += e.wage
 		else:
 			unpaid.append(person)
@@ -468,6 +470,19 @@ func end_night(cash: int) -> Dictionary:
 	for person in quit:
 		employees.erase(person)
 	return {"paid": paid, "unpaid": unpaid, "quit": quit}
+
+
+## Who the hiring-order rule would leave unpaid with `cash`: the card's first ticks.
+func default_unpaid(cash: int) -> Array[int]:
+	var out: Array[int] = []
+	var paid := 0
+	for person in employees.keys():
+		var w: int = employees[person].wage
+		if cash - paid >= w:
+			paid += w
+		else:
+			out.append(person)
+	return out
 
 
 func wages_due() -> int:

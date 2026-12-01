@@ -165,10 +165,10 @@ func staff_wages() -> int:
 ## The night ends as the door opens: wages are paid with the stock, a STAFF line on the
 ## receipt. A wage that cannot be paid is not owed later; that employee takes the hit
 ## instead. Satisfaction moves, and anyone at the bottom too long quits.
-func pay_staff() -> Dictionary:
+func pay_staff(unpaid_ids: Array[int] = []) -> Dictionary:
 	if game.staff.employees.is_empty():
 		return {}
-	var night := game.staff.end_night(game.ledger.money)
+	var night := game.staff.end_night(game.ledger.money, unpaid_ids)
 	game.ledger.pay_staff(int(night.paid), (night.unpaid as Array).size())
 	var words: Array[String] = []
 	for p: int in night.unpaid:
