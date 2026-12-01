@@ -44,7 +44,7 @@ func test_new_grade_stamps_and_hide_frees() -> void:
 	ui.refresh()
 	assert_true(ui._stamp.visible, "the grade stamp presses on")
 	assert_eq(game.audio.last_sfx, "ding")
-	assert_eq(ui._mult.text, "Prices x%s" % str(Beauty.mult_for(game.decor.beauty_points())))
+	assert_eq(ui._mult.text, "Prices x%s" % Beauty.mult_text(Beauty.mult_for(game.decor.beauty_points())))
 	for st in made:
 		game.stations.erase(st.cell)
 		st.free()
