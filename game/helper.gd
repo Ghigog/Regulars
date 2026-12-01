@@ -20,6 +20,7 @@ var resting := false         # on a break (or with nothing to do and nowhere to 
 var chatting := false
 var bubble: Node3D
 var going_home := false      # the day is over: they finish any cleaning, collect their things and leave
+var night_clean := false     # a cleaner still at work after closing: they stay until no cleaning they can do is left
 var home_stage := ""         # "", "collect" (at the desk), "out" (walking to the exit)
 var collect_left := 0.0      # seconds left at the desk collecting their things
 var desk := Vector2i(-999, -999)   # the desk they face while collecting
