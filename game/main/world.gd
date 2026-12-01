@@ -285,10 +285,11 @@ func _onto_counter(top: Station, cell: Vector2i, facing: int) -> void:
 		var till := under.get_node_or_null("till")
 		if till:
 			till.reparent(top, false)
+		top.base_facing = under.facing
 		top.set_base(under.base, under.pass_look)
 		top.stacked = under.stacked
 		under.queue_free()
-	top.place_at(cell, facing)
+	top.place_at(cell, facing)   # turns the tool only; the counter keeps base_facing
 	_register(top)
 	game.kitchen.give_stock(cell, held)
 	_show_boxes(cell)
@@ -300,7 +301,7 @@ func _off_counter(top: Station) -> void:
 	_unregister(top)
 	var under := Station.new()
 	game.add_child(under)
-	under.setup("counter", top.cell, 1, top.facing, top.base, top.pass_look)
+	under.setup("counter", top.cell, 1, top.base_facing, top.base, top.pass_look)
 	under.stacked = top.stacked
 	var till := top.get_node_or_null("till")
 	if till:

@@ -544,9 +544,12 @@ func _update_ghost(ch: Player = null) -> void:
 				BuildStations.wall_piece(ch.ghost, hn)
 			elif ch.hand.get("node") is Station:
 				var hs: Station = ch.hand.node
-				if Kitchen.fit_of(hs.node) == "top" and not Kitchen.grows_from_counter(hs.node):
-					ch.ghost.set_meta("bare", true)   # a carried tool is just the tool, not a counter under it
-				BuildStations.station(ch.ghost, hs.type, hs.tier, hs.base if hs.type == "counter" or hs.type == "shelf" or Kitchen.grows_from_counter(hs.node) else "", hs.pass_look, hs.node)
+				if hs.stands_on_counter():
+					# a carried tool is just the tool: no counter body, front or marks, whatever it stood on
+					ch.ghost.set_meta("bare", true)
+					BuildStations.station(ch.ghost, hs.type, hs.tier, "", false, hs.node)
+				else:
+					BuildStations.station(ch.ghost, hs.type, hs.tier, hs.base if hs.type == "counter" or hs.type == "shelf" or Kitchen.grows_from_counter(hs.node) else "", hs.pass_look, hs.node)
 			else:
 				if Kitchen.is_top(str(ch.hand.id)) and not Catalog.is_box(ch.hand.id):
 					ch.ghost.set_meta("bare", true)
