@@ -88,7 +88,7 @@ func refresh() -> void:
 	_points.text = "%d / %d" % [pts, nxt] if nxt >= 0 else "%d" % pts
 	_fill = 1.0 if nxt < 0 else float(pts - int(g.floor)) / float(nxt - int(g.floor))
 	_bar.queue_redraw()
-	_mult.text = "Prices x%s" % String.num(Beauty.mult_for(pts), 2).trim_suffix("0").trim_suffix(".0").trim_suffix(".")
+	_mult.text = "Prices x%s" % Beauty.mult_text(Beauty.mult_for(pts))
 	if first:
 		return
 	_pop()

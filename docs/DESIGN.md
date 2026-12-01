@@ -1056,7 +1056,9 @@ Not built yet, except where marked; this is the agreed direction for future sess
 
 Tonight's menu price is `Menu.price_of(item, mult)`: the ingredients' worth times the level
 (cheap 0.8, fair 1.0, dear 1.25), rounded, then times the beauty multiplier (`Beauty.mult_for`
-of `game.decor.beauty_points()`), rounded to whole dollars, at least $1. `GameDay.start_day` fixes
+of `game.decor.beauty_points()`), rounded to whole dollars, at least $1. Plain and Pleasant both charge x1 (the starting
+room rates Pleasant, so opening prices are plain); the raise starts at Smart (x2.5), Grand x4.
+`GameDay.start_day` fixes
 `game.price_mult` / `game.price_grade` when the door opens; decor sold or added during service
 changes them only for the next day. The menu, the written bill, the guest's bill and the
 receipt ("Prices set at Smart (x2.5)") all read `game.price_mult`. The raise is never "pricey" to
