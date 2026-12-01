@@ -59,7 +59,7 @@ func _return_to_legal_cell(ch: Player) -> void:
 	ch.position = Grid.center(best)
 
 
-func start_day() -> void:
+func start_day(unpaid: Array[int] = []) -> void:
 	if game.phase == Game.Phase.CLOSED:
 		return
 	game.session.save_night()   # Continue comes back to this night as built, before the day changes anything
@@ -73,7 +73,7 @@ func start_day() -> void:
 	game.floor_dirt.mess.extractor = game.kitchen.has_extractor()
 	game.clean_kit.start_day()
 	game.floor_dirt.redraw()
-	game.desk.pay_staff()
+	game.desk.pay_staff(unpaid)
 	game.menu_board.refresh(game.menu_stock.tonight_menu())
 	var line := _roll_arrivals()
 	game.crew.start_day()   # staff at work today walk in as the door opens (PRD 10.6)
@@ -325,7 +325,10 @@ func use_door(ch: Player = null) -> bool:
 				game.hud.hints_ui.show_build()
 				return false
 			if game.coop._agree_at_door(ch):
-				start_day()
+				if game.menu_stock.night_cost() + game.desk.staff_wages() > game.ledger.money:
+					game.hud.wages_ui.open()   # not every wage fits: the owner chooses who goes without
+				else:
+					start_day()
 		"Close early":
 			if game.coop._agree_at_door(ch):
 				close_early()

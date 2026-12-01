@@ -208,6 +208,9 @@ func act(p: int, action: String, echo := false) -> void:
 	if game.hud.options_ui.pause_open():
 		game.hud.options_ui.pause.action(action, echo)
 		return
+	if game.hud.wages_ui.is_open():
+		game.hud.wages_ui.action(action, echo)
+		return
 	if game.hud.options_ui.title_open():
 		if action == "options":
 			game.hud.options_ui.toggle_options()

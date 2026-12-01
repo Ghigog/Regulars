@@ -217,6 +217,32 @@ func test_unpaid_wage_is_a_big_hit_not_a_debt():
 	assert_eq(s.end_night(1000).paid, e.wage, "nothing carried over")
 
 
+func test_default_unpaid_is_the_hiring_order_rule():
+	var s := _staff()
+	_hire(s, 1, ["grill"])
+	_hire(s, 2, ["grill"])
+	_hire(s, 3, ["grill"])
+	var w: int = s.employee(1).wage
+	assert_eq(s.default_unpaid(s.wages_due()), [] as Array[int])
+	assert_eq(s.default_unpaid(0), [1, 2, 3] as Array[int])
+	var cash: int = s.employee(1).wage + s.employee(2).wage
+	assert_eq(s.default_unpaid(cash), [3] as Array[int], "the last hired goes without")
+	assert_true(w > 0)
+
+
+func test_end_night_with_a_chosen_list_leaves_exactly_those_unpaid():
+	var s := _staff()
+	_hire(s, 1, ["grill"])
+	_hire(s, 2, ["grill"])
+	_hire(s, 3, ["grill"])
+	var cash: int = s.employee(2).wage + s.employee(3).wage
+	var r := s.end_night(cash, [1] as Array[int])
+	assert_eq(r.unpaid, [1] as Array[int])
+	assert_eq(r.paid, cash)
+	assert_true(s.employee(1).unpaid_last)
+	assert_false(s.employee(3).unpaid_last)
+
+
 func test_quit_after_three_nights_at_bottom():
 	var s := _staff()
 	_hire(s, 1, ["grill"])
