@@ -585,6 +585,11 @@ func _update_cursor(ch: Player = null) -> void:
 			p = menu_board.global_position + Vector3(0, 1.0, 0)
 		if not ch.hand.is_empty() and room_edit._hover_point(ch) != Vector3.INF:
 			p = room_edit._hover_point(ch) + Vector3(0, 2.9 if world.hand_layer(ch) == "high" else 2.0, 0)
+		elif phase == Phase.BUILD and action in Cleaning.NIGHT_ACTIONS.values() and room_edit.clean_target(ch) != null:
+			var front := room_edit.clean_target(ch)   # a messy piece in front: the bubble and brackets sit on it
+			ch.cursor.visible = true
+			ch.cursor.position = front.position + Vector3(0, 0.9, 0)
+			p = front.position + Vector3(0, 1.6, 0)
 		elif action == "Pick up":
 			var piece := room_edit._piece_in_front(ch)
 			p = piece + Vector3(0, 2.0, 0)
