@@ -1,25 +1,26 @@
-"""Writes the "Regulars" motif sketches as MIDI files into docs/music/.
+"""Writes the "Regulars" hooks as melody-only MIDI files into docs/music/.
 
 Run: python3 tools/make_motifs.py
 
-One file per moment (title, day, night, closed) plus the stingers, each a type-1
-MIDI file with one named track per part and General MIDI instruments, ready to drop
-into a DAW. The motif and its versions are described in docs/AUDIO_GUIDE.md under
-"The motif". Swung parts are written swung (2:1); straight ones are marked.
+One single-track file per moment, phrased to be played over a backing track:
+accents, staccato and tenuto, grace notes, a little human looseness in time and
+velocity, and repeats that vary. The hook and its versions are described in
+docs/AUDIO_GUIDE.md under "The motif".
 """
-import os, struct
+import os, random, struct
 
 PPQ = 480
 OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "music")
+random.seed(7)
 
 NOTE = {"C": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4, "F": 5, "F#": 6,
-        "Gb": 6, "G": 7, "G#": 8, "Ab": 8, "A": 9, "A#": 10, "Bb": 10, "B": 11}
+        "G": 7, "G#": 8, "Ab": 8, "A": 9, "A#": 10, "Bb": 10, "B": 11}
+# How much of its written length a note sounds.
+ART = {"s": 0.42, "t": 0.97, "l": 1.04, "": 0.85}
 
 
-def n(name):
-    """'C#5' -> MIDI number (C4 = 60)."""
-    pitch, octave = name[:-1], int(name[-1])
-    return 12 * (octave + 1) + NOTE[pitch]
+def midi(name):
+    return 12 * (int(name[-1]) + 1) + NOTE[name[:-1]]
 
 
 def vlq(v):
@@ -31,262 +32,146 @@ def vlq(v):
     return bytes(reversed(out))
 
 
-class Song:
-    def __init__(self, bpm, beats=4, swing=True):
-        self.bpm, self.beats, self.swing = bpm, beats, swing
-        self.tracks = []   # (name, channel, program, [(tick, dur, note, vel)])
-
-    def track(self, name, channel, program):
-        notes = []
-        self.tracks.append((name, channel, program, notes))
-        return notes
+class Hook:
+    def __init__(self, name, bpm, beats=4, swing=True, program=0):
+        self.name, self.beats, self.swing, self.program = name, beats, swing, program
+        self.tempos = [(0, bpm)]
+        self.notes = []   # (start tick, length ticks, note, velocity)
 
     def at(self, bar, beat):
-        """Tick of a bar (from 1) and beat (from 1; .5 is the "and", swung if the song swings)."""
         whole = int(beat)
         frac = beat - whole
         if self.swing and abs(frac - 0.5) < 1e-6:
             frac = 2 / 3
         return int(round(((bar - 1) * self.beats + whole - 1 + frac) * PPQ))
 
-    def put(self, notes, bar, beat, length, names, vel=80, straight_len=False):
-        """Adds a note or chord. length is in beats; the end is swung like a start."""
-        if isinstance(names, str):
-            names = names.split()
-        start = self.at(bar, beat)
-        end_beat = beat + length
-        end_bar = bar + int((end_beat - 1) // self.beats)
-        end_beat = (end_beat - 1) % self.beats + 1
-        end = self.at(end_bar, end_beat)
-        dur = max(30, int((end - start) * 0.92))
-        for nm in names:
-            notes.append((start, dur, n(nm) if isinstance(nm, str) else nm, vel))
+    def tempo(self, bar, bpm):
+        self.tempos.append((self.at(bar, 1), bpm))
+
+    def play(self, bar, phrase):
+        """phrase: (beat, length in beats, note, velocity, articulation) tuples.
+        A note name starting with '~' is a grace note just before the beat."""
+        for beat, length, name, vel, art in phrase:
+            start = self.at(bar, beat)
+            if name.startswith("~"):
+                self.notes.append((start - 45, 40, midi(name[1:]), vel))
+                continue
+            eb = beat + length
+            end = self.at(bar + int((eb - 1) // self.beats), (eb - 1) % self.beats + 1)
+            jitter = random.randint(-8, 8) if beat != 1 else random.randint(-3, 3)
+            dur = max(40, int((end - start) * ART[art]))
+            v = max(20, min(127, vel + random.randint(-4, 4)))
+            self.notes.append((max(0, start + jitter), dur, midi(name), v))
 
     def save(self, filename):
         os.makedirs(OUT, exist_ok=True)
-        chunks = []
-        tempo = 60_000_000 // self.bpm
-        meta = (b"\x00\xff\x51\x03" + tempo.to_bytes(3, "big")
-                + b"\x00\xff\x58\x04" + bytes([self.beats, 2, 24, 8])
-                + b"\x00\xff\x59\x02\x00\x00"   # C major
-                + b"\x00\xff\x2f\x00")
-        chunks.append(meta)
-        for name, ch, prog, notes in self.tracks:
-            ev = []
-            for t, d, note, vel in notes:
-                ev.append((t, 1, bytes([0x90 | ch, note, vel])))
-                ev.append((t + d, 0, bytes([0x80 | ch, note, 0])))
-            ev.sort(key=lambda e: (e[0], e[1]))
-            data = b"\x00\xff\x03" + vlq(len(name)) + name.encode()
-            data += b"\x00" + bytes([0xC0 | ch, prog])
-            last = 0
-            for t, _, msg in ev:
-                data += vlq(t - last) + msg
-                last = t
-            data += b"\x00\xff\x2f\x00"
-            chunks.append(data)
+        ev = [(t, 0, b"\xff\x51\x03" + (60_000_000 // bpm).to_bytes(3, "big")) for t, bpm in self.tempos]
+        ev.append((0, 0, b"\xff\x58\x04" + bytes([self.beats, 2, 24, 8])))
+        ev.append((0, 0, b"\xff\x03" + vlq(len(self.name)) + self.name.encode()))
+        ev.append((0, 0, bytes([0xC0, self.program])))
+        for t, d, n, v in self.notes:
+            ev.append((t, 2, bytes([0x90, n, v])))
+            ev.append((t + d, 1, bytes([0x80, n, 0])))
+        ev.sort(key=lambda e: (e[0], e[1]))
+        data, last = b"", 0
+        for t, _, msg in ev:
+            data += vlq(t - last) + msg
+            last = t
+        data += b"\x00\xff\x2f\x00"
         with open(os.path.join(OUT, filename), "wb") as f:
-            f.write(b"MThd" + struct.pack(">IHHH", 6, 1, len(chunks), PPQ))
-            for c in chunks:
-                f.write(b"MTrk" + struct.pack(">I", len(c)) + c)
+            f.write(b"MThd" + struct.pack(">IHHH", 6, 0, 1, PPQ))
+            f.write(b"MTrk" + struct.pack(">I", len(data)) + data)
 
 
-# GM programs and drum notes
-CLARINET, MARIMBA, PIANO, BASS, MUTED_TPT, CELESTA, GLOCK, MUSIC_BOX = 71, 12, 0, 32, 59, 8, 9, 10
-TROMBONE, ACCORDION = 57, 21
-DRUMS = 9
-WB_HI, WB_LO, PEDAL_HAT, BRUSH, RIDE = 76, 77, 44, 40, 51
-
-# The A section: (chord, call, answer). A call is the bell cell then the name.
-CHORDS = ["C6", "A7", "Dm7", "G7", "C6", "A7", "Dm7 G7", "C6"]
-VOICING = {"C6": "E3 G3 A3 C4", "A7": "G3 C#4 E4", "Dm7": "F3 A3 C4", "G7": "F3 B3 D4"}
-WALK = [["C2", "E2", "G2", "G#2"], ["A2", "G2", "E2", "C#2"], ["D2", "F2", "A2", "G#2"],
-        ["G2", "F2", "D2", "B1"], ["C2", "E2", "G2", "G#2"], ["A2", "G2", "E2", "C#2"],
-        ["D2", "F2", "G2", "B1"], ["C2", "G2", "A2", "B2"]]
-# The diatonic sixth below each melody note, for the title's second voice.
-SIXTH_BELOW = {"E5": "G4", "D5": "F4", "C5": "E4", "A4": "C4", "F5": "A4", "B4": "D4",
-               "G4": "B3", "G5": "B4"}
+# The hook: the bell (G G), the name (E D C, the C pushed ahead of the beat), the
+# smile (A, the 6th), then the wink: a jump of a tenth to a high C, the same C as
+# the stove's ding, so a patty coming off the heat answers the tune.
+BELL = [(4, 0.5, "G4", 80, "s"), (4.5, 0.5, "G4", 72, "s")]
 
 
-def a_section(s, start, calls, answers, comp, bass, drums, plain=False, second=None):
-    """Writes the 8-bar A section from bar `start`. The pickup goes on the bar before."""
-    def call(notes, bar, pick, name, vel=88):
-        p = pick
-        s.put(notes, bar - 1, 4, 0.5, p, vel - 10)
-        s.put(notes, bar - 1, 4.5, 0.5, p, vel - 14)
-        if second is not None:
-            s.put(second, bar - 1, 4, 0.5, SIXTH_BELOW[p], vel - 22)
-            s.put(second, bar - 1, 4.5, 0.5, SIXTH_BELOW[p], vel - 26)
-        top, mid, low, tail = name
-        if plain:   # straight quarters, as a child picks it out
-            rhythm = [(1, 1, top), (2, 1, mid), (3, 1, low), (4, 1, tail)]
-        else:       # the hook: C anticipated on the "and" of 2
-            rhythm = [(1, 1, top), (2, 0.5, mid), (2.5, 1.5, low), (4, 0.75, tail)]
-        for beat, ln, nm in rhythm:
-            s.put(notes, bar, beat, ln, nm, vel + (8 if beat == 1 else 0))
-            if second is not None:
-                s.put(second, bar, beat, ln, SIXTH_BELOW[nm], vel - 20)
-
-    if calls is not None:
-        call(calls, start, "G4", ("E5", "D5", "C5", "A4"))
-        call(calls, start + 2, "A4", ("F5", "E5", "D5", "B4"))
-        call(calls, start + 4, "G4", ("E5", "D5", "C5", "A4"))
-        # bar 7: landing, straight quarters
-        for i, nm in enumerate(("F5", "E5", "D5", "B4")):
-            s.put(calls, start + 6, 1 + i, 1, nm, 84)
-            if second is not None:
-                s.put(second, start + 6, 1 + i, 1, SIXTH_BELOW[nm], 64)
-        s.put(calls, start + 7, 1, 3, "C5", 86)
-        if second is not None:
-            s.put(second, start + 7, 1, 3, "E4", 66)
-    if answers is not None:   # the kitchen answers the guest
-        for bar, ns in ((1, ["C#5", "D5", "E5"]), (3, ["B4", "C5", "D5"]), (5, ["C#5", "D5", "E5"])):
-            for i, nm in enumerate(ns):
-                s.put(answers, start + bar, 2.5 + 0.5 * i, 0.5, nm, 74 + 4 * i)
-        s.put(answers, start + 5, 4, 1, "G5", 86)          # bar 6 reaches up
-        s.put(answers, start + 7, 4, 0.5, "G5", 70)        # bar 8: the bell, which loops
-        s.put(answers, start + 7, 4.5, 0.5, "G5", 66)
-    for i, chord in enumerate(CHORDS):
-        bar = start + i
-        parts = chord.split()
-        if comp is not None:
-            if len(parts) == 1:   # Charleston: beat 1 and the "and" of 2
-                s.put(comp, bar, 1, 1.5, VOICING[parts[0]], 58)
-                s.put(comp, bar, 2.5, 0.5, VOICING[parts[0]], 52)
-            else:
-                s.put(comp, bar, 1, 1.5, VOICING[parts[0]], 58)
-                s.put(comp, bar, 3, 1.5, VOICING[parts[1]], 58)
-        if bass is not None:
-            for b, nm in enumerate(WALK[i]):
-                s.put(bass, bar, 1 + b, 1, nm, 78 if b == 0 else 68)
-        if drums is not None:
-            s.put(drums, bar, 4, 0.25, [WB_HI], 70)       # tok-tok: the bell cell's rhythm
-            s.put(drums, bar, 4.5, 0.25, [WB_HI], 62)
-            for beat in (2, 4):
-                s.put(drums, bar, beat, 0.25, [PEDAL_HAT], 50)
-            for beat in (1, 2, 2.5, 3, 4, 4.5):
-                s.put(drums, bar, beat, 0.25, [BRUSH], 34 if beat % 1 else 42)
+def name_cell(top, mid, low, tail, vel=112, grace=None):
+    cell = [(1, 1, top, vel, "t"), (2, 0.5, mid, vel - 28, ""), (2.5, 1.5, low, vel - 14, "t"),
+            (4, 0.5, tail, vel - 30, "s")]
+    if grace:
+        cell.insert(0, (1, 0, "~" + grace, vel - 40, ""))
+    return cell
 
 
-# ---------------------------------------------------------------- day (service)
-day = Song(112)
-cl = day.track("Clarinet - guests' call (lunch layer)", 0, CLARINET)
-ma = day.track("Marimba - kitchen's answer (lunch layer)", 1, MARIMBA)
-pc = day.track("Piano comp (lunch layer)", 2, PIANO)
-ba = day.track("Upright bass (morning layer)", 3, BASS)
-dr = day.track("Brushes and woodblock tok-tok (morning layer)", DRUMS, 0)
-tp = day.track("Muted trumpet - name riff, 3 against 4 (rush layer)", 4, MUTED_TPT)
-tn = day.track("Woodblock clock on G (tension layer)", DRUMS, 0)
-# bar 1 is a lead-in (bass, brushes, the pickup); bars 2-9 loop.
-for b, nm in enumerate(["C2", "G1", "A1", "B1"]):
-    day.put(ba, 1, 1 + b, 1, nm, 70)
-day.put(dr, 1, 4, 0.25, [WB_HI], 70)
-day.put(dr, 1, 4.5, 0.25, [WB_HI], 62)
-a_section(day, 2, cl, ma, pc, ba, dr)
-cell = ["E4", "D4", "C4"]
-for i in range(8 * 8):   # straight eighths of E D C across eight bars
-    bar, eighth = 2 + i // 8, i % 8
-    day.put(tp, bar, 1 + eighth / 2, 0.5, cell[i % 3], 72 if i % 3 == 0 else 58)
-for bar in range(2, 10):
-    for e in range(8):
-        day.put(tn, bar, 1 + e / 2, 0.25, [WB_HI], 60 if e % 2 == 0 else 48)
-day.save("day_service.mid")
+# ---------------------------------------------------------------- the hook alone
+core = Hook("Regulars hook", 112, program=0)
+core.play(1, BELL)
+core.play(2, name_cell("E5", "D5", "C5", "A4"))
+core.play(3, [(1.5, 0.5, "C6", 108, "s")])
+core.save("hook_core.mid")
 
-# ---------------------------------------------------------------- title
-title = Song(100)
-door = title.track("Glockenspiel - the door bell", 0, GLOCK)
-toy = title.track("Toy piano (celesta) - plain statement", 1, CELESTA)
-up = title.track("Upright piano - answers, then comp", 2, PIANO)
-cl2 = title.track("Clarinet - pass 2", 3, CLARINET)
-six = title.track("Toy piano - a sixth below, pass 2", 4, CELESTA)
-ma2 = title.track("Marimba - answers, pass 2", 5, MARIMBA)
-ba2 = title.track("Upright bass", 6, BASS)
-dr2 = title.track("Brushes and woodblock", DRUMS, 0)
-title.put(door, 1, 4, 0.5, "G5", 80)
-title.put(door, 1, 4.5, 0.5, "G5", 72)
-# pass 1, bars 3-10: plain quarters; the swing written into the answers is gentle
-title.swing = False
-a_section(title, 3, toy, up, None, None, None, plain=True)
-for i, nm in enumerate(["C2", "A1", "D2", "G1", "C2", "A1", "D2", "C2"]):
-    if i >= 2:
-        title.put(ba2, 3 + i, 1, 2, nm, 68)
-        title.put(ba2, 3 + i, 3, 2, nm, 60)
-title.swing = True
-# pass 2, bars 11-18: the day version, clarinet with a toy piano a sixth below
-a_section(title, 11, cl2, ma2, up, ba2, dr2, second=six)
-# bars 19-20: the vamp, then the door again
-for bar, chords in ((19, ("C6", "A7")), (20, ("Dm7", "G7"))):
-    for half, ch in enumerate(chords):
-        title.put(up, bar, 1 + 2 * half, 1.5, VOICING[ch], 56)
-        title.put(ba2, bar, 1 + 2 * half, 2, {"C6": "C2", "A7": "A1", "Dm7": "D2", "G7": "G1"}[ch], 70)
-    title.put(dr2, bar, 4, 0.25, [WB_HI], 70)
-    title.put(dr2, bar, 4.5, 0.25, [WB_HI], 62)
-title.put(door, 20, 4, 0.5, "G5", 80)
-title.put(door, 20, 4.5, 0.5, "G5", 72)
-title.save("title.mid")
+# ---------------------------------------------------------------- day: swung, cheeky, call and wink
+# Over C6 | A7 | Dm7 | G7 | C6 | A7 | Dm7 G7 | C6. Bar 1 is the pickup; bars 2-9 loop.
+day = Hook("Day hook (clarinet)", 112, program=71)
+day.play(1, BELL)
+day.play(2, name_cell("E5", "D5", "C5", "A4"))
+day.play(3, [(1.5, 0.5, "C6", 108, "s"), (4, 0.5, "A4", 78, "s"), (4.5, 0.5, "A4", 72, "s")])
+day.play(4, name_cell("F5", "E5", "D5", "B4"))                 # the same shape a step up
+day.play(5, [(1.5, 0.5, "D6", 110, "s"), (4, 0.5, "G4", 80, "s"), (4.5, 0.5, "G4", 74, "s")])
+day.play(6, name_cell("E5", "D5", "C5", "A4", 116, grace="D#5"))  # back home, with a slide in
+day.play(7, [(1.5, 0.5, "C6", 110, "s"),                       # wink, then climb to the peak
+             (3, 0.5, "C5", 74, ""), (3.5, 0.5, "D5", 80, ""), (4, 0.5, "D#5", 88, ""), (4.5, 0.5, "E5", 94, "l")])
+day.play(8, [(1, 1.5, "G5", 120, "t"), (2.5, 0.5, "F5", 90, ""), (3, 0.5, "E5", 86, ""),
+             (3.5, 0.5, "D5", 84, ""), (4, 1, "B4", 92, "t")])
+day.play(9, [(1, 1.5, "C5", 102, "t"), (2.5, 0.5, "C6", 104, "s")] + BELL)   # the bell loops it
+day.save("hook_day.mid")
 
-# ---------------------------------------------------------------- night (receipt and build)
-night = Song(78, beats=3, swing=False)
-mel = night.track("Piano - melody", 0, PIANO)
-box = night.track("Music box - answers", 1, MUSIC_BOX)
-lh = night.track("Piano - left hand waltz", 2, PIANO)
-# bars 1-4: solo piano over a low C, room for the receipt's ticks
-for bar in range(1, 5):
-    night.put(lh, bar, 1, 3, "C2", 50)
-    night.put(lh, bar, 2, 2, "E3 B3 D4" if bar % 2 else "G3 B3 E4", 36)
-night.put(mel, 4, 3, 1, "G4", 56)   # one soft ring: the door is shut
-WALTZ = [("F2", "A3 C4 E4", "Fmaj7"), ("E2", "G3 B3 D4", "Em7"), ("D2", "F3 C4 E4", "Dm9"),
-         ("G2", "F3 C4 D4", "G7sus4"), ("F2", "A3 C4 E4", "Fmaj7"), ("E2", "G3 B3 D4", "Em7 > A7"),
-         ("F2", "Ab3 C4 D4", "Fm6"), ("C2", "E3 B3 D4", "Cmaj9")]
-MELODY = [[(1, 3, "E5")], [(1, 2, "D5"), (3, 1, "C5")], [(1, 3, "A4")], [],
-          [(1, 3, "E5")], [(1, 2, "D5"), (3, 1, "C5")], [(1, 3, "Ab4")], [(1, 3, "G4")]]
-for i in range(8):
-    bar = 5 + i
-    root, upper, name = WALTZ[i]
-    night.put(lh, bar, 1, 1, root, 58)
-    night.put(lh, bar, 2, 1, upper, 40)
-    night.put(lh, bar, 3, 1, upper if i != 5 else "G3 C#4 E4", 36)
-    for beat, ln, nm in MELODY[i]:
-        night.put(mel, bar, beat, ln, nm, 66)
-night.put(box, 8, 1, 1, "G5", 60)    # the closing chime as the answer
-night.put(box, 8, 2, 1, "E5", 56)
-night.put(box, 8, 3, 1, "C5", 52)
-night.put(box, 12, 2, 1, "D6", 50)
-night.put(box, 12, 3, 1, "C6", 46)
-night.save("night_closing_time.mid")
+# ---------------------------------------------------------------- title: straight and skipping
+# Dotted rhythms, walking to the café. Over an intro of Fmaj7 G7sus4, then the day's chords.
+title = Hook("Title hook (toy piano)", 96, swing=False, program=8)
+title.play(1, [(1, 0.5, "C5", 70, ""), (1.5, 0.5, "E5", 76, ""), (2, 0.5, "G5", 82, ""),
+               (2.5, 0.5, "A5", 88, ""), (3, 1, "C6", 108, "t"),
+               (4, 0.75, "G4", 84, "s"), (4.75, 0.25, "G4", 74, "s")])
 
-# ---------------------------------------------------------------- closed (game over)
-closed = Song(70)
-cl3 = closed.track("Clarinet - the motif in C minor", 0, CLARINET)
-pn3 = closed.track("Piano", 1, PIANO)
-tb3 = closed.track("Trombone - the sigh", 2, TROMBONE)
-ba3 = closed.track("Upright bass - the shrug", 3, BASS)
-dr3 = closed.track("Woodblock - one ring, nobody comes", DRUMS, 0)
-closed.put(cl3, 1, 4, 0.5, "G4", 70)
-closed.put(cl3, 1, 4.5, 0.5, "G4", 64)
-for beat, ln, nm in [(1, 1, "Eb5"), (2, 0.5, "D5"), (2.5, 1.5, "C5"), (4, 1, "Ab4")]:
-    closed.put(cl3, 2, beat, ln, nm, 74)
-closed.put(pn3, 2, 1, 4, "C3 Eb3 G3 A3", 46)          # Cm6
-closed.put(pn3, 3, 1, 4, "F2 Ab3 C4 D4", 42)          # Fm6
-for i, nm in enumerate(("Eb4", "D4", "C4")):          # the slide, played as legato steps
-    closed.put(tb3, 3, 1 + 0.5 * i, 0.5 if i < 2 else 2, nm, 64 - 6 * i)
-closed.put(ba3, 4, 3, 0.25, "C2", 72)                 # a beat of nothing, then the shrug
-closed.put(dr3, 4, 4, 0.25, [WB_LO], 64)
-closed.save("closed.mid")
 
-# ---------------------------------------------------------------- stingers (match assets/sfx)
-st = Song(112, swing=False)
-g = st.track("Stingers, one per two bars", 0, GLOCK)
-wb = st.track("Woodblock", DRUMS, 0)
-st.put(g, 1, 1, 0.5, "G5", 80); st.put(g, 1, 1.5, 0.5, "G5", 72)       # day: G G, then home
-st.put(g, 1, 2, 2, "C5 C6 E6", 84)
-for i, nm in enumerate(("E6", "D6", "C6")):                              # perfect: the name, then a lift
-    st.put(g, 3, 1 + 0.25 * i, 0.25, nm, 82)
-st.put(g, 3, 1.75, 1.5, "G6", 86)
-for beat, ln, nm in ((1, 1, "G5"), (2, 1.25, "E5"), (3.25, 0.5, "D5"), (3.75, 2, "C5")):
-    st.put(g, 5, beat, ln, nm, 70)                                       # close: the night motif
-st.put(wb, 7, 1, 0.25, [WB_HI], 80); st.put(wb, 7, 1.5, 0.5, [WB_LO], 76)  # fail: bonk-bonk
-st.put(g, 9, 1, 0.25, "C7", 70); st.put(g, 9, 1.25, 1, "G7", 76)          # coin
-st.save("stingers.mid")
+def skip(top, mid, low, tail, wink, vel=114):
+    return [(1, 0.75, top, vel, "t"), (1.75, 0.25, mid, vel - 30, ""), (2, 1, low, vel - 14, "t"),
+            (3, 0.5, tail, vel - 30, "s"), (4, 0.5, wink, vel - 4, "s")]
+
+
+title.play(2, skip("E5", "D5", "C5", "A4", "C6"))
+title.play(3, [(2, 0.25, "C#5", 70, ""), (2.25, 0.25, "D5", 74, ""), (2.5, 0.5, "E5", 82, ""),
+               (3, 0.5, "G5", 88, "s"), (4, 0.75, "A4", 84, "s"), (4.75, 0.25, "A4", 74, "s")])
+title.play(4, skip("F5", "E5", "D5", "B4", "D6"))
+title.play(5, [(2, 0.25, "B4", 70, ""), (2.25, 0.25, "C5", 74, ""), (2.5, 0.5, "D5", 82, ""),
+               (3, 0.5, "F5", 88, "s"), (4, 0.75, "G4", 86, "s"), (4.75, 0.25, "G4", 76, "s")])
+title.play(6, skip("E5", "D5", "C5", "A4", "C6", 118))
+title.play(7, [(2, 0.5, "C5", 76, ""), (2.5, 0.5, "D5", 82, ""), (3, 0.5, "D#5", 88, ""),
+               (3.5, 0.5, "E5", 94, ""), (4, 1, "G5", 112, "t")])
+title.play(8, [(1, 0.75, "F5", 104, ""), (1.75, 0.25, "E5", 80, ""), (2, 0.75, "D5", 96, ""),
+               (2.75, 0.25, "B4", 80, ""), (3, 1, "G5", 116, "t")])
+title.play(9, [(1, 2.5, "C6", 122, "t"), (4, 0.75, "G4", 80, "s"), (4.75, 0.25, "G4", 72, "s")])
+title.save("hook_title.mid")
+
+# ---------------------------------------------------------------- night: a lullaby waltz
+# Over Fmaj7 | Em7 | Dm9 | G7sus4 | Fmaj7 | Em7 A7 | Fm6 | Cmaj9. One bell, not two.
+night = Hook("Night hook (music box)", 80, beats=3, swing=False, program=10)
+night.play(1, [(3, 1, "G4", 54, "t")])
+night.play(2, [(1, 3, "E5", 72, "t")])                          # the major 7th: lamplight
+night.play(3, [(1, 2, "D5", 62, "t"), (3, 1, "C5", 58, "t")])
+night.play(4, [(1, 2, "A4", 58, "t"), (3, 1, "C6", 40, "s")])   # the wink, sleepy
+night.play(5, [(3, 1, "G4", 52, "t")])
+night.play(6, [(1, 1.5, "E5", 70, "t"), (2.5, 0.5, "F5", 58, ""), (3, 1, "E5", 62, "t")])
+night.play(7, [(1, 2, "D5", 60, "t"), (3, 1, "C5", 56, "t")])
+night.play(8, [(1, 2, "Ab4", 64, "t"), (3, 1, "G4", 50, "t")])  # the sigh: tired but content
+night.play(9, [(1, 2, "C5", 56, "t"), (3, 1, "C6", 34, "s")])
+night.tempo(8, 74)
+night.tempo(9, 66)
+night.save("hook_night.mid")
+
+# ---------------------------------------------------------------- closed: the hook in C minor
+closed = Hook("Closed hook (clarinet)", 70, program=71)
+closed.play(1, [(4, 0.5, "G4", 64, "s"), (4.5, 0.5, "G4", 56, "s")])
+closed.play(2, [(1, 1, "Eb5", 84, "t"), (2, 0.5, "D5", 64, ""), (2.5, 1.5, "C5", 72, "t"),
+                (4, 1, "Ab4", 66, "t")])
+closed.play(3, [(1.5, 0.5, "G3", 70, "s"),                      # the wink falls flat
+                (2.5, 0.5, "Eb4", 62, "l"), (3, 0.5, "D4", 58, "l"), (3.5, 0.5, "Db4", 54, "l"),
+                (4, 1, "C4", 50, "t")])
+closed.play(4, [(2.5, 0.5, "C6", 38, "s")])                     # and one tiny wink: we'll be back
+closed.save("hook_closed.mid")
 
 print("wrote", sorted(os.listdir(OUT)))

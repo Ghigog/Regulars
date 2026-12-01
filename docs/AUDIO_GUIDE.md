@@ -29,18 +29,23 @@ café band in the corner of the room. Not an orchestra, not chiptune.
 
 ## The motif
 
-"Hello Again", six notes in C major: **G4 G4 | E5 D5 C5 A4**.
+"Hello Again", in C major: **G4 G4 | E5 D5 C5 A4 | C6**.
 
 - **G G, the bell:** two short pickup notes, the shop bell jingling as the door opens.
   On its own it is a rhythm (*tok-tok* on beat 4 and its "and").
 - **E D C, the name:** "Reg-u-lars" sung mi-re-do, the shape of coming home.
 - **A, the smile:** it drops below home to the 6th, warm and unfinished ("see you
   tomorrow"), so it loops.
+- **C6, the wink:** a staccato jump of a tenth on the "and" of the next bar's beat 1.
+  It is the same C as the stove's `ding`, so a patty coming off the heat answers the tune.
+  The second call winks a step higher (D6). At night the wink is a sleepy music-box C6;
+  at game over it falls flat (a low G3), then comes back once, tiny.
 
 Day rhythm (swung): the pickup on 4 and 4&, E5 on 1, D5 on 2, C5 on the "and" of 2 held
-to 4, A4 on 4. Then a bar of rest, so the stove is heard. MIDI sketches of every version
-are in `docs/music/` (`tools/make_motifs.py` writes them; GM instruments, one track per
-part).
+to 4, A4 on 4, the wink on the next bar's 1&, then rest, so the stove is heard. The title
+plays it straight with dotted, skipping rhythms instead of swing. Melody-only MIDI of each
+version (core, title, day, night, closed), phrased to play over a backing track, is in
+`docs/music/` (`tools/make_motifs.py` writes them).
 
 | Moment | Version |
 |---|---|
