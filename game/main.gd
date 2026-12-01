@@ -529,6 +529,7 @@ func _update_camera(delta: float) -> void:
 	var k := 1.0 - exp(-2.5 * delta)
 	cam.size = lerpf(cam.size, _frame[3] if close else _frame[1], k)
 	cam.position = cam.position.lerp((_frame[2] if close else _frame[0]) + CAM_OFFSET, k)
+	audio.update_lens()
 
 
 func _update_cursor(ch: Player = null) -> void:
