@@ -216,14 +216,15 @@ func _carries(ready: Array) -> Array:
 		var tc: Vector2i = best.guest.table.cell
 		if not by_table.has(tc):
 			by_table[tc] = []
-		by_table[tc].append({"cell": st.cell, "wait": _wait_of(best.guest)})
+		by_table[tc].append({"cell": st.cell, "wait": _wait_of(best.guest), "dish": st.dish.get_instance_id()})
 	var out := []
 	for tc: Vector2i in by_table:
 		var list: Array = by_table[tc]
 		for i in range(0, list.size(), Player.HANDS):
 			var group: Array = list.slice(i, i + Player.HANDS)
 			var cells: Array = group.map(func(x: Dictionary) -> Vector2i: return x.cell)
-			var id := "+".join(cells.map(func(c: Vector2i) -> String: return "%d,%d" % [c.x, c.y]))
+			# The key follows the dishes, not their cells: moving a plate keeps the task (and who holds it).
+			var id := "+".join(group.map(func(x: Dictionary) -> String: return str(x.dish)))
 			out.append({"id": id, "cell": cells[0], "cells": cells, "table": tc, "wait": group[0].wait})
 	return out
 

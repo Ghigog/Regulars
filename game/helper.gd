@@ -91,6 +91,9 @@ func arrived() -> bool:
 func walk(delta: float) -> void:
 	var input := Vector2.ZERO
 	var target := Vector3.INF
+	if not path.is_empty() and game.grid.chef_blocked(path[0]) and path[0] != cell():
+		# The way ahead was shut (a piece placed, a counter moved): find another from here.
+		path = game.grid.find_path(cell(), stand)
 	if not path.is_empty():
 		target = Grid.center(path[0])
 	elif stand.x > -999 and not arrived():
