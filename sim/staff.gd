@@ -18,34 +18,35 @@ const KIND_WORDS := {"food": "Cooking", "service": "Serving", "clean": "Cleaning
 ## asking wage, before `DUTY_SHARE`). Heavier duties are worth more: mop over sponge,
 ## fryer over board. Others can be added with `register_duty`. All weights tunable.
 const DUTIES := {
-	# Cooking: one per prep tool kind, plus fetching and assembling.
-	"grill": {"kind": "food", "weight": 4.0},
+	# Cooking: one per tool line, keyed by the line's root (or specialist) node in
+	# `Kitchen.NODES`. A line covers its efficient steps: the hob covers the range.
+	"stove": {"kind": "food", "weight": 4.0},
+	"char_grill": {"kind": "food", "weight": 4.0},
 	"fryer": {"kind": "food", "weight": 4.0},
 	"pot": {"kind": "food", "weight": 3.0},
+	"steamer": {"kind": "food", "weight": 3.0},
 	"board": {"kind": "food", "weight": 2.0},
 	"slicer": {"kind": "food", "weight": 2.0},
-	"tap": {"kind": "food", "weight": 1.0},
-	# PRD 8.6's new jobs, one duty per tool.
 	"grater": {"kind": "food", "weight": 2.0},
 	"bread_knife": {"kind": "food", "weight": 2.0},
 	"juicer": {"kind": "food", "weight": 2.0},
 	"blender": {"kind": "food", "weight": 3.0},
-	"steamer": {"kind": "food", "weight": 3.0},
-	"fetch": {"kind": "food", "weight": 1.0},
-	"assemble": {"kind": "food", "weight": 2.0},
+	"fountain": {"kind": "food", "weight": 1.0},
+	"coffee_machine": {"kind": "food", "weight": 1.0},
+	"wine_barrel": {"kind": "food", "weight": 1.0},
+	"beer_tap": {"kind": "food", "weight": 1.0},
 	# Serving.
+	"till": {"kind": "service", "weight": 2.0},
 	"take_orders": {"kind": "service", "weight": 2.0},
-	"take_payment": {"kind": "service", "weight": 2.0},
-	"carry_trays": {"kind": "service", "weight": 3.0},
+	"serve_tables": {"kind": "service", "weight": 3.0},
 	"clear_tables": {"kind": "service", "weight": 2.0},
-	"help_up": {"kind": "service", "weight": 1.0},
 	# Cleaning: one per cleaning tool kind, plus the sink and the bin.
 	"mop": {"kind": "clean", "weight": 4.0},
 	"sponge": {"kind": "clean", "weight": 2.0},
 	"scraper": {"kind": "clean", "weight": 3.0},
 	"spill_kit": {"kind": "clean", "weight": 2.0},
-	"wash_up": {"kind": "clean", "weight": 3.0},
-	"empty_bin": {"kind": "clean", "weight": 1.0},
+	"sink": {"kind": "clean", "weight": 3.0},
+	"bin": {"kind": "clean", "weight": 1.0},
 }
 
 # ---------- Posts ----------
@@ -118,6 +119,11 @@ func _duty(id: String) -> Dictionary:
 	if extra_duties.has(id):
 		return extra_duties[id]
 	return DUTIES.get(id, {"kind": "", "weight": 0.0})
+
+
+## Whether a duty is a cooking one (a tool line in the kitchen).
+static func is_cooking(id: String) -> bool:
+	return DUTIES.has(id) and DUTIES[id].kind == "food"
 
 
 func duty_kind(id: String) -> String:
@@ -778,44 +784,41 @@ func tolerance(person: int, kind: String) -> float:
 
 # ---------- The desk's duty list (PRD 10.3) ----------
 
-## What each duty is called on the desk screen.
+## What each duty that is not a kitchen node is called on the desk screen; a cooking duty
+## takes its node's shop name (`Kitchen.NODES`).
 const DUTY_WORDS := {
-	"grill": "Grill", "fryer": "Fryer", "pot": "Stock pot", "board": "Chopping board",
-	"slicer": "Slicer", "tap": "Pour drinks",
-	"grater": "Grater", "bread_knife": "Bread knife", "juicer": "Juicer", "blender": "Blender", "steamer": "Steamer", "fetch": "Fetch ingredients", "assemble": "Plate up",
-	"take_orders": "Take orders", "take_payment": "Take payment", "carry_trays": "Carry plates to tables", "clear_tables": "Clear tables",
-	"help_up": "Help fallen people up", "mop": "Mop", "sponge": "Sponge", "scraper": "Scraper",
-	"spill_kit": "Spill kit", "wash_up": "Wash up", "empty_bin": "Empty the bin",
+	"till": "Till", "take_orders": "Take orders", "serve_tables": "Serve tables", "clear_tables": "Clear tables",
+	"mop": "Mop bucket", "sponge": "Sponge", "scraper": "Grease scraper", "spill_kit": "Spill kit",
+	"sink": "Sink", "bin": "Bin",
 }
-## A prep tool (as `Catalog.tool_of` names it) and its duty. Tools are listed by kind:
-## ticking the grill covers every stove.
-## Every job a tool does (`Kitchen.jobs_known`) has a duty here, 8.6's new ones included.
-const TOOL_DUTIES := {"grill": "grill", "fry": "fryer", "boil": "pot", "chop": "board", "slice": "slicer",
-	"pour": "tap", "grate": "grater", "saw": "bread_knife", "juice": "juicer", "blend": "blender", "steam": "steamer"}
 ## Cleaning duties: each clears floor dirt with its tool.
 const CLEAN_TOOLS: Array[String] = ["mop", "sponge", "scraper", "spill_kit"]
 ## A room piece that brings a cleaning duty (PRD 9.4: the bucket comes with a mop, the sponge
 ## is a hand tool). The robot sweeper works by itself and needs no one.
 const CLEAN_PIECES := {"mop_bucket": "mop", "mop": "mop", "sponge": "sponge", "scraper": "scraper",
 	"spill_kit": "spill_kit"}
-## Every tree node a cleaning home can be bought up to (PRD 9.5) brings its line's duty
-## too, through the tool it keeps (`clean_duty`): a flat mop's bucket is still the mop's.
+## Pieces that are their own duty, listed only while that piece is in the room.
+const PIECE_DUTIES: Array[String] = ["till", "bin", "sink"]
 ## Duties listed whatever is in the room.
-const FIXED_DUTIES := {"food": ["fetch", "assemble"], "service": ["take_orders", "take_payment", "carry_trays", "clear_tables", "help_up"],
-	"clean": ["wash_up", "empty_bin"]}
+const FIXED_DUTIES: Array[String] = ["take_orders", "serve_tables", "clear_tables"]
 const MAX_POST_NAME := 18
 const LIKE_AT_NEUTRAL := 0.5   # how much someone with no opinion yet likes the restaurant, for applying
 
 
-## The duties a post can hold tonight, by kind: one line per tool kind in the room (prep
-## tools as `Catalog.tool_of` names them, cleaning tools by piece id), then the fixed
-## tasks. {"food": [...], "service": [...], "clean": [...]}, each in `DUTIES` order.
-static func room_duties(tools: Array, pieces: Array) -> Dictionary:
+## The duties a post can hold tonight, by kind: one line per tool in the room (`nodes`, the
+## stations' kitchen nodes; a line shows when any node on it is there), the cleaning and
+## till/bin/sink pieces in the room (`pieces`, by type), then the fixed tasks.
+## {"food": [...], "service": [...], "clean": [...]}, each in `DUTIES` order.
+static func room_duties(nodes: Array, pieces: Array) -> Dictionary:
 	var have := {}
-	for t in tools:
-		if TOOL_DUTIES.has(t):
-			have[TOOL_DUTIES[t]] = true
+	for n in nodes:
+		var d := duty_of_tool(str(n))
+		if d != "":
+			have[d] = true
 	for p in pieces:
+		if PIECE_DUTIES.has(p):
+			have[p] = true
+			continue
 		var d := str(CLEAN_PIECES.get(p, clean_duty(Kitchen.tool_of(p) if Kitchen.has_node(p) else str(p))))
 		if d != "":
 			have[d] = true
@@ -823,7 +826,7 @@ static func room_duties(tools: Array, pieces: Array) -> Dictionary:
 	for k in KINDS:
 		var list: Array[String] = []
 		for id: String in DUTIES:
-			if DUTIES[id].kind == k and (have.has(id) or (FIXED_DUTIES[k] as Array).has(id)):
+			if DUTIES[id].kind == k and (have.has(id) or FIXED_DUTIES.has(id)):
 				list.append(id)
 		out[k] = list
 	return out
@@ -841,17 +844,15 @@ static func missing_duties(duties: Array, room: Dictionary) -> Array[String]:
 	return out
 
 
-## The duty for working a tool (a kitchen node): the duty of the job it does best, so a
-## stock pot is the pot's duty even at the grill, and a sharp knife is the board's.
+## The duty for working a tool (a kitchen node): its line's root, or the specialist node
+## it grew from, so a sharp knife is the board's and a two-hob range is the hob's. A
+## node that is no cooking tool has none.
 static func duty_of_tool(node: String) -> String:
 	if not Kitchen.has_node(node):
 		return ""
-	var jobs := Kitchen.jobs_of(node)
-	var best := ""
-	for job: String in jobs:
-		if best == "" or float(jobs[job]) > float(jobs[best]):
-			best = job
-	return str(TOOL_DUTIES.get(best, ""))
+	while Kitchen.step_of(node) == Kitchen.EFFICIENT:
+		node = Kitchen.parent_of(node)
+	return node if DUTIES.has(node) and DUTIES[node].kind == "food" else ""
 
 
 ## The cleaning duty a cleaning tool is used under (PRD 10.7): every mop on the bucket
@@ -870,7 +871,9 @@ static func clean_duty(tool: String) -> String:
 
 
 static func duty_word(id: String) -> String:
-	return str(DUTY_WORDS.get(id, id.capitalize()))
+	if DUTY_WORDS.has(id):
+		return DUTY_WORDS[id]
+	return str(Kitchen.NODES[id].name) if Kitchen.has_node(id) else id.capitalize()
 
 
 ## How much someone likes the restaurant, 0 to 1, from their affinity (-1 to 1).

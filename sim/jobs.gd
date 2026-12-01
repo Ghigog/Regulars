@@ -62,9 +62,13 @@ const BAD_BASE := 0.4          # bad chance for a one-star cook at a base tool
 
 ## The duties for each task type. Prep is the tool's (`Staff.duty_of_tool`), per station.
 const DUTIES := {
-	"fetch": ["fetch"], "assemble": ["assemble"], "plates": ["assemble"], "tidy": ["assemble"], "carry": ["carry_trays"], "order": ["take_orders"],
-	"bill": ["take_payment"], "clear": ["clear_tables"], "help_up": ["help_up"], "wash": ["wash_up"], "bin": ["empty_bin"],
+	"carry": ["serve_tables"], "order": ["take_orders"], "bill": ["till"], "clear": ["clear_tables"],
+	"wash": ["sink"], "bin": ["bin"],
 }
+## Tasks any cooking hire may take (a fetch with no tool to go to, plates, assembling, tidying,
+## a scrap with no tool of its own), and the one anyone may (a hand up for a fallen guest).
+const COOKING_TASKS: Array[String] = ["fetch", "assemble", "plates", "tidy", "scrap"]
+const OPEN_TASKS: Array[String] = ["help_up"]
 
 var tasks: Dictionary = {}         # key -> task
 var reserved: Dictionary = {}      # key -> helper (person id)
@@ -116,7 +120,8 @@ func rebuild(world: Dictionary) -> void:
 			_add("bin:%d,%d" % [b.cell.x, b.cell.y], "bin", b.cell, 0.0)
 	for b: Dictionary in world.get("burnt", []):
 		var task := _add("scrap:%d,%d" % [b.cell.x, b.cell.y], "scrap", b.cell, 0.0, {"kind": b.get("kind", "")})
-		task.duties = [b.duty] if str(b.get("duty", "")) != "" else ["fetch"]
+		if str(b.get("duty", "")) != "":
+			task.duties = [b.duty]
 	# A chef's claim lasts while its task does.
 	for key: String in chef_keys.keys():
 		if not tasks.has(key):
@@ -196,12 +201,16 @@ func _ingredient_tasks(world: Dictionary) -> void:
 				if _options(Pantry.tool_of(kind), kind).is_empty():
 					continue   # nothing to fry it on
 			var dest: Variant = t.cell
+			var line := ""   # a fetch goes to the line of the tool it delivers to; none: any cook
 			if job != "" and job != "none":
 				var st := _best_station(job, kind)
 				if st.is_empty():
 					continue   # no tool in the room can do it
 				dest = st.cell
+				line = st.duty
 			var fetch := {"ticket": t.id, "kind": kind, "source": src, "ready": from.ready, "job": job, "dest": dest}
+			if line != "":
+				fetch.duties = [line]
 			if make != "":
 				fetch.make = make
 			_add("fetch:%s:%d" % [str(t.id), i], "fetch", from.cell, wait, fetch)
@@ -377,6 +386,10 @@ func best_for(duties: Array, cell: Vector2i, person := -1) -> Dictionary:
 
 
 func _allowed(task: Dictionary, duties: Array) -> bool:
+	if OPEN_TASKS.has(task.type):
+		return true
+	if COOKING_TASKS.has(task.type) and task.duties.is_empty():
+		return duties.any(Staff.is_cooking)
 	for d in task.duties:
 		if duties.has(d):
 			return true

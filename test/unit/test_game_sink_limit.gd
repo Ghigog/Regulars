@@ -55,7 +55,7 @@ func test_a_helper_with_a_full_sink_puts_the_dishes_on_a_counter():
 	_to_build()
 	game.day.start_day()
 	game.arrivals.assign([{"time": 99999.0, "idx": 13}])
-	var h: Helper = game.crew.crew_demos.demo_hire(5, "Cook", ["fetch"], Vector2i(5, 3))
+	var h: Helper = game.crew.crew_demos.demo_hire(5, "Cook", ["stove"], Vector2i(5, 3))
 	var sink: Station = game.world.find_station("sink")
 	sink.dirty = Station.SINK_HOLDS
 	var ds: Array = [Dish.make(Dish.PLATE, true), Dish.make(Dish.PLATE, true)]
@@ -70,7 +70,7 @@ func test_a_helper_arriving_at_a_filling_sink_keeps_the_rest():
 	_to_build()
 	game.day.start_day()
 	game.arrivals.assign([{"time": 99999.0, "idx": 13}])
-	var h: Helper = game.crew.crew_demos.demo_hire(5, "Cook", ["fetch"], Vector2i(5, 3))
+	var h: Helper = game.crew.crew_demos.demo_hire(5, "Cook", ["stove"], Vector2i(5, 3))
 	var sink: Station = game.world.find_station("sink")
 	sink.dirty = 9
 	var ds: Array = [Dish.make(Dish.PLATE, true), Dish.make(Dish.PLATE, true)]

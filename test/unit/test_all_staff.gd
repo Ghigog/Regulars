@@ -215,7 +215,7 @@ func test_the_crew_covers_every_duty_the_room_gives():
 		for k: String in room:
 			offered.append_array(room[k])
 		var held := []
-		for row: Array in CrewDemos.STAFF_CREW:
+		for row: Array in CrewDemos.staff_crew(theme):
 			held.append_array(row[2])
 			assert_eq(Staff.missing_duties(row[2], room), [] as Array[String], "%s: %s has every tool" % [theme, row[1]])
 		for d: String in offered:

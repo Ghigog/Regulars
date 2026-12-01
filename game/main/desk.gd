@@ -26,12 +26,17 @@ func desk_in_front(ch: Player = null) -> Station:
 
 ## The duties a post can hold tonight, by kind, read from the room (`Staff.room_duties`).
 func room_duties() -> Dictionary:
+	var nodes := []
 	var pieces := []
 	for st: Station in game.stations.values() + game.highs.values():   # a shelf's tool is kept high (PRD 9.4)
+		if st.node != "":
+			nodes.append(st.node)
 		pieces.append(st.type)
 		if st.kit_tool != "":
 			pieces.append(st.kit_tool)
-	return Staff.room_duties(game.menu_stock.kitchen_tools(), pieces)
+	if game.paying.till_station() != null:
+		pieces.append("till")
+	return Staff.room_duties(nodes, pieces)
 
 
 ## The desk screen, at night only, from either chef. Everything about staff is done here.

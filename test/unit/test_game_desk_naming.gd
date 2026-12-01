@@ -28,16 +28,16 @@ func _type(text: String) -> void:
 func test_duty_press_keeps_name_and_toggles():
 	_open_new_post()
 	_type("Grill Cook")
-	desk.posting._toggle_duty("grill")
+	desk.posting._toggle_duty("stove")
 	assert_eq(desk._naming, "")
 	assert_eq(desk._draft.name, "Grill Cook")
-	assert_true((desk._draft.duties as Array).has("grill"))
+	assert_true((desk._draft.duties as Array).has("stove"))
 
 
 func test_put_up_uses_typed_name():
 	_open_new_post()
 	_type("Grill Cook")
-	desk.posting._toggle_duty("grill")
+	desk.posting._toggle_duty("stove")
 	_open_again_and_type_put_up()
 
 
@@ -51,7 +51,7 @@ func _open_again_and_type_put_up() -> void:
 
 func test_put_up_while_field_open_keeps_name():
 	_open_new_post()
-	desk._draft.duties.append("grill")
+	desk._draft.duties.append("stove")
 	_type("Line Cook")
 	desk.posting._put_up()
 	var names := []
@@ -75,7 +75,7 @@ func test_focus_loss_commits_and_reopens_with_text():
 
 func test_empty_name_posts_as_helper():
 	_open_new_post()
-	desk._draft.duties.append("grill")
+	desk._draft.duties.append("stove")
 	desk.posting._put_up()
 	var names := []
 	for id in game.staff.posts:

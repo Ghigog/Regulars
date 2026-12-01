@@ -257,7 +257,7 @@ func test_a_post_put_up_tonight_has_no_applicants_after_continue():
 	for p in game.town.people:
 		p.affinity = 0.5
 	game.world.add_station("desk", Vector2i(8, 6))
-	game.desk.desk_post("Grill cook", ["grill"], 0, 0)
+	game.desk.desk_post("Grill cook", ["stove"], 0, 0)
 	var data := SaveGame.capture(game)
 	var other = load("res://game/main.tscn").instantiate()
 	other._resume_data = data

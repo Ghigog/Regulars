@@ -212,10 +212,11 @@ func test_no_desk_no_desk_screen():
 func test_post_duties_come_from_the_room():
 	_night()
 	var room: Dictionary = game.desk.room_duties()
-	assert_true((room.food as Array).has("grill"), "the test kitchen has stoves")
-	assert_true((room.food as Array).has("fryer"), "a hob fries at base (PRD 8.3)")
+	assert_true((room.food as Array).has("stove"), "the test kitchen has stoves")
+	assert_false((room.food as Array).has("fryer"), "a hob is one line: no fryer in the room")
+	assert_false((room.food as Array).has("fetch"), "no fetch row")
 	assert_false((room.food as Array).has("board"), "nothing in the room chops")
-	assert_true((room.clean as Array).has("wash_up"))
+	assert_true((room.clean as Array).has("sink"))
 	game.world.add_station("counter", Vector2i(1, 6))
 	game.world.add_station("board", Vector2i(1, 6))
 	assert_true((game.desk.room_duties().food as Array).has("board"))
@@ -223,7 +224,7 @@ func test_post_duties_come_from_the_room():
 
 func test_posts_plus_hires_are_capped_by_desks():
 	_night(1)
-	assert_eq(game.desk.desk_post("Grill cook", ["grill"], 1, 0), 1)
+	assert_eq(game.desk.desk_post("Grill cook", ["stove"], 1, 0), 1)
 	assert_eq(game.desk.desk_post("Server", ["take_orders"], 0, 0), -1, "one desk, one opening")
 	game.world.add_station("desk", Vector2i(9, 5))
 	assert_ne(game.desk.desk_post("Server", ["take_orders"], 0, 0), -1)
@@ -237,7 +238,7 @@ func test_writing_a_post_on_the_desk_screen():
 	assert_true(desk.select("write"))
 	desk.press()
 	assert_false(desk.drafting().is_empty())
-	assert_true(desk.select("duty:grill"))
+	assert_true(desk.select("duty:stove"))
 	desk.press()
 	assert_true(desk.select("breaks:2"))
 	desk.press()
@@ -249,7 +250,7 @@ func test_writing_a_post_on_the_desk_screen():
 	assert_eq(game.staff.posts.size(), 1)
 	var p: Dictionary = game.staff.posts.values()[0]
 	assert_eq(p.name, DeskScreen.DEFAULT_NAME)
-	assert_eq(p.duties, ["grill"] as Array[String])
+	assert_eq(p.duties, ["stove"] as Array[String])
 	assert_eq(p.breaks, 2)
 	assert_eq(p.days_off, 0)
 	assert_true(desk.select("write"))
@@ -268,7 +269,7 @@ func test_a_post_with_no_duties_cannot_go_up():
 
 func test_applicants_line_up_outside_and_their_cvs_go_in_the_pile():
 	_night()
-	game.desk.desk_post("Grill cook", ["grill", "fetch"], 1, 1)
+	game.desk.desk_post("Grill cook", ["stove"], 1, 1)
 	var fresh := _applicants()
 	assert_false(fresh.is_empty())
 	assert_eq(game.applicants.size(), fresh.size())
@@ -284,7 +285,7 @@ func test_applicants_line_up_outside_and_their_cvs_go_in_the_pile():
 func test_applicants_come_at_the_start_of_the_build_phase():
 	_game()
 	game.world.add_station("desk", Vector2i(8, 6))
-	game.staff.add_post("Grill cook", ["grill"], 0, 0, 1)
+	game.staff.add_post("Grill cook", ["stove"], 0, 0, 1)
 	for p in game.town.people:
 		p.affinity = 1.0
 	game.arrivals.clear()
@@ -297,7 +298,7 @@ func test_applicants_come_at_the_start_of_the_build_phase():
 
 func test_swipe_right_hires_at_the_ask():
 	_night()
-	game.desk.desk_post("Grill cook", ["grill"], 1, 1)
+	game.desk.desk_post("Grill cook", ["stove"], 1, 1)
 	_applicants()
 	game.desk.open_desk()
 	var desk: DeskScreen = game.hud.desk
@@ -316,7 +317,7 @@ func test_swipe_right_hires_at_the_ask():
 
 func test_swipe_left_dismisses_and_a_mouse_drag_swipes():
 	_night()
-	game.desk.desk_post("Grill cook", ["grill"], 1, 1)
+	game.desk.desk_post("Grill cook", ["stove"], 1, 1)
 	var fresh := _applicants()
 	game.desk.open_desk()
 	var desk: DeskScreen = game.hud.desk
@@ -341,7 +342,7 @@ func test_swipe_left_dismisses_and_a_mouse_drag_swipes():
 
 func test_hire_and_dismiss_buttons_from_keys_or_pad():
 	_night()
-	game.desk.desk_post("Grill cook", ["grill"], 1, 1)
+	game.desk.desk_post("Grill cook", ["stove"], 1, 1)
 	_applicants()
 	game.desk.open_desk()
 	var desk: DeskScreen = game.hud.desk
@@ -352,7 +353,7 @@ func test_hire_and_dismiss_buttons_from_keys_or_pad():
 
 func test_haggling_at_hire():
 	_night()
-	game.desk.desk_post("Grill cook", ["grill"], 1, 1)
+	game.desk.desk_post("Grill cook", ["stove"], 1, 1)
 	_applicants()
 	game.desk.open_desk()
 	var desk: DeskScreen = game.hud.desk
@@ -365,7 +366,7 @@ func test_haggling_at_hire():
 
 func test_a_haggle_far_below_the_ask_is_refused_then_decided():
 	_night()
-	game.desk.desk_post("Grill cook", ["grill"], 1, 1)
+	game.desk.desk_post("Grill cook", ["stove"], 1, 1)
 	_applicants()
 	game.desk.open_desk()
 	var desk: DeskScreen = game.hud.desk
@@ -383,7 +384,7 @@ func test_a_haggle_far_below_the_ask_is_refused_then_decided():
 
 func test_taking_a_post_down_clears_its_cvs_and_line():
 	_night()
-	var id: int = game.desk.desk_post("Grill cook", ["grill"], 1, 1)
+	var id: int = game.desk.desk_post("Grill cook", ["stove"], 1, 1)
 	_applicants()
 	game.desk.desk_take_down(id)
 	assert_true(game.staff.posts.is_empty())
@@ -394,7 +395,7 @@ func test_taking_a_post_down_clears_its_cvs_and_line():
 
 func test_a_desk_in_use_cannot_be_sold():
 	_night(1)
-	game.desk.desk_post("Grill cook", ["grill"], 1, 1)
+	game.desk.desk_post("Grill cook", ["stove"], 1, 1)
 	assert_true(game.placing.pick_up(Grid.center(Vector2i(8, 6))))
 	assert_ne(game.placing.sell_block(), "", "the post needs its desk")
 	assert_false(game.placing.sell_hand())
@@ -402,7 +403,7 @@ func test_a_desk_in_use_cannot_be_sold():
 
 func test_staff_do_not_come_as_guests():
 	_night()
-	game.desk.desk_post("Grill cook", ["grill"], 1, 1)
+	game.desk.desk_post("Grill cook", ["stove"], 1, 1)
 	_applicants()
 	var person := int(game.staff.cvs[0].person)
 	game.desk.desk_hire(int(game.staff.cvs[0].id))
@@ -417,7 +418,7 @@ func test_staff_do_not_come_as_guests():
 # ================================================================ 10.4 the staff list
 
 ## A hire straight into the staff, at their ask, as if swiped right.
-func _hire_one(person := 3, duties := ["grill", "fetch"], breaks := 1, days_off := 1) -> int:
+func _hire_one(person := 3, duties := ["stove"], breaks := 1, days_off := 1) -> int:
 	var pid: int = game.staff.add_post("Grill cook", duties, breaks, days_off, 99)
 	var cv: Dictionary = game.staff._make_cv(person, Staff.skills_from(game.town.people[person].tolerance), 3, 1.0, pid)
 	game.staff.cvs.append(cv)
@@ -482,14 +483,14 @@ func test_ticking_a_duty_offers_it_and_unticking_takes_it_off():
 	var e: Dictionary = game.staff.employee(p)
 	e.satisfaction = 1.0
 	game.staff.rng.seed = 1
-	assert_true(desk.select("duty:wash_up"))
+	assert_true(desk.select("duty:sink"))
 	desk.press()
-	assert_true((e.duties as Array).has("wash_up"), "a happy hire takes it on")
+	assert_true((e.duties as Array).has("sink"), "a happy hire takes it on")
 	e.satisfaction = 0.5
 	var sat: float = e.satisfaction
-	assert_true(desk.select("duty:wash_up"))
+	assert_true(desk.select("duty:sink"))
 	desk.press()
-	assert_false((e.duties as Array).has("wash_up"))
+	assert_false((e.duties as Array).has("sink"))
 	assert_gt(e.satisfaction, sat, "free, and they are glad")
 
 
@@ -497,9 +498,9 @@ func _refused(p: int) -> Dictionary:
 	var e: Dictionary = game.staff.employee(p)
 	e.satisfaction = 0.0
 	for tries in 20:
-		if not game.desk.desk_add_duty(p, "wash_up").ok:
+		if not game.desk.desk_add_duty(p, "sink").ok:
 			break
-		game.staff.remove_duty(p, "wash_up")
+		game.staff.remove_duty(p, "sink")
 		e.satisfaction = 0.0
 	return e
 
@@ -517,7 +518,7 @@ func test_a_refused_duty_names_a_raise_to_approve():
 	var wage := int(e.wage) + int(e.pending.raise)
 	desk.press()
 	assert_eq(int(e.wage), wage)
-	assert_true((e.duties as Array).has("wash_up"))
+	assert_true((e.duties as Array).has("sink"))
 
 
 func test_a_raise_can_be_withdrawn_or_denied():
@@ -530,7 +531,7 @@ func test_a_raise_can_be_withdrawn_or_denied():
 	var wage := int(e.wage)
 	assert_eq(desk.staff_ui.answer_raise("withdraw"), "withdrawn")
 	assert_eq(int(e.wage), wage)
-	assert_false((e.duties as Array).has("wash_up"))
+	assert_false((e.duties as Array).has("sink"))
 	_refused(p)
 	assert_eq(desk.staff_ui.answer_raise("deny"), "quit")
 	assert_true(game.staff.employee(p).is_empty(), "denied, they quit")
@@ -554,7 +555,7 @@ func test_a_raise_haggled_is_refused_then_decided():
 
 func test_breaks_and_days_off_are_added_at_the_desk():
 	_night()
-	var p := _hire_one(3, ["grill"], 0, 0)
+	var p := _hire_one(3, ["stove"], 0, 0)
 	game.desk.open_desk()
 	var desk: DeskScreen = game.hud.desk
 	desk.staff_ui.open_person(p)
@@ -644,7 +645,7 @@ func test_staff_quit_after_nights_at_the_bottom():
 func test_days_off_are_picked_as_a_week_starts():
 	_game()
 	game.arrivals.clear()
-	_hire_one(3, ["grill"], 0, 2)
+	_hire_one(3, ["stove"], 0, 2)
 	for i in 20:
 		game.step(0.1)
 	game.ledger.day = 6
@@ -672,15 +673,15 @@ func test_low_satisfaction_slows_their_work():
 
 func test_a_fetch_is_cooked_by_a_cook_and_left_for_one_otherwise():
 	var task := {"type": "fetch", "cell": Vector2i(0, 2), "kind": "patty", "job": "grill", "dest": Vector2i(0, 3), "ticket": 4}
-	var cook := HelperWork.steps(task, ["fetch", "grill", "assemble"], "grill")
+	var cook := HelperWork.steps(task, ["stove"], "stove")
 	assert_eq(cook.map(func(s: Dictionary) -> String: return s.do), ["take", "cook", "deliver"])
 	assert_eq(cook[1].at, Vector2i(0, 3))
-	assert_true(cook[2].assemble, "with the assemble duty it goes on the plate")
-	var runner := HelperWork.steps(task, ["fetch"], "grill")
+	assert_true(cook[2].assemble, "a cook puts it on the plate")
+	var runner := HelperWork.steps(task, ["board"], "stove")
 	assert_eq(runner.map(func(s: Dictionary) -> String: return s.do), ["take", "leave"])
-	var bun := HelperWork.steps({"type": "fetch", "cell": Vector2i(0, 6), "kind": "bun", "job": "none", "dest": Vector2i(4, 4), "ticket": 4}, ["fetch"])
+	var bun := HelperWork.steps({"type": "fetch", "cell": Vector2i(0, 6), "kind": "bun", "job": "none", "dest": Vector2i(4, 4), "ticket": 4}, ["board"])
 	assert_eq(bun.map(func(s: Dictionary) -> String: return s.do), ["take", "deliver"])
-	assert_false(bun[1].assemble)
+	assert_true(bun[1].assemble, "any cooking hire may plate")
 
 
 func test_prep_steps_pick_up_cook_in_place_or_pour():
@@ -782,7 +783,7 @@ func _seated(idx := 0) -> Guest:
 func test_staff_walk_in_as_the_door_opens_and_go_home_as_the_day_ends():
 	_game()
 	_hire_one(3, ["take_orders"], 0, 0)
-	_hire_one(4, ["wash_up"], 0, 1)
+	_hire_one(4, ["sink"], 0, 1)
 	game.staff.employee(4).week_start = game.ledger.day
 	game.staff.employee(4).week_off = [Staff.week_day(game.ledger.day)] as Array[int]
 	game.crew.start_day()
@@ -809,7 +810,7 @@ func test_a_server_takes_a_tables_order():
 func test_a_grill_cook_and_server_make_and_serve_a_whole_meal():
 	_game()
 	var g := _seated()
-	var h := _helper(3, ["take_orders", "fetch", "grill", "assemble", "carry_trays"])
+	var h := _helper(3, ["take_orders", "stove", "serve_tables"])
 	var ate := false
 	for i in 900:
 		game.step(0.1)
@@ -820,17 +821,6 @@ func test_a_grill_cook_and_server_make_and_serve_a_whole_meal():
 	assert_true(ate, "ordered, grilled, built and carried with no chef")
 	assert_eq(h.held, "", "hands free again")
 	assert_gt(float(game.staff.employee(3).skills.food), 3.0, "the cooking trained them")
-
-
-func test_a_helper_with_no_assemble_duty_leaves_the_cooking_for_others():
-	_game()
-	var g := _seated()
-	_order_by_chef(g)
-	_helper(3, ["fetch", "grill"])
-	_run(30.0)
-	var made: Array = game.stations.values().filter(func(st: Station) -> bool: return st.item == "prep:" + game.world.fixed_main().grill)
-	assert_eq(made.size(), 1, "the patty is grilled and put down for someone to plate")
-	assert_eq(game.crew.task_end._tagged(int(game.tickets[0].id)), [], "nobody set out a plate")
 
 
 func _order_by_chef(g: Guest) -> void:
@@ -847,7 +837,7 @@ func test_a_washer_washes_up_through_the_dish_rack():
 	var cups_before := cups.count
 	sink.dirty = 3
 	sink.dirty_cups = 1
-	_helper(3, ["wash_up"], Vector2i(3, 3))
+	_helper(3, ["sink"], Vector2i(3, 3))
 	_run(15.0)
 	assert_eq(sink.dirty, 0)
 	assert_eq(rack.count, 5, "the washed plates stand on the rack")
@@ -858,7 +848,7 @@ func test_a_full_bin_is_emptied_and_the_bag_goes_out_the_front():
 	_game()
 	var bin: Station = game.world.find_station("bin")
 	bin.count = Crew.BIN_FULL
-	var h := _helper(3, ["empty_bin"], Vector2i(1, 5))
+	var h := _helper(3, ["bin"], Vector2i(1, 5))
 	var carried := false
 	for i in 200:
 		game.step(0.1)
@@ -890,11 +880,11 @@ func test_a_cleaner_mops_dirt_off_the_floor():
 	assert_false(h.held.begins_with(CleanKit.PREFIX), "the mop is put away")
 
 
-func test_a_helper_helps_someone_up():
+func test_a_cook_with_only_the_hob_helps_someone_up():
 	_game()
 	var g := _seated()
 	game.floor_dirt.slip(g, Grid.to_cell(g.position))
-	_helper(3, ["help_up"], Vector2i(5, 3))
+	_helper(3, ["stove"], Vector2i(5, 3))
 	_run(5.0)
 	assert_false(game.floor_dirt.is_down(g), "helped up")
 
@@ -933,7 +923,7 @@ func test_a_chef_taking_the_task_sends_the_helper_on():
 
 func test_a_slip_costs_a_helper_some_satisfaction():
 	_game()
-	var h := _helper(3, ["wash_up"])
+	var h := _helper(3, ["sink"])
 	var before := float(game.staff.employee(3).satisfaction)
 	game.floor_dirt.slip(h, h.cell())
 	assert_almost_eq(float(game.staff.employee(3).satisfaction), before - HelperWork.SLIP_HIT, 0.0001)
@@ -942,7 +932,7 @@ func test_a_slip_costs_a_helper_some_satisfaction():
 
 func test_enough_training_changes_a_tolerance_for_good():
 	_game()
-	var h := _helper(3, ["wash_up"], Vector2i(3, 3))
+	var h := _helper(3, ["sink"], Vector2i(3, 3))
 	game.staff.employee(3).skills.clean = 3.49
 	var sink: Station = game.world.find_station("sink")
 	game.world.find_station("dish_rack").count = 0   # room for the washed plate
@@ -959,12 +949,12 @@ func test_the_desk_is_in_the_shop_now():
 	assert_true(ids.has("desk"))
 
 
-func test_a_server_with_take_payment_brings_the_bill_and_the_table_pays():
+func test_a_server_with_the_till_duty_brings_the_bill_and_the_table_pays():
 	_game()
 	var g := _seated()
 	game.serving.take_orders(g.table)
 	game.serving.serve(g, game.serving.full_tray_for(g))
-	var h := _helper(3, ["take_payment"])
+	var h := _helper(3, ["till"])
 	var paid := false
 	for i in 400:
 		game.step(0.1)

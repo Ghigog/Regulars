@@ -22,9 +22,9 @@ func demo(which: String) -> void:
 			crew.game.world.add_station("desk", c)
 	var on_break := which == "helpers_break"
 	var slip := which == "helpers_slip"
-	var hires := [[2, "Grill cook", ["fetch", "grill", "assemble"], 0, 0.85, Vector2i(1, 4)],
-		[5, "Server", ["take_orders", "take_payment", "carry_trays", "clear_tables"] + (["help_up"] as Array if slip else []), 1 if on_break else 0, 0.7, Vector2i(7, 5) if on_break else Vector2i(5, 3)],
-		[9, "Washer", ["wash_up", "empty_bin", "clear_tables", "mop"], 1 if on_break else 0, 0.35, Vector2i(8, 5) if on_break else Vector2i(3, 3)]]
+	var hires := [[2, "Grill cook", ["stove"], 0, 0.85, Vector2i(1, 4)],
+		[5, "Server", ["take_orders", "till", "serve_tables", "clear_tables"], 1 if on_break else 0, 0.7, Vector2i(7, 5) if on_break else Vector2i(5, 3)],
+		[9, "Washer", ["sink", "bin", "clear_tables", "mop"], 1 if on_break else 0, 0.35, Vector2i(8, 5) if on_break else Vector2i(3, 3)]]
 	for row: Array in hires:
 		var pid: int = crew.game.staff.add_post(row[1], row[2], row[3], 0, 99)
 		var cv: Dictionary = crew.game.staff._make_cv(row[0], Staff.skills_from(crew.game.town.people[row[0]].tolerance),
@@ -64,8 +64,8 @@ func demo_home() -> void:
 	sink.dirty = 4
 	sink.refresh()
 	g.arrivals.assign([{"time": 99999.0, "idx": 13}])
-	var washer := demo_hire(9, "Washer", ["wash_up", "empty_bin", "clear_tables", "mop"], sink.cell + Vector2i(1, 0))
-	var server := demo_hire(5, "Server", ["take_orders", "carry_trays"], Vector2i(8, 5))
+	var washer := demo_hire(9, "Washer", ["sink", "bin", "clear_tables", "mop"], sink.cell + Vector2i(1, 0))
+	var server := demo_hire(5, "Server", ["take_orders", "serve_tables"], Vector2i(8, 5))
 	for i in 300:   # the washer is mid-wash at the sink before the day ends
 		g.step(0.1)
 		if not washer.steps.is_empty() and washer.steps[0].get("do") == "wash" and washer.work_left > 0.0:
@@ -157,12 +157,14 @@ const STAFF_MENU := {
 ## Breaks fall evenly through the day and equal counts break together (PRD 10.2), so the
 ## cooks' two never meet the floor's one, and the drinks hand takes orders meanwhile.
 const STAFF_CREW := [
-	[2, "Line cook", ["fetch", "grill", "fryer", "pot", "assemble"], 2],
-	[5, "Prep cook", ["fetch", "board", "slicer", "grater", "bread_knife", "steamer", "assemble"], 2],
-	[7, "Drinks", ["fetch", "tap", "juicer", "blender", "assemble", "take_orders", "carry_trays"], 0],
-	[9, "Server", ["take_orders", "take_payment", "carry_trays", "clear_tables", "help_up"], 1],
-	[11, "Cleaner", ["wash_up", "empty_bin", "clear_tables", "mop", "sponge", "scraper", "spill_kit", "help_up"], 1],
+	[2, "Line cook", ["stove", "fryer", "pot", "juicer"], 2],
+	[5, "Prep cook", ["board", "slicer", "grater", "bread_knife", "steamer"], 2],
+	[7, "Drinks", ["POUR", "juicer", "blender", "take_orders", "serve_tables"], 0],
+	[9, "Server", ["take_orders", "till", "serve_tables", "clear_tables"], 1],
+	[11, "Cleaner", ["sink", "bin", "clear_tables", "mop", "sponge", "scraper", "spill_kit"], 1],
 ]
+## The line of the room's drink dispenser, which the drinks hand's "POUR" stands for.
+const STAFF_POUR := {"diner": "fountain", "seaside": "wine_barrel"}
 const STAFF_TREAT := {"cleaner": Rect2i(5, 2, 3, 2), "primer": Rect2i(8, 5, 2, 2), "finish": Rect2i(5, 4, 1, 3)}
 
 
@@ -195,6 +197,16 @@ func _all_reachable() -> bool:
 		if not ok:
 			return false
 	return true
+
+
+## The crew for a theme: `STAFF_CREW` with its pour duty named.
+static func staff_crew(theme: String) -> Array:
+	var out := []
+	for row: Array in STAFF_CREW:
+		var r := row.duplicate(true)
+		r[2] = (r[2] as Array).map(func(d: String) -> String: return STAFF_POUR[theme] if d == "POUR" else d)
+		out.append(r)
+	return out
 
 
 ## The all-staff run (PRD 10.7): the room above, its menu, a crew hired at the desks, the
@@ -249,7 +261,10 @@ func staff_only() -> void:
 	crew.game.menu.items.clear()
 	for it: Array in STAFF_MENU[theme]:
 		crew.game.menu.add(it[0], it[1], it[2])
-	for row: Array in STAFF_CREW:
+	var till_host: Station = crew.game.paying._till_host(Vector2i(4, 2))
+	if till_host != null:
+		BuildStations.register(till_host)
+	for row: Array in staff_crew(theme):
 		var pid: int = crew.game.staff.add_post(row[1], row[2], row[3], 0, 99)
 		var person: int = row[0]
 		var cv: Dictionary = crew.game.staff._make_cv(person, Staff.skills_from(crew.game.town.people[person].tolerance),

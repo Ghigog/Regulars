@@ -867,13 +867,13 @@ func _demo_desk(demo: String) -> void:
 			var person: int = game.staff.employees.keys()[0]
 			game.hud.desk.staff_ui.open_person(person)
 			var e: Dictionary = game.staff.employee(person)
-			e.pending = {"duty": "wash_up", "raise": 3, "haggle": game.staff._new_haggle(int(e.wage) + 3)}
+			e.pending = {"duty": "sink", "raise": 3, "haggle": game.staff._new_haggle(int(e.wage) + 3)}
 			game.hud.desk.pages.render()
 		elif demo == "desk_fire":   # PRD 10.8: the fed-up washer opened, both fire buttons out
 			game.hud.desk.staff_ui.open_person(game.staff.employees.keys()[2])
 			game.hud.desk.staff_ui._set_firing(true)
 		return
-	game.staff.add_post("Grill cook", ["grill", "fetch", "assemble"], 1, 1, game.desk.desk_count())
+	game.staff.add_post("Grill cook", ["stove"], 1, 1, game.desk.desk_count())
 	for p in game.town.people:
 		p.affinity = 0.5
 	game.session.open_build()
@@ -883,7 +883,7 @@ func _demo_desk(demo: String) -> void:
 		return
 	game.desk.open_desk()
 	if demo == "desk_post":
-		game.hud.desk.draft_post("Dish washer", ["wash_up", "empty_bin", "clear_tables"], 2, 1)
+		game.hud.desk.draft_post("Dish washer", ["sink", "bin", "clear_tables"], 2, 1)
 		game.hud.desk.select("duty:take_orders")
 	elif demo == "desk_cvs":
 		game.hud.desk.show_tab("cvs")
@@ -898,9 +898,9 @@ func _demo_desk(demo: String) -> void:
 ## Three hires for the staff demos: a happy grill cook, a so-so server and a fed-up
 ## washer two nights from quitting.
 func _demo_hires() -> void:
-	for h: Array in [[2, "Grill cook", ["grill", "fetch", "assemble"], 1, 1, 0.85, 0],
-			[5, "Server", ["take_orders", "take_payment", "carry_trays", "clear_tables"], 2, 2, 0.5, 0],
-			[9, "Washer", ["wash_up", "empty_bin"], 0, 1, 0.12, 2]]:
+	for h: Array in [[2, "Grill cook", ["stove"], 1, 1, 0.85, 0],
+			[5, "Server", ["take_orders", "till", "serve_tables", "clear_tables"], 2, 2, 0.5, 0],
+			[9, "Washer", ["sink", "bin"], 0, 1, 0.12, 2]]:
 		var pid := game.staff.add_post(h[1], h[2], h[3], h[4], 99)
 		var cv := game.staff._make_cv(h[0], Staff.skills_from(game.town.people[h[0]].tolerance), game.town.rating(h[0]), 1.0, pid)
 		game.staff.cvs.append(cv)

@@ -369,7 +369,7 @@ func _demo_pay(demo: String) -> void:
 			_demo_paying_party([0, 1], game.stations[Vector2i(8, 3)])
 			game.player.position = Grid.center(Vector2i(1, 4))
 			game.player.look(Vector2i(1, 0))
-			game.crew.crew_demos.demo_hire(5, "Server", ["take_orders", "take_payment", "carry_trays", "clear_tables"], Vector2i(5, 5))
+			game.crew.crew_demos.demo_hire(5, "Server", ["take_orders", "till", "serve_tables", "clear_tables"], Vector2i(5, 5))
 
 
 ## Demos (PRD 11): a party sat straight down at `table`, served and done eating.
