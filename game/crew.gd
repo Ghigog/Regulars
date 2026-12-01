@@ -70,11 +70,40 @@ func clear() -> void:
 ## anything else (food, orders, bills, carrying) is let go. Then each goes by the desk and home.
 func end_day() -> void:
 	for h in helpers:
-		h.going_home = true
 		h.resting = false
 		h.chatting = false
+		if not _clean_duties(h).is_empty():
+			h.night_clean = true   # stays until every cleaning job they can do is done
+			if not h.task.is_empty() and HelperWork.TASK_KIND.get(str(h.task.get("type", "")), "") != "clean":
+				_fail(h)
+			continue
+		h.going_home = true
 		if not h.task.is_empty() and not _finishes_at_night(h):
 			_fail(h)
+
+
+## The cleaning duties of a helper's post (mop, sponge, scraper, spill kit, wash up, bin).
+func _clean_duties(h: Helper) -> Array:
+	var out := []
+	var e: Dictionary = game.staff.employee(h.person)
+	for d in e.get("duties", []):
+		if game.staff.duty_kind(d) == "clean":
+			out.append(d)
+	return out
+
+
+## A free night cleaner takes the best cleaning task their duties allow; with none left
+## they go home. Returns nothing: the task, if any, is begun.
+func _night_pick(h: Helper) -> void:
+	var task := board.best_for(_clean_duties(h), h.cell(), h.person)
+	if task.is_empty():
+		h.night_clean = false
+		h.going_home = true
+		return
+	board.reserve(h.person, task)
+	_begin(h, task)
+	if h.steps.is_empty():   # nothing to do for it: do not pick it again
+		board.fail(h.person, task.key)
 
 
 ## Mess tasks are seen through at night: cleaning, and clearing a table's dirty plates.
@@ -108,7 +137,10 @@ func tick(delta: float) -> void:
 		board.rebuild(room_view.world())
 		var free := []
 		for h in helpers:
-			if h.steps.is_empty() and not h.going_home and not h.resting and not game.floor_dirt.is_down(h):
+			if h.night_clean:
+				if h.steps.is_empty() and not game.floor_dirt.is_down(h):
+					_night_pick(h)
+			elif h.steps.is_empty() and not h.going_home and not h.resting and not game.floor_dirt.is_down(h):
 				free.append({"id": h.person, "cell": h.cell(), "idle": h.idle})
 		var got := board.assign(game.staff, free, game.ledger.day, game.clock, game.day.day_length())
 		for h in helpers:
@@ -123,7 +155,7 @@ func _tick_helper(h: Helper, delta: float) -> void:
 	if h.going_home:
 		_tick_home(h, delta)
 		return
-	var at_work := JobBoard.at_work(game.staff, h.person, game.ledger.day, game.clock, game.day.day_length())
+	var at_work := h.night_clean or JobBoard.at_work(game.staff, h.person, game.ledger.day, game.clock, game.day.day_length())
 	if not at_work and not h.resting and _on_the_heat(h):
 		pass   # what is on the heat is seen to before the break (PRD 10.7): it would burn
 	elif not at_work and not h.resting:
@@ -137,7 +169,8 @@ func _tick_helper(h: Helper, delta: float) -> void:
 		return
 	if h.steps.is_empty():
 		h.idle += delta
-		_wait_by_desk(h)
+		if not h.night_clean:
+			_wait_by_desk(h)
 	else:
 		h.idle = 0.0
 		task_run._run(h, delta)
