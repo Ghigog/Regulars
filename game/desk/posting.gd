@@ -117,6 +117,7 @@ func _write() -> void:
 
 
 func _toggle_duty(d: String) -> void:
+	_finish_name()
 	var duties: Array = screen._draft.duties
 	if duties.has(d):
 		duties.erase(d)
@@ -128,6 +129,7 @@ func _toggle_duty(d: String) -> void:
 
 
 func _set_field(field: String, n: int) -> void:
+	_finish_name()
 	screen._draft[field] = n
 	screen._sel_key = "%s:%d" % [field, n]
 	screen.game.audio.sfx("tick")
@@ -142,6 +144,7 @@ func _cancel_post() -> void:
 
 
 func _put_up() -> void:
+	_finish_name()
 	if (screen._draft.duties as Array).is_empty():
 		return
 	var title: String = screen._draft.name if str(screen._draft.name) != "" else DeskScreen.DEFAULT_NAME
@@ -188,3 +191,14 @@ func _finish_name() -> void:
 	screen._draft.name = text.strip_edges().substr(0, Staff.MAX_POST_NAME)
 	screen._sel_key = "name"
 	screen.pages.render()
+
+
+## The field lost focus or the paper was clicked: keep the typed name. Deferred, so a render
+## that removes the field never runs another render inside itself.
+func _name_left() -> void:
+	_commit_name_later.call_deferred(screen)
+
+
+static func _commit_name_later(screen_: DeskScreen) -> void:
+	if is_instance_valid(screen_) and screen_._naming == "type" and screen_.is_inside_tree():
+		screen_.posting._finish_name()
