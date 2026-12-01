@@ -4,6 +4,7 @@ extends RefCounted
 ## tilt-shift, daylight and floating popups.
 
 var game: Game
+var _lens_hull := PackedVector2Array()   # the sharp region, see `update_lens`
 var last_sfx := ""   # id of the sound effect last asked for (tests read it)
 
 
@@ -104,12 +105,60 @@ func shake(amount := 0.12) -> void:
 	tw.tween_property(game.cam, "h_offset", 0.0, 0.05)
 
 
-## Tilt-shift on: a sharp band across the screen, soft above and below, and richer colour, like a close-up photo of
-## a model. Off: everything sharp.
+## Tilt-shift on: the room stays sharp, the street and backdrop go soft, and colour is richer, like a close-up
+## photo of a model. Off: everything sharp.
 func set_tilt_shift(on: bool) -> void:
 	game._lens.visible = on
 	game._env.adjustment_saturation = 1.16 if on else 1.05
 	game._env.adjustment_contrast = 1.06 if on else 1.0
+	if on:
+		update_lens()
+
+
+## The room's box (floor and wall tops) on screen, as a convex hull in SCREEN_UV, counter-clockwise on screen
+## so the shader's inside test is one sign.
+func lens_hull() -> PackedVector2Array:
+	var b := game.plan.bounds()
+	var size := Vector2(game.get_viewport().get_visible_rect().size)
+	var pts: Array[Vector2] = []
+	for h in [0.0, Scenery.WALL_H]:
+		for c in [Vector2(b.position), Vector2(b.end.x, b.position.y), Vector2(b.end), Vector2(b.position.x, b.end.y)]:
+			pts.append(game.cam.unproject_position(Vector3(c.x, h, c.y)) / size)
+	pts.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.x < q.x or (p.x == q.x and p.y < q.y))
+	var hull: Array[Vector2] = []
+	for pass_i in 2:   # monotone chain: lower hull, then upper
+		var start := hull.size()
+		for p in pts:
+			while hull.size() >= start + 2 and (hull[-1] - hull[-2]).cross(p - hull[-2]) <= 0.0:
+				hull.pop_back()
+			hull.append(p)
+		hull.pop_back()
+		pts.reverse()
+	return PackedVector2Array(hull)
+
+
+## Follows the room as the camera moves and the room grows. Called every frame from `_update_camera`.
+func update_lens() -> void:
+	if not game._lens.visible or game.plan == null:
+		return
+	_lens_hull = lens_hull()
+	var pts := _lens_hull.duplicate()
+	var n := pts.size()
+	pts.resize(8)
+	var mat := game._lens.material as ShaderMaterial
+	mat.set_shader_parameter("room", pts)
+	mat.set_shader_parameter("room_count", n)
+
+
+## Whether a screen point (SCREEN_UV) is inside the sharp region as last set by `update_lens`.
+func lens_contains(uv: Vector2) -> bool:
+	var n := _lens_hull.size()
+	for i in n:
+		var a := _lens_hull[i]
+		var e := _lens_hull[(i + 1) % n] - a
+		if e.cross(uv - a) < 0.0:
+			return false
+	return n > 2
 
 
 ## How far into the night the light is, 0 to 1. Service runs morning, noon, sunset, then dusk into night, so
