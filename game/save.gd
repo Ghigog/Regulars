@@ -14,7 +14,7 @@ const STAFF := ["posts", "cvs", "employees", "extra_duties", "_next_post", "_nex
 const CRITIC := ["critic_idx", "next_visit", "known", "last_review", "_boost", "_boost_from", "_boost_to", "reviews"]
 const TOWN := ["people", "taste_seed"]
 ## What a station keeps from night to night, beside its place and look.
-const PIECE := ["tier", "facing", "base", "pass_look", "node", "stacked", "count", "dirty", "dirty_cups", "dirty_age", "tap", "kit_tool", "kit_used"]
+const PIECE := ["tier", "facing", "base_facing", "base", "pass_look", "node", "stacked", "count", "dirty", "dirty_cups", "dirty_age", "tap", "kit_tool", "kit_used"]
 
 
 static func exists(path := PATH) -> bool:
@@ -49,7 +49,7 @@ static func read(path := PATH) -> Dictionary:
 
 
 ## What a piece keeps when it is new: a seat made from an old set starts from this.
-const _BLANK := {"tier": 1, "facing": 0, "base": "", "pass_look": false, "node": "", "stacked": false, "count": 0,
+const _BLANK := {"tier": 1, "facing": 0, "base_facing": -1, "base": "", "pass_look": false, "node": "", "stacked": false, "count": 0,
 	"dirty": 0, "dirty_cups": 0, "dirty_age": 0.0, "tap": 0, "kit_tool": "", "kit_used": 0, "counter_tool": "", "counter_used": 0, "counter_dish": "", "high": false, "till": false}
 
 
@@ -372,6 +372,9 @@ static func _place(g: Node3D, p: Dictionary) -> int:
 		st = g.world.add_high(p.node if p.node != "" else p.type, p.cell)
 	else:
 		st = g.world.add_station(p.type, p.cell, int(p.tier), int(p.facing), str(p.base), bool(p.pass_look), str(p.node))
+	if int(p.get("base_facing", -1)) >= 0:   # an old save: the counter turned as its tool did
+		st.base_facing = int(p.base_facing)
+		st.set_base(st.base, st.pass_look)
 	st.stacked = bool(p.stacked)
 	st.count = int(p.count)
 	st.dirty = int(p.dirty)

@@ -187,3 +187,62 @@ func test_two_guests_at_one_table_keep_their_settings_apart_and_on_the_table() -
 		assert_true(Rect2(-0.5, -0.5, 1.0, 1.0).encloses(f), "setting on the table tile")
 		feet.append(f)
 	assert_false(feet[0].intersects(feet[1]), "settings do not meet")
+
+
+## --- the red wear pip sits on its tool, not in the air ahead of the chef ---
+
+func _aabb_of(n: Node, skip_pip: bool) -> AABB:
+	var b := AABB()
+	var first := true
+	for m: Node in n.find_children("*", "MeshInstance3D", true, false):
+		var in_pip := false
+		var up: Node = m
+		while up != n and up != null:
+			if up.name == "WearPip":
+				in_pip = true
+			up = up.get_parent()
+		if in_pip != skip_pip:
+			continue
+		var mi := m as MeshInstance3D
+		var mb := mi.global_transform * mi.mesh.get_aabb()
+		b = mb if first else b.merge(mb)
+		first = false
+	return b
+
+
+func _assert_pip_on_hand_tool(root: Node, what: String) -> void:
+	var pip := _aabb_of(root, true)
+	var tool := _aabb_of(root, false)
+	assert_gt(pip.size.x, 0.0, what + " shows a pip")
+	assert_lt(pip.position.x, tool.end.x, what + " pip overlaps the tool in x")
+	assert_gt(pip.end.x, tool.position.x, what + " pip overlaps the tool in x")
+	assert_lt(pip.position.z, tool.end.z, what + " pip overlaps the tool in z")
+	assert_gt(pip.end.z, tool.position.z, what + " pip overlaps the tool in z")
+	assert_lt(pip.position.y, tool.end.y + 0.02, what + " pip sits no more than a small gap above the top")
+
+
+func test_a_dirty_sponge_in_hand_wears_its_pip_on_top() -> void:
+	game.player.set_held("tool:sponge", 0.0)
+	_step_tweens(0.4)
+	game.player.move(Vector2.ZERO, 0.016)
+	_assert_pip_on_hand_tool(game.player._held_node, "held sponge")
+	game.player.set_held("tool:sponge", 1.0)
+	assert_null(game.player._held_node.find_child("WearPip", true, false), "a clean sponge has no pip")
+
+
+func test_a_dirty_sponge_on_a_counter_wears_its_pip_on_top() -> void:
+	var st := _counter()
+	st.set_item("tool:sponge", 0.0)
+	_assert_pip_on_hand_tool(st._item_node, "counter sponge")
+
+
+func test_a_dirty_mop_wears_its_pip_on_the_mop() -> void:
+	game.player.set_held("tool:mop", 0.0)
+	_step_tweens(0.4)
+	game.player.move(Vector2.ZERO, 0.016)
+	var root: Node = game.player._held_node
+	var pip := _aabb_of(root, true)
+	var mop := _aabb_of(root, false)
+	assert_gt(pip.size.x, 0.0, "a pip shows")
+	assert_true(pip.grow(0.01).intersects(mop), "the pip touches the mop")
+	assert_lt(pip.get_center().y, mop.position.y + mop.size.y * 0.3, "low on the mop, at the head")
