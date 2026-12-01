@@ -57,6 +57,8 @@ Implementers should follow these, not the individual drawings.
 
 ## As built
 
+- Tool on a counter (T-167): a tool stands on its counter and the two stay separate. The counter is drawn exactly as a bare counter (base, pass look, drawers, fridge door) on its own node turned by its own `base_facing`; the tool is drawn bare on top, turned by its own facing. Turning, lifting or hovering a tool never changes the counter, and the hover ghost is only the tool.
+
 - Options cog (T-149): the cog sits in the top-right corner row (centre `(x, 18 + r)`), Back directly left of it, so nothing hangs into the goals card. The reputation board hangs left of the cog (`HudButtons.update` sets its offsets from the cog's left edge, 224 px wide) so the cog never covers REPUTATION or the meter.
 
 - Difficulty card (T-148): the "How hard?" card is laid out in columns, not rows: Easy, Medium and Hard are equal-width, equal-height coral buttons side by side (name over goals, centred, wrapped), Back full width below. The card widens past its 360 px minimum to fit them, never past the viewport; under 600 px wide the text drops from 20 to 15. The framed pointer goes round the selected column; Left/Right move between them.

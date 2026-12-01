@@ -30,6 +30,7 @@ var tier := 1
 var facing := 0       # quarter turns; 0 puts the front toward +z
 var base := ""        # the counter this piece is or stands on ("counter", "double_counter"); "" for the rest
 var high := false     # hung in a wall cell's high layer (PRD 8.5): a cabinet, a high shelf, a hood
+var base_facing := 0  # a tool on a counter: the counter's own quarter turns (it never follows the tool's)
 var pass_look := false  # a counter drawn as a length of the frame's long teal pass (the starting ones)
 var lamp: OmniLight3D # a table's lamp light, owned by the game
 var item := ""        # what is sitting on a counter or stove: an ingredient kind ("raw:patty") or "dish"
@@ -60,6 +61,7 @@ var _needle: Node3D
 var _ring: MeshInstance3D
 var _shown_look := ""
 var _vis: Node3D
+var _under: Node3D    # a tool on a counter: the counter, drawn as a bare counter, turned by base_facing
 var _fx := {}
 var _tags: Node3D
 var _crates: Node3D   # the boxes of stock drawn standing on an open counter
@@ -101,6 +103,7 @@ func setup(type_: String, cell_: Vector2i, tier_: int, facing := 0, base_ := "",
 	cell = cell_
 	tier = tier_
 	pass_look = pass_look_
+	base_facing = posmod(facing, 4)
 	base = base_ if base_ != "" else ("counter" if Kitchen.is_top(type) or Kitchen.is_counter(type) else "")
 	_vis = Node3D.new()
 	add_child(_vis)
@@ -167,14 +170,43 @@ func set_base(base_: String, pass_look_ := pass_look) -> void:
 		_update_cooking_visuals()
 
 
+## Whether this piece is a tool standing on a counter it is not part of: the counter is
+## drawn on its own (`_under`), the tool bare on top, each turned by its own facing.
+func stands_on_counter() -> bool:
+	return not high and base != "" and Kitchen.is_top(type) and not Kitchen.grows_from_counter(node)
+
+
 func _draw() -> void:
 	for c in _vis.get_children():
 		_vis.remove_child(c)
 		c.queue_free()
+	if _under:
+		_under.free()
+		_under = null
+	if _vis.has_meta("bare"):
+		_vis.remove_meta("bare")
 	if high:
 		BuildStations.wall_piece(_vis, node)
+	elif stands_on_counter():
+		_under = Node3D.new()
+		_under.name = "under"
+		add_child(_under)
+		move_child(_under, 0)
+		BuildStations.station(_under, "counter", 1, base, pass_look, "counter")   # as a bare counter is drawn
+		_under.rotation.y = base_facing * PI / 2
+		_vis.set_meta("bare", true)
+		BuildStations.station(_vis, type, tier, "", false, node, _local_sides(), _local_candle())
 	else:
 		BuildStations.station(_vis, type, tier, base, pass_look, node, _local_sides(), _local_candle())
+
+
+## Turns the counter under a tool on its own, apart from the tool.
+func set_base_facing(f: int) -> void:
+	base_facing = posmod(f, 4)
+	if _under:
+		_under.rotation.y = base_facing * PI / 2
+	if _crates and _under:
+		_crates.rotation.y = _under.rotation.y
 
 
 ## Tells a table tile or booth seat which sides are joined (world bits, bit f = the
@@ -554,7 +586,7 @@ func place_at(cell_: Vector2i, facing_: int) -> void:
 	position = Grid.center(cell)
 	_vis.rotation.y = facing * PI / 2
 	if _crates:
-		_crates.rotation.y = _vis.rotation.y
+		_crates.rotation.y = _under.rotation.y if _under else _vis.rotation.y
 	var tool_node := get_node_or_null("kit_tool")   # a shelf's tool turns with the shelf
 	if tool_node:
 		tool_node.rotation.y = _vis.rotation.y
@@ -653,7 +685,7 @@ func set_boxes(b: Array, y := 1.6, loads := {}, cold_lost := []) -> void:
 		_crates = Node3D.new()
 		_crates.name = "crates"
 		add_child(_crates)
-		_crates.rotation.y = _vis.rotation.y
+		_crates.rotation.y = _under.rotation.y if _under else _vis.rotation.y
 		var gap := 0.86 / boxes.size()
 		for i in boxes.size():
 			var cr := Node3D.new()
@@ -687,6 +719,8 @@ func shows_crates() -> bool:
 ## A little show when the chef uses the station: a door swings open.
 func used() -> void:
 	var door := _vis.get_node_or_null("door") as Node3D
+	if door == null and _under:   # a fridge under a tool: its own door
+		door = _under.get_node_or_null("door") as Node3D
 	if door:
 		var tw := door.create_tween()
 		tw.tween_property(door, "rotation:y", -1.9, 0.16).set_ease(Tween.EASE_OUT)
