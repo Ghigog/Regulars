@@ -391,7 +391,7 @@ func _apply_demo(demo: String) -> void:
 		game.player.take_dish(Dish.make(Dish.CUP))
 		two.position = Grid.center(Vector2i(4, 3))
 		two.look(Vector2i(0, 1))
-		two.set_held(CleanKit.PREFIX + "sponge", CleanTools.cleanness("sponge", 1))
+		two.set_held(CleanKit.PREFIX + "sponge", CleanTools.cleanness("sponge", CleanTools.dirty_after("sponge")))
 		game._frame = [Vector3(3.0, 0, 3.0), 6.8, Vector3(3.0, 0, 3.0), 6.8]
 		for a in game.arrivals:
 			a.time = 60.0

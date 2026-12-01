@@ -16,6 +16,8 @@ const SPAN := 0.75
 ## A held mop is not scaled like a carried item (its pole would shrink it): it is grown by this
 ## much so its head spans about SPAN.
 const MOP_SIZE := 1.8
+## Height of each hand tool's top in its own space, where the wear pip rests.
+const HAND_TOOL_TOP := {"sponge": 0.14, "scourer": 0.15, "grease_scraper": 0.075, "spill_kit": 0.2}
 const MOPS := ["tool:mop", "tool:sponge_mop", "tool:flat_mop", "tool:wringer_mop", "tool:scrubber", "tool:cleaner_mop", "tool:strong_mop"]
 
 static var _fits := {}
@@ -683,6 +685,8 @@ static func glaze(n: Node3D, y: float) -> void:
 ## from a Marinated box, so it wears a glaze.
 static func item(kind: String, quality := 1.0, look := "", marinated := false) -> Node3D:
 	var n := Node3D.new()
+	var wear_at: Node3D = null   # the tool node the wear pip sits on, and where on it
+	var wear_pos := Vector3.ZERO
 	if look == "":
 		look = look_for(kind, quality)
 	var p := Tray.parse(kind)
@@ -714,12 +718,15 @@ static func item(kind: String, quality := 1.0, look := "", marinated := false) -
 			# items are tipped 25 degrees to the front (Player.HELD_TILT); a pole stands back
 			# up so it reads at full length, leaning out a little. The scrubber is pushed.
 			var m := BuildClean.mop(n, quality, kind.trim_prefix("tool:"))
+			wear_at = m
+			wear_pos = Vector3(0, 0.1, 0.2) if kind == "tool:scrubber" else Vector3(0, 0.06, 0.12 if kind == "tool:flat_mop" else 0.1)   # on the head
 			m.basis = Basis(Vector3.RIGHT, deg_to_rad(-Player.HELD_TILT)) * Basis(Vector3(0, 0, 1), -0.2)
 			m.position = Vector3(0.45, -0.55, 0.1)
 			if kind == "tool:scrubber":
 				m.position = Vector3(0.5, -0.55, 0.35)
 		"tool:sponge", "tool:scourer", "tool:grease_scraper", "tool:spill_kit":
-			BuildClean.hand_tool(n, kind.trim_prefix("tool:"), quality);   # fitted by its holder, like any item
+			wear_at = BuildClean.hand_tool(n, kind.trim_prefix("tool:"), quality);   # fitted by its holder, like any item
+			wear_pos = Vector3(0, float(HAND_TOOL_TOP.get(kind.trim_prefix("tool:"), 0.14)) + 0.05, 0.0)   # on top of the tool
 		"bill":  # a printed bill (PRD 11): a paper slip held up, inked lines, a coral total
 			var slip := Node3D.new()
 			slip.rotation.x = -1.0   # tipped up to the camera, so it reads as paper
@@ -733,7 +740,11 @@ static func item(kind: String, quality := 1.0, look := "", marinated := false) -
 			Build.ball(n, Vector3(0, 0.38, 0), 0.06, Build.BAG)
 			for a: float in [-0.6, 0.6]:
 				Build.ball(n, Vector3(sin(a) * 0.07, 0.45, 0), 0.04, Build.BAG).scale = Vector3(0.7, 1.4, 0.7)
-	if kind.begins_with("tool:") and quality <= 0.001:   # worn out: a red wear pip, it works slower
-		Build.ball(n, Vector3(0, 0.72, 0.12), 0.075, "#e0463a", 0.0, 0.5)
-		Build.ball(n, Vector3(0, 0.72, 0.12), 0.045, "#ffffff", 0.0, 0.5).position.z = 0.17
+	if wear_at != null and quality <= 0.001:   # worn out: a red wear pip seated on the tool, it works slower
+		var pip := Node3D.new()
+		pip.name = "WearPip"
+		pip.position = wear_pos
+		wear_at.add_child(pip)
+		Build.ball(pip, Vector3.ZERO, 0.075, "#e0463a", 0.0, 0.5)
+		Build.ball(pip, Vector3(0, 0, 0.05), 0.045, "#ffffff", 0.0, 0.5)
 	return n

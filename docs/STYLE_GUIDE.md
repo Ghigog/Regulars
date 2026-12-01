@@ -57,6 +57,8 @@ Implementers should follow these, not the individual drawings.
 
 ## As built
 
+- Wear pip (T-168): the red pip of a worn tool is a `WearPip` node seated on the tool, not at a fixed point in the item's space. On a sponge, scourer, scraper or spill kit it rests just on top (`BuildFood.HAND_TOOL_TOP`); on a mop it sits against the head. It follows the tool in hand and on a counter. Colours unchanged (`#e0463a`, white highlight). Screenshot: `REGULARS_DEMO=held_cup_sponge`, at about 3 s.
+
 - Tool on a counter (T-167): a tool stands on its counter and the two stay separate. The counter is drawn exactly as a bare counter (base, pass look, drawers, fridge door) on its own node turned by its own `base_facing`; the tool is drawn bare on top, turned by its own facing. Turning, lifting or hovering a tool never changes the counter, and the hover ghost is only the tool.
 
 - Options cog (T-149): the cog sits in the top-right corner row (centre `(x, 18 + r)`), Back directly left of it, so nothing hangs into the goals card. The reputation board hangs left of the cog (`HudButtons.update` sets its offsets from the cog's left edge, 224 px wide) so the cog never covers REPUTATION or the meter.
