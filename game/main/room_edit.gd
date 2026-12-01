@@ -380,7 +380,8 @@ func build_action(ch: Player = null) -> String:
 			if game.card.reaching(ch) and not game.highs.has(Grid.to_cell(spot)):
 				return door   # Reach finds nothing on the wall here
 			if door == "" or not _nearer_door(spot, ch):
-				return "Pick up"
+				var mess := _messy_in_front(ch)
+				return night_clean_action(mess, ch) if mess != null else "Pick up"
 			return door
 	return game.day.door_action(ch)
 
@@ -447,6 +448,26 @@ func night_clean_action(st: Station, ch: Player = null) -> String:
 	return Cleaning.night_action(service)
 
 
+## The station the chef would clean at night: the one at the aimed cell, else a messy
+## piece in front (a full bin is never offered for pick-up: its bag comes out first).
+func clean_target(ch: Player) -> Station:
+	var st: Station = game.world.station_at(ch.target_cell(), ch)
+	if night_clean_action(st, ch) != "":
+		return st
+	return _messy_in_front(ch)
+
+
+## The station under the piece in front, when it needs cleaning and has a clean action.
+func _messy_in_front(ch: Player) -> Station:
+	var spot := _piece_in_front(ch)
+	if spot == Vector3.INF:
+		return null
+	var st: Station = game.world.station_at(Grid.to_cell(spot), ch)
+	if st != null and needs_cleaning(st) and night_clean_action(st, ch) != "":
+		return st
+	return null
+
+
 func needs_cleaning(st: Station) -> bool:
 	return _mess_to_clean(st)
 
@@ -466,7 +487,7 @@ func build_interact(ch: Player = null) -> void:
 	if not ch.hand.is_empty():
 		action = "Put down"   # hung or stood, place() decides
 	if action in Cleaning.NIGHT_ACTIONS.values() or action == "Put back":
-		game.cooking.use_station(game.world.station_at(ch.target_cell(), ch), false, ch)
+		game.cooking.use_station(clean_target(ch), false, ch)
 		game.hud.hints_ui.show_build()   # the dirty note counts down
 		return
 	if action == "" and ch.hand.is_empty() and ch.held == "dishes" and _piece_in_front(ch) != Vector3.INF:
