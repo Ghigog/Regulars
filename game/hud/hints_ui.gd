@@ -80,6 +80,10 @@ func refresh_input() -> void:
 ## The build phase: the notes and the lifted piece's strip sit along the bottom. The
 ## shop (show_shop) slides up over it. Later calls only redraw.
 func show_build() -> void:
+	if hud.game.phase != Game.Phase.BUILD:
+		if hud.build_bar:
+			hud.hide_build()
+		return
 	if hud.build_bar == null:
 		var holder := MarginContainer.new()
 		holder.set_anchors_preset(Control.PRESET_FULL_RECT)
