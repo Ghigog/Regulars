@@ -7,7 +7,7 @@ const TALL_WALL := "A tall fridge needs the wall above clear. Take down what han
 
 
 func _fridge(cell: Vector2i, facing: int, box: String) -> Station:
-	var st := game.world.add_station("counter", cell, 1, facing)
+	var st: Station = game.world.add_station("counter", cell, 1, facing)
 	st.set_base("fridge")
 	game.kitchen.set_cell(cell, "fridge")
 	game.kitchen.store(cell, box)
