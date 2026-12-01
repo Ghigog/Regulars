@@ -44,12 +44,13 @@ func test_grades_and_multipliers_step_up() -> void:
 	for i in Beauty.GRADES.size():
 		var at: int = Beauty.GRADES[i].at
 		assert_eq(Beauty.grade_for(at).index, i)
-		assert_gt(Beauty.mult_for(at), last)
+		assert_gte(Beauty.mult_for(at), last)
 		last = Beauty.mult_for(at)
 	assert_eq(Beauty.grade_for(0).name, "Plain")
 	assert_eq(Beauty.grade_for(0).next, Beauty.GRADES[1].at)
 	assert_eq(Beauty.grade_for(99999).next, -1)
 	assert_eq(Beauty.mult_for(0), 1.0)
+	assert_eq(Beauty.mult_for(int(Beauty.GRADES[1].at)), 1.0)
 
 
 func test_blurb_ends_joy_wording_with_beauty() -> void:
