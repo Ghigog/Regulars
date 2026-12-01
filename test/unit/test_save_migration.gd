@@ -12,7 +12,7 @@ func _v1(pieces: Array) -> Dictionary:
 	return {"version": 1, "ledger": {}, "plan": {}, "pieces": pieces}
 
 
-func _set(type_: String, cell: Vector2i, facing: int, tier: int, dirty := 0) -> Dictionary:
+func _old_set(type_: String, cell: Vector2i, facing: int, tier: int, dirty := 0) -> Dictionary:
 	return {"type": type_, "cell": cell, "facing": facing, "tier": tier, "dirty": dirty, "dirty_cups": 0,
 		"dirty_age": 0.0, "high": false, "till": false}
 
@@ -24,20 +24,30 @@ func _load(pieces: Array) -> Array:
 	return d.pieces
 
 
+## The pieces numbered as the room numbers them for TableJoins (in order, from 1).
+func _numbered(pieces: Array) -> Array:
+	var out: Array = []
+	for p in pieces:
+		var q: Dictionary = p.duplicate()
+		q["number"] = out.size() + 1
+		out.append(q)
+	return out
+
+
 func test_each_set_becomes_a_tile_and_its_seats():
 	var pieces := _load([
-		_set("table", Vector2i(2, 2), 0, 2),
-		_set("booth", Vector2i(6, 2), 1, 3),
-		_set("table4", Vector2i(10, 2), 0, 1),
-		_set("stool", Vector2i(14, 2), 1, 2),
+		_old_set("table", Vector2i(2, 2), 0, 2),
+		_old_set("booth", Vector2i(6, 2), 1, 3),
+		_old_set("table4", Vector2i(10, 2), 0, 1),
+		_old_set("stool", Vector2i(14, 2), 1, 2),
 	])
-	var tables := TableJoins.tables(pieces)
+	var tables := TableJoins.tables(_numbered(pieces))
 	assert_eq(tables.size(), 4)
 	var seats: Array = []
 	for t in tables:
 		seats.append(t.seats)
 	assert_eq(seats, [2, 2, 4, 1])
-	assert_eq(TableJoins.unseated(pieces), [])
+	assert_eq(TableJoins.unseated(_numbered(pieces)), [])
 	var cells := {}
 	for p in pieces:
 		cells[p.cell] = p
@@ -51,7 +61,7 @@ func test_each_set_becomes_a_tile_and_its_seats():
 
 
 func test_dirty_plates_stay_on_the_tile():
-	var pieces := _load([_set("table", Vector2i(2, 2), 0, 1, 3)])
+	var pieces := _load([_old_set("table", Vector2i(2, 2), 0, 1, 3)])
 	for p in pieces:
 		if p.type == "table":
 			assert_eq(int(p.dirty), 3)
@@ -60,7 +70,7 @@ func test_dirty_plates_stay_on_the_tile():
 
 
 func test_version_2_loads_unchanged():
-	var d := _v1([_set("chair", Vector2i(1, 1), 0, 1)])
+	var d := _v1([_old_set("chair", Vector2i(1, 1), 0, 1)])
 	d.version = 2
 	SaveGame.write(d, PATH)
 	assert_eq(SaveGame.read(PATH).pieces, d.pieces)
