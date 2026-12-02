@@ -102,6 +102,7 @@ func world() -> Dictionary:
 		elif p.state == "prep":
 			made.append(p.id)
 	# Tickets: what each still needs, less what is made and lying about.
+	var leftovers := _leftovers()   # first: it tags unclaimed plates to the orders they fit
 	var rows := []
 	for tk: Dictionary in crew.game.tickets:
 		rows.append({"id": int(tk.id), "needs": crew.task_end._ticket_needs(tk)})
@@ -147,7 +148,7 @@ func world() -> Dictionary:
 			var at: Station = _bill_place(st)
 			bills.append({"id": n, "cell": at.cell, "wait": crew.game.clock - float(crew.game.paying.pay_since.get(st, crew.game.clock))})
 	return {"stations": tools, "storage": storage, "items": items, "tickets": tickets, "dishes": _carries(ready),
-		"leftovers": _leftovers(),
+		"leftovers": leftovers,
 		"bills": bills, "tables": tables, "dirt": dirt, "grease": grease, "fallen": fallen, "sinks": sinks, "bins": bins,
 		"burnt": burnt, "plate_room": _free_surfaces()}
 
@@ -155,6 +156,8 @@ func world() -> Dictionary:
 ## Plates and cups set out for an order that no longer needs them (its guest was served
 ## from elsewhere, or left): each goes to another ticket's item it can still become, else
 ## it is a leftover to clear away. A finished one somebody still wants is carried instead.
+## An unclaimed plate or cup on a worktop (`ticket == -1`, one made early) goes to the oldest
+## order's unplated line it fits; one that fits none stays where it is.
 func _leftovers() -> Array:
 	var wanted := {}
 	for tk: Dictionary in crew.game.tickets:
@@ -163,30 +166,36 @@ func _leftovers() -> Array:
 				wanted[int(l.item.id)] = true
 	var out := []
 	for st: Station in crew.game.stations.values():
-		if st.item != "dish" or st.dish == null or st.dish.ticket == -1 or crew._claims.has(st.cell):
+		if st.item != "dish" or st.dish == null or crew._claims.has(st.cell):
 			continue
 		var d: Dish = st.dish
+		if d.ticket == -1:
+			_adopt(d)
+			continue
 		var tk: Dictionary = crew.game.serving.find_ticket(d.ticket)
 		if not tk.is_empty() and d.line >= 0 and d.line < tk.order.lines.size() and not tk.order._served(tk.order.lines[d.line]):
 			continue
 		d.ticket = -2   # orphaned: nobody's
 		d.line = -1
-		for other: Dictionary in crew.game.tickets:
-			for li: int in crew.task_end._unplated(other):
-				var it: Dictionary = other.order.lines[li].item
-				if Dish.fits_vessel(d.vessel, it) and Dish.sub_of(d.ings, it):
-					d.ticket = int(other.id)
-					d.line = li
-					break
-			if d.ticket != -2:
-				break
-		if d.ticket != -2:
+		if _adopt(d):
 			continue
 		var it := d.item_of(crew.game.menu.items)
 		if not it.is_empty() and wanted.has(int(it.id)):
 			continue
 		out.append({"cell": st.cell})
 	return out
+
+
+## Tags a plate or cup to the oldest ticket's unplated line it fits; false when it fits none.
+func _adopt(d: Dish) -> bool:
+	for other: Dictionary in crew.game.tickets:
+		for li: int in crew.task_end._unplated(other):
+			var it: Dictionary = other.order.lines[li].item
+			if Dish.fits_vessel(d.vessel, it) and Dish.sub_of(d.ings, it):
+				d.ticket = int(other.id)
+				d.line = li
+				return true
+	return false
 
 
 ## Finished plates and cups on worktops, matched to waiting guests who ordered them

@@ -512,6 +512,11 @@ Win by earning five stars from the critic, then choose to stop (Play again) or k
     joy from the food, service how fast patience drains, clean how fast disgust rises.
     After a strong reaction the guest card shows a hint ("Hates to wait", "Doesn't mind a
     mess"), never a number. Skill in a kind of duty is 6 minus the tolerance.
+  - *Dishes already made.* A finished or part-built plate or cup nobody has claimed (made
+    early by the chef) goes to the oldest order whose line it fits: a finished one is simply
+    carried, a part-built one is only topped up with what it lacks. One that fits no order
+    stays where it is and is never cleared away as a leftover. Plates in someone's hands are
+    left alone.
   - *The desk (10.3).* $40 in the shop's Kitchen tab. Each desk holds one open post or
     one hire. A post has a name, its duties (ticked under Cooking, Serving and Cleaning:
     a duty for each tool kind in the room, plus fetch, assemble, take orders, carry trays,
