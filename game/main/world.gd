@@ -325,6 +325,7 @@ func _stacks_on(cell: Vector2i, h: Dictionary) -> bool:
 
 func _register(st: Station) -> void:
 	game.stations[st.cell] = st
+	game.paying.stations_changed()
 	if Station.is_seat(st.type):   # guests walk onto a seat, but nothing else is built there
 		game.grid.reserved[st.cell] = true
 	else:
@@ -509,6 +510,7 @@ func is_tall_at(cell: Vector2i) -> bool:
 
 func _unregister(st: Station) -> void:
 	game.stations.erase(st.cell)
+	game.paying.stations_changed()
 	st.set_boxes([])   # the lifted piece carries no tags of the cell it left
 	game.kitchen.set_cell(st.cell, "")
 	game.grid.blocked.erase(st.cell)

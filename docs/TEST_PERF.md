@@ -163,3 +163,20 @@ What was tried in `test_all_staff.gd`:
 Suite wall time went from 139.1 s to 131.4 s (about 6%, single runs on a noisy box). The 15% goal
 is **not** met by trimming test bodies alone: the remaining cost is the simulation and the
 per-test scene boot (699 x 44 ms). See the Fix 1 and Fix 2 sections above.
+
+## The crew sim (T-185)
+
+Timing `game.step` alone over the diner seed-11 day (1,962 steps) with a scratch test, stage by
+stage: crew 1.98 s (48%), table cards 0.86 s (21%), guests 0.60 s (14%), the rest under 0.2 s
+each; 2.13 ms a step. The cards were slow because `GamePaying.dining_tables()` (allocate, filter
+every station, sort) is called many times a step by `table_cards`, `tables` and the crew.
+
+Done: `dining_tables()` keeps its order until the station count changes or `world._register` /
+`_unregister` calls `stations_changed()`. Cards fell from 0.86 s to 0.15 s and a day's steps from
+4.18 s to 3.11 s (-26%). Every test still passes.
+
+Not done: the 15% goal. One run of the full suite: 151 s wall of GUT time (noisy box), with
+`test_all_staff.gd` at 33.8 s, so this saves only a few seconds. The crew tick (1.8 s a day, 48%
+of what is left) is the next target: `room_view.gd` walks `stations.values()` about a dozen times
+per rebuild, and `find_path` runs per candidate cell in `task_run.gd:288`. Fix 1/2 above are the
+only other large savings.
