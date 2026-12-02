@@ -125,3 +125,41 @@ timing only, not committed), a new `tools/profile_tests_by_file.gd`, and the 5 t
 `test/unit/test_game_*.gd` files it points at. Done when the report lists the top 10 files by
 seconds and the suite median drops by at least 15% with every test passing.
 Then *`game_case_shared.gd` for read-only files* (5 pt): `test/helpers/` plus the converted files.
+
+## Per file (T-184)
+
+```bash
+godot --headless -s addons/gut/gut_cmdln.gd -gexit -gjunit_xml_file=/tmp/j.xml
+godot --headless -s tools/profile_tests_by_file.gd -- xml=/tmp/j.xml top=10 methods=4
+```
+
+`tools/profile_tests_by_file.gd` reads GUT's JUnit XML and lists the slowest files and methods.
+Before the trim (131.6 s of test time, 158 files), the top 10:
+
+| # | File | Time | Share |
+|---|---|---|---|
+| 1 | test_all_staff.gd | 38.7 s | 29.4% |
+| 2 | test_game.gd | 5.9 s | 4.5% |
+| 3 | test_staff.gd | 4.5 s | 3.4% |
+| 4 | test_peg_feelings.gd | 4.2 s | 3.2% |
+| 5 | test_game_paying.gd | 4.1 s | 3.1% |
+| 6 | test_game_seat_effects.gd | 3.7 s | 2.8% |
+| 7 | test_game_tickets.gd | 2.9 s | 2.2% |
+| 8 | test_game_render_cost.gd | 2.9 s | 2.2% |
+| 9 | test_game_screens.gd | 2.7 s | 2.1% |
+| 10 | test_kitchen_storage.gd | 2.2 s | 1.7% |
+
+One file is 29%; the rest is a long flat tail (no other file is over 5%).
+
+What was tried in `test_all_staff.gd`:
+
+- Step 0.2 s instead of 0.1: halves it, but the combined-table test and some days fail. Not safe.
+- Looking at tickets/chores once a second instead of each step: no gain (37 vs 38.7 s). The
+  simulation is the cost, not the checks.
+- Fewer seeds in the no-chef days: each seed orders a kind the others do not (4242: ice cream,
+  2026: soda, orange juice, wine, lemonade). Kept all three.
+- Busy day with one seed per theme instead of two (7 only, dropped 99): saves about 10 s. Done.
+
+Suite wall time went from 139.1 s to 131.4 s (about 6%, single runs on a noisy box). The 15% goal
+is **not** met by trimming test bodies alone: the remaining cost is the simulation and the
+per-test scene boot (699 x 44 ms). See the Fix 1 and Fix 2 sections above.

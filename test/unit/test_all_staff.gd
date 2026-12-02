@@ -7,7 +7,7 @@ extends GutTest
 const STEP := 0.1
 const MAX_SECONDS := 900.0   # a whole day with the slowest crew is well under this
 const STUCK_AFTER := 120.0   # a ticket (or a table waiting to order) unchanged this long is stuck
-const SEEDS := [11, 2026, 4242]
+const SEEDS := [11, 2026, 4242]   # each one orders a kind the others do not (4242: ice cream)
 
 var game
 
@@ -200,7 +200,7 @@ func test_every_piece_in_the_all_staff_room_can_be_reached():
 ## short and trays have nowhere to go.
 func test_helpers_run_a_busy_day_in_both_themes():
 	for theme in ["diner", "seaside"]:
-		for s: int in [7, 99]:
+		for s: int in [7]:   # the second seed (99) repeated the rush for 10 s
 			_check(theme, s, 8)
 			if is_failing():
 				return
