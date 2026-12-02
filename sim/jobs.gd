@@ -64,7 +64,8 @@ const FAILED_COOLDOWN := 5.0   # tunable: seconds a task a helper failed is kept
 ## BATCH is below FOLLOW_THROUGH, yet above FOLLOW_THROUGH minus the prep-over-fetch gap (0.5):
 ## the same prep for another order (a second patty on the grill) beats the current order's next
 ## fetch (a bun), so they are grilled together; once none is left, FOLLOW_THROUGH wins again.
-## Only prep is batched: batching fetches too let cooks fill the worktops and deadlock a busy day.
+## A fetch is batched only while a worktop is free: a cook holding a fetched item with no room
+## to put it down stalled plating up, which needed that room (seed 2026 all-staff day).
 ## TOOL_FIRST is a tie-break: a tool job goes before a placed-only ingredient (a bun).
 const FOLLOW_THROUGH := 1.8
 const BATCH := 1.7
@@ -94,6 +95,7 @@ var chef_keys: Dictionary = {}     # key -> true: a chef is doing it
 var failed: Dictionary = {}        # helper -> {key: seconds left}: tasks they could not do
 var order_of: Dictionary = {}      # helper -> the ticket they are working on
 var last_step: Dictionary = {}     # helper -> {type, kind} of the task they last finished
+var free_tops := 99                # worktops free for loose food, as of the last rebuild
 var _stations: Dictionary = {}     # station id -> station
 
 
@@ -106,6 +108,7 @@ func rebuild(world: Dictionary) -> void:
 	_stations.clear()
 	for st: Dictionary in world.get("stations", []):
 		_stations[st.id] = st
+	free_tops = int(world.get("free_tops", 99))
 	_ingredient_tasks(world)
 	for t: Dictionary in world.get("dishes", []):
 		_add("carry:%s" % str(t.id), "carry", t.cell, float(t.get("wait", 0.0)),
@@ -432,7 +435,7 @@ func _bonus(task: Dictionary, person: int) -> float:
 			out += FOLLOW_THROUGH
 		else:
 			var last: Dictionary = last_step.get(person, {})
-			if is_food and not last.is_empty() and last.kind == task.get("kind") and last.type == task.type and task.type == "prep":
+			if is_food and not last.is_empty() and last.kind == task.get("kind") and last.type == task.type and (task.type == "prep" or free_tops > 0):
 				out += BATCH
 	if is_food:
 		var job := str(task.get("job", ""))
