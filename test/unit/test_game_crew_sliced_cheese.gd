@@ -1,7 +1,7 @@
 extends "res://test/helpers/game_case.gd"
-## A hire whose only cooking duty is the Chopping board (and who carries plates out) works out the rest of an order for sliced
-## cheese: sets out its plate, fetches the cheese from storage, slices it, puts it on that
-## order's plate and finishes the plate. The chef touches none of it.
+## A hire whose only cooking duty is the Chopping board (and who plates up and carries plates out) works out the rest of an order for sliced
+## cheese: fetches the cheese from storage, slices it, leaves it loose, then plates it up on
+## a plate from the rack at the end. The chef touches none of it.
 
 const PERSON := 5
 
@@ -15,7 +15,7 @@ func test_a_board_hire_slices_cheese_onto_the_orders_plate():
 	game.menu_stock.stock_box("cheese", Vector2i(1, 6))
 	game.world.add_station("board", Vector2i(5, 5))
 	game.arrivals.assign([{"time": 99999.0, "idx": 13}])
-	game.crew.crew_demos.demo_hire(PERSON, "Prep", ["board", "serve_tables"], Vector2i(3, 3))
+	game.crew.crew_demos.demo_hire(PERSON, "Prep", ["board", "assemble", "serve_tables"], Vector2i(3, 3))
 	var g := _ordered_guest()
 	var sliced := false
 	for i in 2400:

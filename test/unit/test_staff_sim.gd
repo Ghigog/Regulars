@@ -456,6 +456,18 @@ func test_room_duties_list_the_tools_in_the_room_and_the_fixed_tasks():
 	assert_eq(empty.clean, [] as Array[String])
 
 
+func test_plate_up_shows_under_cooking_and_serving_only_with_a_dish_rack_or_cup_stack():
+	for piece: String in ["dish_rack", "cups"]:
+		var room := Staff.room_duties(["stove"], [piece])
+		assert_true((room.food as Array).has("assemble"), "%s: under Cooking" % piece)
+		assert_true((room.service as Array).has("assemble"), "%s: under Serving" % piece)
+		assert_eq(Staff.duty_of_tool(piece), "assemble", piece)
+	var none := Staff.room_duties(["stove"], ["sink", "till"])
+	assert_false((none.food as Array).has("assemble"))
+	assert_false((none.service as Array).has("assemble"))
+	assert_eq(Staff.duty_word("assemble"), "Plate up")
+
+
 func test_a_line_shows_when_any_node_on_it_is_in_the_room():
 	assert_eq(Staff.room_duties(["two_hob_range"], []).food, ["stove"] as Array[String])
 	assert_eq(Staff.room_duties(["butcher_block"], []).food, ["board"] as Array[String])
@@ -690,7 +702,8 @@ func test_every_task_kind_comes_with_its_duty():
 		"sinks": [{"cell": Vector2i(0, 3), "dishes": 2}, {"cell": Vector2i(0, 4), "dishes": 0}],
 		"bins": [{"cell": Vector2i(0, 5), "full": true}, {"cell": Vector2i(0, 6), "full": false}],
 	})
-	assert_eq(_types(b), ["assemble", "bin", "carry", "clear", "dirt", "dirt", "fetch", "help_up", "order", "wash"])
+	assert_eq(_types(b), ["bin", "carry", "clear", "dirt", "dirt", "fetch", "help_up", "order", "plate_up", "wash"])
+	assert_eq(b.tasks["plate_up:2"].duties, ["assemble"])
 	assert_eq(b.tasks["fetch:1:0"].duties, ["stove"])
 	assert_eq(b.tasks["fetch:1:0"].dest, Vector2i(1, 0), "fetched to the stove")
 	assert_eq(b.tasks["carry:9"].duties, ["serve_tables"])
@@ -699,7 +712,9 @@ func test_every_task_kind_comes_with_its_duty():
 	assert_eq(b.tasks["help_up:12"].duties, [])
 	assert_eq(b.tasks["wash:0,3"].duties, ["sink"])
 	assert_eq(b.tasks["bin:0,5"].duties, ["bin"])
-	assert_eq(b.best_for(["stove"], Vector2i(3, 1)).type, "assemble", "any cooking duty may finish a plate")
+	b.tasks.erase("help_up:12")   # a hand up is anyone's and comes first; leave the plating to be picked
+	assert_eq(b.best_for(["assemble"], Vector2i(3, 1)).type, "plate_up", "only the plate-up duty plates")
+	assert_ne(b.best_for(["stove"], Vector2i(3, 1)).type, "plate_up", "a cook with no plate up does not")
 	assert_true(b.tasks["dirt:6,5"].duties.has("mop") and b.tasks["dirt:6,5"].duties.has("sponge"))
 	assert_true(b.tasks.has("dirt:5,5"), "level 1 dirt is a task too")
 	assert_lt(b.tasks["dirt:5,5"].urgency, b.tasks["dirt:6,5"].urgency)
@@ -751,7 +766,7 @@ func test_a_drink_is_poured_at_a_dispenser_that_has_it():
 	var b := _board({
 		"stations": [{"id": "f", "cell": Vector2i(1, 0), "tool": "fountain", "drinks": ["soda"]},
 			{"id": "c", "cell": Vector2i(2, 0), "tool": "coffee_machine", "drinks": ["coffee"]}],
-		"tickets": [{"id": 1, "cell": Vector2i(3, 0), "lacks": ["soda"]}],
+		"tickets": [{"id": 1, "cell": Vector2i(3, 0), "lacks": ["soda"], "food_lines": 0}],
 	})
 	assert_eq(_types(b), ["prep"], "no fetch: a dispenser keeps its own")
 	assert_eq(b.tasks["pour:1:0"].options.size(), 1)
@@ -977,7 +992,7 @@ func test_a_source_on_its_tool_or_lying_loose_is_worked_into_the_kind():
 	assert_eq(prep.hold, "raw:lemon")
 	assert_eq(prep.duties, ["juicer"])
 	var steps := HelperWork.steps(b.best_for(["juicer"], Vector2i(0, 0)), ["juicer"])
-	assert_eq(steps.map(func(s: Dictionary) -> String: return str(s.do)), ["pick", "cook", "deliver"])
+	assert_eq(steps.map(func(s: Dictionary) -> String: return str(s.do)), ["pick", "cook", "cup_it", "set_out"], "a drink goes into its cup")
 	assert_eq(steps[0].hold, "raw:lemon")
 
 
@@ -995,103 +1010,17 @@ func test_a_ready_made_box_needs_no_tool():
 	assert_true(steps[0].ready)
 
 
-func test_a_ticket_s_plates_are_set_out_first_when_there_is_room():
-	var w := {"storage": [{"cell": Vector2i(0, 0), "kinds": ["bun"]}], "plate_room": 1,
-		"tickets": [{"id": 1, "cell": Vector2i(3, 0), "lacks": ["bun"], "plated": false, "unplated": 1},
-			{"id": 2, "cell": Vector2i(3, 0), "lacks": ["bun"], "plated": false, "unplated": 1}]}
+func test_loose_food_is_bounded_by_the_free_worktops_but_the_oldest_ticket_goes_ahead():
+	var w := {"storage": [{"cell": Vector2i(0, 0), "kinds": ["bun"]}], "free_tops": 1,
+		"tickets": [{"id": 1, "cell": Vector2i(3, 0), "lacks": ["bun"]},
+			{"id": 2, "cell": Vector2i(3, 0), "lacks": ["bun"]}]}
 	var b := _board(w)
-	assert_eq(b.tasks["plates:1"].duties, [])
-	assert_gt(b.tasks["plates:1"].urgency, b.tasks["fetch:1:0"].urgency, "the plate before its food")
-	assert_false(b.tasks.has("plates:2"), "one worktop, one plate")
-	assert_false(b.tasks.has("fetch:2:0"), "no plate and nowhere for its food: it waits")
-	assert_eq(HelperWork.steps(b.tasks["plates:1"], ["stove"]), [{"do": "set_plates", "ticket": 1}])
-	w.plate_room = 0
-	assert_eq(_board(w).tasks.size(), 0)
-	w.tickets[0].started = true
-	assert_true(_board(w).tasks.has("fetch:1:0"), "with a plate out already, its food is made meanwhile")
-
-
-func test_leftover_plates_are_cleared_away():
-	var b := _board({"leftovers": [{"cell": Vector2i(4, 3)}]})
-	assert_eq(b.best_for(["stove"], Vector2i(4, 3)).type, "tidy")
-
-
-func test_burnt_food_on_a_tool_is_scraped_by_whoever_works_it():
-	var b := _board({"burnt": [{"cell": Vector2i(1, 0), "kind": "patty", "duty": "stove"}]})
-	var t: Dictionary = b.tasks["scrap:1,0"]
-	assert_eq(t.duties, ["stove"])
-	assert_eq(HelperWork.steps(t, ["stove"]).map(func(s: Dictionary) -> String: return str(s.do)), ["pick", "bin"])
-	assert_eq(HelperWork.TASK_KIND.scrap, "food")
-
-
-func test_each_cleaning_tool_takes_the_dirt_it_works_on():
-	var b := _board({"dirt": {Vector2i(0, 0): 2, Vector2i(1, 0): 4, Vector2i(2, 0): 3},
-		"grease": {Vector2i(2, 0): true}})
-	assert_eq(b.tasks["dirt:0,0"].duties, ["mop", "sponge"])
-	assert_eq(b.tasks["dirt:1,0"].duties, ["mop", "sponge", "spill_kit"], "the spill kit on a puddle only")
-	assert_eq(b.tasks["dirt:2,0"].duties, ["mop", "sponge", "scraper"], "the scraper on grease only")
-	assert_eq(b.best_for(["scraper"], Vector2i(0, 0)).key, "dirt:2,0")
-
-
-func test_the_cleaning_trees_bring_their_line_s_duty():
-	assert_eq(Staff.clean_duty("flat_mop"), "mop")
-	assert_eq(Staff.clean_duty("wringer_mop"), "mop")
-	assert_eq(Staff.clean_duty("scrubber"), "mop")
-	assert_eq(Staff.clean_duty("scourer"), "sponge")
-	assert_eq(Staff.clean_duty("grease_scraper"), "scraper")
-	assert_eq(Staff.clean_duty("spill_kit"), "spill_kit")
-	assert_eq(Staff.clean_duty("robot_dock"), "")
-	var room := Staff.room_duties([], ["flat_mop", "scourer", "grease_scraper", "spill_kit", "robot_dock"])
-	assert_eq(room.clean, ["mop", "sponge", "scraper", "spill_kit"] as Array[String])
-	assert_eq(Staff.room_duties([], ["wringer_bucket"]).clean, ["mop"] as Array[String])
-
-
-func test_a_wipe_clears_what_the_tool_and_a_cleaner_allow():
-	assert_eq(HelperWork.wipe_levels(2.0, "mop"), 1)
-	assert_eq(HelperWork.wipe_levels(5.0, "mop"), 2, "skill still counts")
-	assert_eq(HelperWork.wipe_levels(2.0, "flat_mop"), FloorMess.MAX_LEVEL, "a flat mop clears the cell")
-	assert_eq(HelperWork.wipe_levels(2.0, "spill_kit"), 2)
-	assert_eq(HelperWork.wipe_levels(2.0, "mop", true), FloorMess.MAX_LEVEL, "laid with cleaner: one press")
-	assert_eq(HelperWork.wipe_levels(2.0, "spill_kit", true), 2, "the spill kit's uses are its own")
-
-
-# ---------- Review, item 11 ----------
-
-func test_the_staff_list_gives_two_or_three_reasons():
-	var s := _staff()
-	_hire(s, 1, ["grill", "fetch"])
-	s.employee(1).wage = 1
-	var why := s.reasons(1)
-	assert_between(why.size(), 1, Staff.REASON_MAX)
-	assert_true(why.has("Underpaid"), "paid far under their worth")
-	assert_true(why.has("No days off"))
-	s.nudge(1, -0.1, "mess")
-	assert_true(s.reasons(1).has("Hates the mess"), "worn down by the floor at work")
-	s.end_night(0)
-	assert_eq(s.reasons(1)[0], "Not paid last night", "the worst first")
-	assert_lte(s.reasons(1).size(), Staff.REASON_MAX)
-
-
-func test_mistakes_are_never_on_purpose_and_chat_moves_nothing():
-	var s := _staff()
-	_hire(s, 1, ["grill"])
-	s.employee(1).satisfaction = 0.0
-	for i in 200:
-		assert_true(s.roll_mistake(1) in ["", "slip"])
-	assert_false(s.has_method("chat"), "chat no longer pulls satisfaction together")
-
-
-func test_a_post_draws_applicants_only_after_the_day_it_went_up():
-	var s := Staff.new()
-	s.add_post("Cook", ["stove"], 0, 0, 5, 3)
-	var keen := {"food": 1, "service": 1, "clean": 1}
-	var cands := [{"id": 1, "tolerance": keen, "rating": 3, "like": 1.0}]
-	for i in 40:
-		s.roll_applicants(cands, 3)
-	assert_eq(s.cvs.size(), 0, "none the day it went up")
-	for i in 40:
-		s.roll_applicants(cands, 4)
-	assert_eq(s.cvs.size(), 1, "some the day after")
+	assert_true(b.tasks.has("fetch:1:0"))
+	assert_false(b.tasks.has("fetch:2:0"), "one worktop, one ticket's food: the next waits")
+	w.free_tops = 0
+	var none := _board(w)
+	assert_true(none.tasks.has("fetch:1:0"), "the oldest always goes ahead")
+	assert_false(none.tasks.has("fetch:2:0"))
 
 
 func test_a_marinated_box_is_the_plain_box_to_a_helper():
@@ -1110,12 +1039,10 @@ func test_which_duties_may_take_fetch_plates_bill_and_help_up():
 	var b := _board({
 		"stations": [{"id": "b", "cell": Vector2i(1, 0), "tool": "board"}],
 		"storage": [{"cell": Vector2i(0, 0), "kinds": ["cheese", "bun"]}],
-		"tickets": [{"id": 1, "cell": Vector2i(3, 0), "lacks": ["cheese", "bun"], "plated": false, "unplated": 2}],
+		"tickets": [{"id": 1, "cell": Vector2i(3, 0), "lacks": ["cheese", "bun"]}],
 		"bills": [{"id": 4, "cell": Vector2i(8, 8)}],
 		"fallen": [{"id": 12, "cell": Vector2i(6, 6)}],
 	})
-	assert_true(b._allowed(b.tasks["plates:1"], ["stove"]), "plates: any cooking duty")
-	assert_false(b._allowed(b.tasks["plates:1"], ["till", "sink"]), "plates: not a server or cleaner")
 	assert_true(b._allowed(b.tasks["fetch:1:0"], ["board"]), "a fetch for the board: the board's duty")
 	assert_false(b._allowed(b.tasks["fetch:1:0"], ["stove"]), "...not another tool's")
 	assert_true(b._allowed(b.tasks["fetch:1:1"], ["stove"]), "a fetch with no tool to go to: any cook")

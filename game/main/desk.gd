@@ -34,6 +34,9 @@ func room_duties() -> Dictionary:
 		pieces.append(st.type)
 		if st.kit_tool != "":
 			pieces.append(st.kit_tool)
+		for b: String in game.kitchen.stock(st.cell):   # a rack or cup stack kept in storage
+			if Kitchen.is_dish(b):
+				pieces.append(b)
 	if game.paying.till_station() != null:
 		pieces.append("till")
 	return Staff.room_duties(nodes, pieces)

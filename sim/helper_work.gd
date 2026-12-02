@@ -15,11 +15,12 @@ extends RefCounted
 ##             from the cup stack, marked for the ticket
 ##   pour      at a dispenser, pour `kind` into the cup in hand
 ##   set_out   put the plate or cup in hand down on a free worktop by where plates are built
-##   deliver   take the prepped thing in hand to its ticket's plate or cup that needs it
-##             (`assemble`: allowed to add it) or else down on a free surface
+##   deliver   put the prepped thing in hand down loose on a free worktop by where plates
+##             are built (it is plated up at the end, PRD 10.7)
+##   cup_it    put the drink in hand into a cup from the cup stack
 ##   leave     put the raw thing in hand down near `at`, for a cook
-##   assemble  put what is made on ticket `ticket`'s plates (expanded by the game)
-##   set_plates set out a plate or cup for each of ticket `ticket`'s items (expanded by the game)
+##   assemble  plate up ticket `ticket`: a plate from the dish rack for each loose item, set
+##             out and filled (expanded by the game)
 ##   pick_dish at a station, pick up the finished plate or cup there (two to a trip)
 ##   serve     at a table, serve the dishes in hand
 ##   restack   put the empty plates and cups in hand back on their stacks
@@ -56,7 +57,7 @@ const IDLE_CHAT_AFTER := 1.0    # seconds idle before a helper is free to chat
 
 ## The kind of work each task is, for training and for the tolerance it wears on.
 const TASK_KIND := {
-	"prep": "food", "fetch": "food", "assemble": "food", "plates": "food", "tidy": "food", "scrap": "food",
+	"prep": "food", "fetch": "food", "plate_up": "food", "tidy": "food", "scrap": "food",
 	"order": "service", "bill": "service", "carry": "service", "clear": "service", "help_up": "service",
 	"dirt": "clean", "wash": "clean", "bin": "clean",
 }
@@ -117,8 +118,15 @@ static func work_drain(clean_tolerance: float, level: int, delta: float) -> floa
 ## helper's. `dest_duty`: for a fetch, the duty of the tool it goes to (the game reads
 ## it from the room), so a fetcher who also cooks there cooks it, and one who does not
 ## leaves it by the tool for a cook.
+## What becomes of a thing just made: food goes down loose, to be plated up at the end; a
+## drink goes into a cup from the cup stack, set out as a finished dish.
+static func _delivery(kind: String, ticket: Variant) -> Array:
+	if Pantry.ITEMS.has(kind) and Pantry.is_drink(kind):
+		return [{"do": "cup_it", "ticket": ticket}, {"do": "set_out", "ticket": ticket}]
+	return [{"do": "deliver", "ticket": ticket}]
+
+
 static func steps(task: Dictionary, duties: Array, dest_duty := "") -> Array:
-	var may_assemble := duties.any(Staff.is_cooking)
 	match str(task.get("type", "")):
 		"fetch":
 			var kind := str(task.kind)
@@ -132,10 +140,10 @@ static func steps(task: Dictionary, duties: Array, dest_duty := "") -> Array:
 					out.append({"do": "cook", "at": task.dest, "job": job, "kind": make, "hold": hold, "ticket": task.ticket})
 				out.append({"do": "leave", "at": task.dest})
 			elif job == "" or job == "none":
-				out.append({"do": "deliver", "ticket": task.ticket, "assemble": may_assemble})
+				out.append({"do": "deliver", "ticket": task.ticket})
 			elif dest_duty != "" and duties.has(dest_duty):
 				out.append({"do": "cook", "at": task.dest, "job": job, "kind": kind, "hold": hold, "ticket": task.ticket})
-				out.append({"do": "deliver", "ticket": task.ticket, "assemble": may_assemble})
+				out.append_array(_delivery(kind, task.ticket))
 			else:
 				out.append({"do": "leave", "at": task.dest})
 			return out
@@ -143,21 +151,19 @@ static func steps(task: Dictionary, duties: Array, dest_duty := "") -> Array:
 			var at: Vector2i = task.get("station", task.cell)
 			var make := str(task.get("make", task.kind))
 			var hold := str(task.get("hold", hold_for(make)))
-			var deliver := {"do": "deliver", "ticket": task.ticket, "assemble": may_assemble}
+			var deliver: Array = _delivery(make, task.ticket)
 			if task.has("make"):
-				deliver = {"do": "leave", "at": at}
+				deliver = [{"do": "leave", "at": at}]
 			if str(task.get("job", "")) == "pour" and task.get("item") == null:
 				# Drinks go out in cups: the ticket's cup is fetched, filled, and set back out.
 				return [{"do": "get_cup", "ticket": task.ticket, "kind": task.kind},
 					{"do": "pour", "at": at, "kind": task.kind}, {"do": "set_out", "ticket": task.ticket}]
 			if task.cell == at:
-				return [{"do": "cook", "at": at, "job": task.job, "kind": make, "hold": hold, "in_place": true, "ticket": task.ticket}, deliver]
+				return [{"do": "cook", "at": at, "job": task.job, "kind": make, "hold": hold, "in_place": true, "ticket": task.ticket}] + deliver
 			return [{"do": "pick", "at": task.cell, "kind": make, "hold": hold},
-				{"do": "cook", "at": at, "job": task.job, "kind": make, "hold": hold, "ticket": task.ticket}, deliver]
-		"assemble":
+				{"do": "cook", "at": at, "job": task.job, "kind": make, "hold": hold, "ticket": task.ticket}] + deliver
+		"plate_up":
 			return [{"do": "assemble", "ticket": task.ticket}]
-		"plates":
-			return [{"do": "set_plates", "ticket": task.ticket}]
 		"tidy":
 			return [{"do": "pick_dish", "at": task.cell}, {"do": "bin"}, {"do": "restack"}]
 		"scrap":
