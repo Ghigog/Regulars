@@ -22,11 +22,22 @@ var _call_t := 0.0
 
 var _dining: Array[Station] = []   # dining_tables() kept until the stations change
 var _dining_size := -1
+var _all: Array = []   # stations.values() kept until the stations change
+var _all_size := -1
 
 
 ## Forget the kept table order: a station was placed or lifted.
 func stations_changed() -> void:
 	_dining_size = -1
+	_all_size = -1
+
+
+## Every station, kept like `dining_tables()`. Read only: do not change the array.
+func station_list() -> Array:
+	if _all_size != game.stations.size():
+		_all = game.stations.values()
+		_all_size = _all.size()
+	return _all
 
 
 ## Every Table tile, in a fixed order: down the room, then across. Numbered from 1.
