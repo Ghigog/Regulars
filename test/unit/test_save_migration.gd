@@ -1,5 +1,5 @@
 extends GutTest
-## A version 1 save (whole seating sets) loads as version 2 pieces.
+## A version 1 save (whole seating sets) loads as pieces, and version 2 staff move onto the tool list.
 
 const PATH := "user://regulars_save_migration_test.dat"
 
@@ -20,7 +20,7 @@ func _old_set(type_: String, cell: Vector2i, facing: int, tier: int, dirty := 0)
 func _load(pieces: Array) -> Array:
 	SaveGame.write(_v1(pieces), PATH)
 	var d := SaveGame.read(PATH)
-	assert_eq(int(d.version), 2)
+	assert_eq(int(d.version), SaveGame.VERSION)
 	return d.pieces
 
 
@@ -69,8 +69,44 @@ func test_dirty_plates_stay_on_the_tile():
 			assert_eq(int(p.dirty), 0)
 
 
-func test_version_2_loads_unchanged():
-	var d := _v1([_old_set("chair", Vector2i(1, 1), 0, 1)])
-	d.version = 2
+func _v2_staff(theme: String, duties: Array, pending := {}) -> Dictionary:
+	return {"version": 2, "ledger": {}, "plan": {}, "pieces": [], "theme": theme, "staff": {
+		"posts": {1: {"id": 1, "name": "Cook", "duties": duties.duplicate()}},
+		"employees": {7: {"duties": duties.duplicate(), "wage": 14, "satisfaction": 0.6, "pending": pending}}}}
+
+
+func _load_v2(d: Dictionary) -> Dictionary:
 	SaveGame.write(d, PATH)
-	assert_eq(SaveGame.read(PATH).pieces, d.pieces)
+	return SaveGame.read(PATH)
+
+
+func test_version_2_pieces_load_unchanged():
+	var d := _v2_staff("diner", [])
+	d.pieces = [_old_set("chair", Vector2i(1, 1), 0, 1)]
+	assert_eq(_load_v2(d).pieces, d.pieces)
+
+
+func test_post_and_hire_move_to_till_and_keep_wage():
+	var s: Dictionary = _load_v2(_v2_staff("diner", ["take_payment", "fetch"])).staff
+	assert_eq(s.posts[1].duties, ["till"])
+	assert_eq(s.employees[7].duties, ["till"])
+	assert_eq(s.employees[7].wage, 14)
+	assert_eq(s.employees[7].satisfaction, 0.6)
+
+
+func test_washer_holds_sink_and_bin():
+	var s: Dictionary = _load_v2(_v2_staff("diner", ["wash_up", "empty_bin", "help_up"])).staff
+	assert_eq(s.employees[7].duties, ["sink", "bin"])
+
+
+func test_renames_duplicates_and_tap_by_theme():
+	var duties := ["carry_trays", "serve_tables", "grill", "tap", "assemble"]
+	assert_eq(_load_v2(_v2_staff("diner", duties)).staff.posts[1].duties, ["serve_tables", "stove", "fountain"])
+	assert_eq(_load_v2(_v2_staff("seaside", duties)).staff.posts[1].duties, ["serve_tables", "stove", "wine_barrel"])
+
+
+func test_pending_duty_follows_or_is_cleared():
+	var kept: Dictionary = _load_v2(_v2_staff("diner", [], {"duty": "wash_up", "raise": 2})).staff
+	assert_eq(kept.employees[7].pending, {"duty": "sink", "raise": 2})
+	var gone: Dictionary = _load_v2(_v2_staff("diner", [], {"duty": "help_up", "raise": 2})).staff
+	assert_eq(gone.employees[7].pending, {})

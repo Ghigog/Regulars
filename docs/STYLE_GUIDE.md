@@ -57,6 +57,8 @@ Implementers should follow these, not the individual drawings.
 
 ## As built
 
+- Desk tool drawings (EPIC-185 T3): each tool row on the post page and the Staff tab carries a flat 20 px icon (`HudWidgets.Icon`, no token) between the tick and the name, chosen by `Icons.duty_icon`. Cooking and pour lines reuse the `job_*` icons, Take orders `order`, Serve tables `tray`, Plate up `food`. New flat icons in the same style: `duty_till` (steel register, coral drawer), `duty_bin` (green lidded bin), `duty_sink` (steel basin, tap, foam), `duty_clear` (plate with crumbs on a table edge), `duty_mop` (coral mop bucket), `duty_sponge` (yellow with a green scourer side), `duty_scraper` (steel blade, wooden handle) and `duty_spill` (red kit, cream cross). A column with no tools shows one soft-grey line (60% alpha) saying why. Screenshot: `REGULARS_DEMO=desk_post` or `desk_post_empty`, at 3 s.
+
 - Wear pip (T-168): the red pip of a worn tool is a `WearPip` node seated on the tool, not at a fixed point in the item's space. On a sponge, scourer, scraper or spill kit it rests just on top (`BuildFood.HAND_TOOL_TOP`); on a mop it sits against the head. It follows the tool in hand and on a counter. Colours unchanged (`#e0463a`, white highlight). Screenshot: `REGULARS_DEMO=held_cup_sponge`, at about 3 s.
 
 - Tool on a counter (T-167): a tool stands on its counter and the two stay separate. The counter is drawn exactly as a bare counter (base, pass look, drawers, fridge door) on its own node turned by its own `base_facing`; the tool is drawn bare on top, turned by its own facing. Turning, lifting or hovering a tool never changes the counter, and the hover ghost is only the tool.
