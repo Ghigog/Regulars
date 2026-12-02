@@ -162,6 +162,9 @@ a happy crew down. Breaks are the player's way to arrange this.
 - Each helper takes the nearest, most urgent task their duties allow and reserves it.
   A chef doing a task takes it off the board. A chef can take anything a helper is
   holding or cooking, and the helper moves to the next task.
+  A helper works one order through: tasks for the order they are on score higher
+  (follow-through), the same step for another order comes next (batching, two patties
+  grilled together), and tool jobs go before placed-only ingredients (tool-first).
 - Helpers do not play minigames. The result rolls from skill, the tool's quality (PRD 8)
   and satisfaction. A bad roll drops grease as a bad chef prep does (PRD 9).
 - With nothing to do they wait by a desk, or chat (section 7). They slip and are helped
