@@ -101,3 +101,21 @@ func test_the_same_prep_is_batched_across_two_identical_orders():
 	b.done(1)
 	b.rebuild(_world([_ticket(2, ["bun"]), _ticket(1, ["bun"])], {"stations": stations}))
 	assert_eq(b.best_for(DUTIES, STOVE + Vector2i(1, 0), 1).key, "fetch:1:0", "then on with the order they are on")
+
+
+func _after_cheese_for_order_two(free_tops: int) -> JobBoard:
+	var b := JobBoard.new()
+	b.rebuild(_world([_ticket(2, ["cheese", "bun"]), _ticket(1, ["cheese"])], {"free_tops": 5}))
+	_after(b, "fetch:2:0")   # order 2's cheese fetched
+	b.rebuild(_world([_ticket(2, ["bun"]), _ticket(1, ["cheese"])], {"free_tops": free_tops}))
+	return b
+
+
+func test_the_same_fetch_is_batched_across_two_identical_orders():
+	var b := _after_cheese_for_order_two(5)
+	assert_eq(b.best_for(DUTIES, BOX, 1).key, "fetch:1:0", "order 1's cheese before order 2's bun")
+
+
+func test_fetches_are_not_batched_when_no_worktop_is_free():
+	var b := _after_cheese_for_order_two(0)
+	assert_eq(b.best_for(DUTIES, BOX, 1).key, "fetch:2:0", "on with the order they are on")
