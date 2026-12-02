@@ -3,7 +3,7 @@ extends "res://test/helpers/game_case.gd"
 ## it cannot (T-69): a cell past the kerb is no task, and a failed task is not retried at once.
 
 const PERSON := 5
-const CLEANING := ["mop", "sponge", "scraper", "spill_kit", "wash_up", "empty_bin"]
+const CLEANING := ["mop", "sponge", "scraper", "spill_kit", "sink", "bin"]
 
 
 func _start() -> FloorMess:

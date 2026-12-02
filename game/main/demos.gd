@@ -437,7 +437,7 @@ func _apply_demo(demo: String) -> void:
 		_demo_hires()
 		game.ledger.money = 40
 		game.desk.pay_staff()
-	elif demo.begins_with("desk_"):   # PRD 10.3/10.4: desk_line, desk_post, desk_cvs, desk_haggle, desk_staff, desk_raise, desk_restock, desk_fire; shoot at 3
+	elif demo.begins_with("desk_"):   # PRD 10.3/10.4: desk_line, desk_post, desk_cvs, desk_haggle, desk_staff, desk_raise, desk_restock, desk_fire, desk_unpaid; shoot at 3
 		game.ledger.record_sale(Game.DEMO_BILL, 5)
 		game.arrivals.clear()
 		game.get_tree().create_timer(1.0).timeout.connect(_demo_desk.bind(demo))
@@ -839,17 +839,22 @@ func _demo_jobs() -> void:
 
 ## PRD 10.3. Two desks along the front wall and a grill cook's post up; the town warmed
 ## up so applicants come. desk_line: the room, the line outside, the pile on the desk and
-## the chef at the desk. desk_post: writing a post. desk_cvs: the pile, the top CV half
+## the chef at the desk. desk_post: writing a post (desk_post_empty: with no cleaning tools). desk_cvs: the pile, the top CV half
 ## dragged right. desk_haggle: a low offer refused.
 func _demo_desk(demo: String) -> void:
 	for c: Vector2i in [Vector2i(8, 6), Vector2i(9, 6)]:
 		game.world.add_station("desk", c)
-	if demo in ["desk_staff", "desk_raise", "desk_restock", "desk_fire"]:   # PRD 10.4: three hires, the week of days 6 to 10
+	if demo in ["desk_staff", "desk_raise", "desk_restock", "desk_fire", "desk_unpaid"]:   # PRD 10.4: three hires, the week of days 6 to 10
 		for c: Vector2i in [Vector2i(7, 6), Vector2i(6, 6)]:
 			game.world.add_station("desk", c)
 		_demo_hires()
 		game.ledger.day = 6   # a new week: everyone picks their days off as the build phase opens
 		game.session.open_build()
+		if demo == "desk_unpaid":   # T-177: money short by one wage, the "who goes unpaid" card open
+			game.ledger.money = game.menu_stock.night_cost() + game.staff.wages_due() - 1
+			game.hud.wages_ui.open()
+			game.get_tree().paused = false   # so the screenshot timer still runs
+			return
 		if demo == "desk_restock":
 			game.hud.menu_notes.open = true
 			game.player.position = Grid.center(Vector2i(1, 5))
@@ -862,13 +867,13 @@ func _demo_desk(demo: String) -> void:
 			var person: int = game.staff.employees.keys()[0]
 			game.hud.desk.staff_ui.open_person(person)
 			var e: Dictionary = game.staff.employee(person)
-			e.pending = {"duty": "wash_up", "raise": 3, "haggle": game.staff._new_haggle(int(e.wage) + 3)}
+			e.pending = {"duty": "sink", "raise": 3, "haggle": game.staff._new_haggle(int(e.wage) + 3)}
 			game.hud.desk.pages.render()
 		elif demo == "desk_fire":   # PRD 10.8: the fed-up washer opened, both fire buttons out
 			game.hud.desk.staff_ui.open_person(game.staff.employees.keys()[2])
 			game.hud.desk.staff_ui._set_firing(true)
 		return
-	game.staff.add_post("Grill cook", ["grill", "fetch", "assemble"], 1, 1, game.desk.desk_count())
+	game.staff.add_post("Grill cook", ["stove"], 1, 1, game.desk.desk_count())
 	for p in game.town.people:
 		p.affinity = 0.5
 	game.session.open_build()
@@ -877,9 +882,20 @@ func _demo_desk(demo: String) -> void:
 		game.player.look(Vector2i(1, 0))
 		return
 	game.desk.open_desk()
-	if demo == "desk_post":
-		game.hud.desk.draft_post("Dish washer", ["wash_up", "empty_bin", "clear_tables"], 2, 1)
+	if demo == "desk_post":   # a hob, a chopping board and a soda fountain in the room
+		for tool: Array in [["board", Vector2i(2, 5)], ["fountain", Vector2i(3, 5)]]:
+			game.world.add_station("counter", tool[1])
+			game.world.add_station(tool[0], tool[1])
+		game.hud.desk.draft_post("Line cook", ["stove", "board", "fountain"], 2, 1)
 		game.hud.desk.select("duty:take_orders")
+	elif demo == "desk_post_empty":   # no bin, sink or cleaning tool: the Cleaning column says why
+		for st: Station in game.stations.values().duplicate():
+			if st.type in ["sink", "bin"]:
+				game.world._unregister(st)
+				st.queue_free()
+		for st: Station in game.highs.values():
+			st.kit_tool = ""
+		game.hud.desk.draft_post("Dish washer", ["clear_tables"], 2, 1)
 	elif demo == "desk_cvs":
 		game.hud.desk.show_tab("cvs")
 		game.get_tree().create_timer(0.6).timeout.connect(game.hud.desk.drag_to.bind(120.0))
@@ -893,9 +909,9 @@ func _demo_desk(demo: String) -> void:
 ## Three hires for the staff demos: a happy grill cook, a so-so server and a fed-up
 ## washer two nights from quitting.
 func _demo_hires() -> void:
-	for h: Array in [[2, "Grill cook", ["grill", "fetch", "assemble"], 1, 1, 0.85, 0],
-			[5, "Server", ["take_orders", "take_payment", "carry_trays", "clear_tables"], 2, 2, 0.5, 0],
-			[9, "Washer", ["wash_up", "empty_bin"], 0, 1, 0.12, 2]]:
+	for h: Array in [[2, "Grill cook", ["stove"], 1, 1, 0.85, 0],
+			[5, "Server", ["take_orders", "till", "serve_tables", "clear_tables"], 2, 2, 0.5, 0],
+			[9, "Washer", ["sink", "bin"], 0, 1, 0.12, 2]]:
 		var pid := game.staff.add_post(h[1], h[2], h[3], h[4], 99)
 		var cv := game.staff._make_cv(h[0], Staff.skills_from(game.town.people[h[0]].tolerance), game.town.rating(h[0]), 1.0, pid)
 		game.staff.cvs.append(cv)

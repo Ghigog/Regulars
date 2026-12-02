@@ -105,19 +105,22 @@ func _start(h: Helper, s: Dictionary) -> bool:
 			s.dish = from.dish
 	match str(s.do):
 		"deliver":
-			var st: Station = crew.task_end._dish_needing(int(s.ticket), str(Tray.parse(h.held).get("id", ""))) \
-				if s.get("assemble", false) else null
-			if st != null:
-				s.at = st.cell
-				s.mode = "add"
+			# Cooked food is combined loose with what is made for the same dish (a bun on a
+			# patty), else goes down by where plates are built (the pass); it is plated up at
+			# the end.
+			var tk: Dictionary = crew.game.serving.find_ticket(int(s.ticket))
+			var join: Variant = crew.room_view.loose_to_join(tk, h.held, crew.room_view._assembly_cell(), h) if not tk.is_empty() else null
+			var plate: Station = crew.task_end._dish_needing(int(s.ticket), str(Tray.parse(h.held).get("id", "")))
+			if plate != null:   # a plate already made up that still lacks it
+				s.at = plate.cell
+			elif join != null:
+				s.at = join
 			else:
-				# A cook who also plates puts it by where plates are built (the pass).
-				var plating: bool = s.get("assemble", false)
-				var c: Variant = crew.room_view._free_surface(crew.room_view._assembly_cell() if plating else h.cell(), h, plating)
+				var c: Variant = crew.room_view._free_surface(crew.room_view._assembly_cell(), h, true)
 				if c == null:
 					return false
 				s.at = c
-				s.mode = "put"
+			s.mode = "put"
 		"leave":
 			# Raw food for a cook goes on the press tool itself, where it is worked in
 			# place; else (a heat tool, or it is in use) on a worktop beside it.
@@ -128,17 +131,31 @@ func _start(h: Helper, s: Dictionary) -> bool:
 					return false
 				s.at = c
 		"stash":
-			var c: Variant = crew.room_view._free_surface(s.get("at", h.cell()), h, false, h.held == "dishes")
+			var c: Variant = crew.room_view._free_surface(s.get("at", h.cell()), h)
 			if c == null:
 				return false
 			s.at = c
 		"set_out":
 			if h.held != "dishes":
 				return false
-			var c: Variant = crew.room_view._free_surface(crew.room_view._assembly_cell(), h, true, true)
+			var c: Variant = crew.room_view._free_surface(crew.room_view._assembly_cell(), h, true)
 			if c == null:
 				return false
 			s.at = c
+		"cup_it":
+			var tk: Dictionary = crew.game.serving.find_ticket(int(s.ticket))
+			var id := str(Tray.parse(h.held).get("id", ""))
+			var stack: Variant = crew.game.world.dish_home("cups", h.cell(), false, true)
+			if tk.is_empty() or stack == null:
+				return false
+			s.line = -1
+			for li: int in crew.task_end._unplated(tk):
+				if tk.order.lines[li].item.course == "drink" and (tk.order.lines[li].item.ingredients as Array).has(id):
+					s.line = li
+					break
+			if s.line < 0:
+				return false
+			s.at = stack.cell
 		"get_cup":
 			var tk: Dictionary = crew.game.serving.find_ticket(int(s.ticket))
 			if tk.is_empty() or h.held != "":
@@ -165,7 +182,7 @@ func _start(h: Helper, s: Dictionary) -> bool:
 			var sink := crew.room_view._nearest("sink", h.cell(), true)
 			if sink == null:
 				# Every sink is full: the dishes go down on a free counter instead.
-				var c: Variant = crew.room_view._free_surface(h.cell(), h, false, true)
+				var c: Variant = crew.room_view._free_surface(h.cell(), h)
 				if c == null:
 					return false
 				s.do = "stash"
@@ -189,15 +206,6 @@ func _start(h: Helper, s: Dictionary) -> bool:
 			return h.go_to(s.at)
 		"drop":
 			return h.go_to(h.cell())
-		"set_plates":
-			var steps: Variant = crew.task_end._plate_steps(h, int(s.ticket))
-			if steps == null or (steps as Array).is_empty():
-				return false
-			h.steps.pop_front()
-			for i in range((steps as Array).size() - 1, -1, -1):
-				h.steps.push_front(steps[i])
-			h.step_started = false
-			return _start_next(h)
 		"assemble":
 			var steps: Variant = crew.task_end._assemble_steps(h, int(s.ticket))
 			if steps == null:
@@ -207,6 +215,9 @@ func _start(h: Helper, s: Dictionary) -> bool:
 				h.steps.push_front(steps[i])
 			h.step_started = false
 			return true if not h.steps.is_empty() and _start_next(h) else false
+		"under":
+			if h.held != "dishes" or crew.room_view.loose_ings(crew.game.world.station_at(s.at)).is_empty():
+				return false
 		"add":
 			var st: Station = crew.task_end._dish_needing(int(s.ticket), str(Tray.parse(h.held).get("id", "")))
 			if st == null:
@@ -325,7 +336,7 @@ func _work(h: Helper, s: Dictionary) -> float:
 			crew._using[h] = st
 			h.punch()
 			return HelperWork.task_seconds("pour", h.rating, sat) / clampf(st.q("pour"), 0.5, 2.0)
-		"deliver", "leave", "stash", "set_out", "add":
+		"deliver", "leave", "stash", "set_out", "add", "under", "cup_it", "lift", "onto":
 			if st == null or st.prep_by >= 0:
 				return -1.0
 			return HelperWork.task_seconds("put", h.rating, sat)

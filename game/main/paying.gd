@@ -185,12 +185,12 @@ func send_to_till(table: Station) -> Guest:
 
 
 ## Someone who could bring the bill and can see the table: a chef, or a helper with
-## the take_payment duty (PRD 11.4).
+## the till duty (PRD 11.4).
 func _bill_watchers() -> Array[Player]:
 	var out: Array[Player] = game.chefs.duplicate()
 	if game.crew != null:
 		for h in game.crew.helpers:
-			if game.crew.has_duty(h, "take_payment"):
+			if game.crew.has_duty(h, "till"):
 				out.append(h)
 	return out
 

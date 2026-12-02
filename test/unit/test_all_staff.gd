@@ -116,6 +116,9 @@ func _state_of(tk: Dictionary) -> String:
 	for e: Dictionary in game.crew.task_end._tagged(int(tk.id)):
 		var d: Dish = e.dish
 		parts.append("%d:%s@%s" % [d.line, str(d.ings), str(e.st.cell) if e.st != null else "hand"])
+	for st: Station in game.stations.values():   # food made and lying loose is progress too
+		if st.item == "dish" and st.dish != null and st.dish.vessel == "" and st.dish.ticket == int(tk.id):
+			parts.append("loose %s@%s" % [str(st.dish.ings), str(st.cell)])
 	return "%s needs %s served %d" % [str(parts), str(game.crew.task_end._ticket_needs(tk)), tk.order.served_count()]
 
 
@@ -215,7 +218,7 @@ func test_the_crew_covers_every_duty_the_room_gives():
 		for k: String in room:
 			offered.append_array(room[k])
 		var held := []
-		for row: Array in CrewDemos.STAFF_CREW:
+		for row: Array in CrewDemos.staff_crew(theme):
 			held.append_array(row[2])
 			assert_eq(Staff.missing_duties(row[2], room), [] as Array[String], "%s: %s has every tool" % [theme, row[1]])
 		for d: String in offered:

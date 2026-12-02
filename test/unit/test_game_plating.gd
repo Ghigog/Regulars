@@ -166,6 +166,6 @@ func test_a_helper_never_sets_plates_out_under_the_till():
 	var till: Station = game.paying.till_station()
 	var rv: Variant = game.crew.room_view
 	var h: Helper = Helper.new()
-	var c: Variant = rv._free_surface(till.cell, h, false, true)
+	var c: Variant = rv._free_surface(till.cell, h)
 	assert_ne(c, till.cell)
 	h.free()

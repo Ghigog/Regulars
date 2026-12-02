@@ -90,6 +90,7 @@ var _toast_tween: Tween
 var day_ui := HudDay.new(self)   # the clock, the calendar's day tags, the board, prompts, tickets and banners
 var options_ui := HudOptions.new(self)   # the options screen, the title and the pause menu
 var receipt_ui := HudReceipt.new(self)   # the end-of-day receipt and the critic's review
+var wages_ui := HudWages.new(self)   # the card that asks who goes unpaid when the door opens
 var goals_ui := HudGoals.new(self)   # the build night's goals card
 var beauty_ui := HudBeauty.new(self)   # the beauty plaque of the build view
 var hints_ui := HudHints.new(self)   # ready marks, the build notes and the lifted piece's strip

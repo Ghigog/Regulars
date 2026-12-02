@@ -9,7 +9,7 @@ func test_a_helper_mops_the_trail_feet_left_behind_a_patch():
 	_to_build()
 	game.day.start_day()
 	game.arrivals.assign([{"time": 99999.0, "idx": 13}])   # no guests wait, but the day stays open
-	game.crew.crew_demos.demo_hire(PERSON, "Server", ["take_orders", "carry_trays", "clear_tables", "mop", "sponge"], Vector2i(5, 3))
+	game.crew.crew_demos.demo_hire(PERSON, "Server", ["take_orders", "serve_tables", "clear_tables", "mop", "sponge"], Vector2i(5, 3))
 	var mess: FloorMess = game.floor_dirt.mess
 	var row: Array[Vector2i] = [Vector2i(8, 5), Vector2i(7, 5), Vector2i(7, 4)]
 	mess.track_chance = 1.0

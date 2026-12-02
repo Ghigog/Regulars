@@ -26,12 +26,20 @@ func desk_in_front(ch: Player = null) -> Station:
 
 ## The duties a post can hold tonight, by kind, read from the room (`Staff.room_duties`).
 func room_duties() -> Dictionary:
+	var nodes := []
 	var pieces := []
 	for st: Station in game.stations.values() + game.highs.values():   # a shelf's tool is kept high (PRD 9.4)
+		if st.node != "":
+			nodes.append(st.node)
 		pieces.append(st.type)
 		if st.kit_tool != "":
 			pieces.append(st.kit_tool)
-	return Staff.room_duties(game.menu_stock.kitchen_tools(), pieces)
+		for b: String in game.kitchen.stock(st.cell):   # a rack or cup stack kept in storage
+			if Kitchen.is_dish(b):
+				pieces.append(b)
+	if game.paying.till_station() != null:
+		pieces.append("till")
+	return Staff.room_duties(nodes, pieces)
 
 
 ## The desk screen, at night only, from either chef. Everything about staff is done here.
@@ -165,10 +173,10 @@ func staff_wages() -> int:
 ## The night ends as the door opens: wages are paid with the stock, a STAFF line on the
 ## receipt. A wage that cannot be paid is not owed later; that employee takes the hit
 ## instead. Satisfaction moves, and anyone at the bottom too long quits.
-func pay_staff() -> Dictionary:
+func pay_staff(unpaid_ids: Array[int] = []) -> Dictionary:
 	if game.staff.employees.is_empty():
 		return {}
-	var night := game.staff.end_night(game.ledger.money)
+	var night := game.staff.end_night(game.ledger.money, unpaid_ids)
 	game.ledger.pay_staff(int(night.paid), (night.unpaid as Array).size())
 	var words: Array[String] = []
 	for p: int in night.unpaid:

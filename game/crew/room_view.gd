@@ -18,6 +18,7 @@ func world() -> Dictionary:
 	var storage := []
 	var items := []
 	var made: Array = []
+	var owned := {}      # ticket id -> kinds lying loose, combined for it
 	var tables := []
 	var sinks := []
 	var bins := []
@@ -29,7 +30,7 @@ func world() -> Dictionary:
 		var jobs := Kitchen.jobs_of(st.node) if Kitchen.has_node(st.node) else {}
 		var is_tool := false
 		for j: String in jobs:
-			is_tool = is_tool or (Staff.TOOL_DUTIES.has(j) and float(jobs[j]) > 0.0)
+			is_tool = is_tool or (float(jobs[j]) > 0.0 and Staff.duty_of_tool(st.node) != "")
 		if is_tool:
 			var row := {"id": c, "cell": c, "tool": st.node, "busy": st.item != "" or st.prep_by >= 0}
 			if jobs.has("pour"):
@@ -69,6 +70,11 @@ func world() -> Dictionary:
 					items.append({"id": "c:%d,%d" % [c.x, c.y], "kind": p.id, "cell": c, "state": "raw", "form": st.item})
 				else:
 					made.append(p.id)
+		if st.item == "dish" and st.dish != null and st.dish.vessel == "" and not st.dish.dirty:
+			if st.dish.ticket >= 0:   # food combined loose on a worktop is its ticket's own
+				owned[st.dish.ticket] = owned.get(st.dish.ticket, []) + st.dish.ings
+			else:
+				made.append_array(st.dish.ings)
 		if Station.is_table(st.type):
 			var tid := "%d,%d" % [c.x, c.y]
 			var waiting: Array = crew.game.seating._guests_to_order(st)
@@ -87,7 +93,14 @@ func world() -> Dictionary:
 			ready.append(st)
 	if not has_sink:
 		tables = tables.filter(func(t: Dictionary) -> bool: return t.state != "clear")
+	var on_tops := made.duplicate()   # made and lying on a worktop (not in a hand)
 	for hand: Player in crew.game.serving.hands():
+		for d: Dish in hand.dishes:   # a loose stack being carried to its plate
+			if d.vessel == "" and not d.is_empty():
+				if d.ticket >= 0:
+					owned[d.ticket] = owned.get(d.ticket, []) + d.ings
+				else:
+					made.append_array(d.ings)
 		var p := Tray.parse(hand.held)
 		if p.is_empty():
 			continue
@@ -104,8 +117,25 @@ func world() -> Dictionary:
 	# Tickets: what each still needs, less what is made and lying about.
 	var leftovers := _leftovers()   # first: it tags unclaimed plates to the orders they fit
 	var rows := []
+	var unmade := {}   # ticket -> something it needs is not lying loose or plated yet
 	for tk: Dictionary in crew.game.tickets:
-		rows.append({"id": int(tk.id), "needs": crew.task_end._ticket_needs(tk)})
+		var needs: Array = crew.task_end._ticket_needs(tk)
+		for k: Variant in owned.get(int(tk.id), []):
+			if needs.has(k):
+				needs.erase(k)
+			else:
+				made.append(k)   # more than it needs: free for another ticket
+		rows.append({"id": int(tk.id), "needs": needs.duplicate()})
+		var pool := on_tops.duplicate()
+		for k: Variant in needs:
+			if Pantry.ITEMS.has(str(k)) and Pantry.is_drink(str(k)):
+				continue   # a drink is poured into its cup, not plated
+			if pool.has(k):
+				pool.erase(k)
+			else:
+				unmade[int(tk.id)] = true
+		if not unmade.has(int(tk.id)):
+			unmade[int(tk.id)] = false
 	var lacks := HelperWork.ticket_lacks(rows, made)
 	var burnt := []
 	for st: Station in crew.game.stations.values():
@@ -113,6 +143,7 @@ func world() -> Dictionary:
 		if not p.is_empty() and p.state == "burnt" and Kitchen.has_node(st.node):
 			burnt.append({"cell": st.cell, "kind": p.id, "duty": Staff.duty_of_tool(st.node)})
 	var tickets := []
+	var no_room := _free_surfaces() == 0
 	for tk: Dictionary in crew.game.tickets:
 		var cell: Vector2i = _assembly_cell()
 		for e: Dictionary in crew.task_end._tagged(int(tk.id)):
@@ -123,11 +154,12 @@ func world() -> Dictionary:
 		var coming := false
 		for h in crew.helpers:
 			coming = coming or (Tray.parse(h.held).get("state", "") == "prep" and int(h.task.get("ticket", -1)) == int(tk.id))
-		var unplated := crew.task_end._unplated(tk)
-		var on_plates := unplated.is_empty() and crew.task_end._ticket_needs(tk).is_empty()
+		var on_plates := crew.task_end._ticket_needs(tk).all(func(k: Variant) -> bool: return Pantry.ITEMS.has(str(k)) and Pantry.is_drink(str(k))) \
+				and crew.task_end._unplated(tk).all(func(li: int) -> bool: return tk.order.lines[li].item.course == "drink")
 		tickets.append({"id": int(tk.id), "cell": cell, "lacks": lacks[int(tk.id)], "wait": _wait_of(tk.guest),
-			"assembled": on_plates or coming, "plated": unplated.is_empty() or not _plates_left(tk, unplated),
-			"started": unplated.size() < tk.order.lines.size() - tk.order.served_count(), "unplated": unplated.size()})
+			"assembled": on_plates or coming, "all_made": not unmade[int(tk.id)],
+			"food_lines": tk.order.lines.filter(func(l: Dictionary) -> bool: return not tk.order._served(l) and l.item.course != "drink").size(),
+			"stalled": owned.has(int(tk.id)) and no_room, "loose": _worktops_for(tk, lacks[int(tk.id)])})
 	var fallen := []
 	var down: Dictionary = crew.game.floor_dirt.down
 	for who in down:
@@ -150,7 +182,7 @@ func world() -> Dictionary:
 	return {"stations": tools, "storage": storage, "items": items, "tickets": tickets, "dishes": _carries(ready),
 		"leftovers": leftovers,
 		"bills": bills, "tables": tables, "dirt": dirt, "grease": grease, "fallen": fallen, "sinks": sinks, "bins": bins,
-		"burnt": burnt, "plate_room": _free_surfaces()}
+		"burnt": burnt, "free_tops": maxi(0, _free_surfaces() - 1 - _carried_to_tops())}   # one is kept clear for what is left for a cook
 
 
 ## Plates and cups set out for an order that no longer needs them (its guest was served
@@ -293,11 +325,8 @@ func _free_tool_top(st: Station, h: Helper) -> bool:
 
 
 ## The nearest free worktop (a counter or the pass) to `near`: nothing on it, nobody
-## else heading there. With `pass_first`, the pass wins where it is free. Food (not
-## `for_plate`) never takes the last free worktop while a ticket waits for its plates to
-## be set out (PRD 10.7): one ticket's food lying about could otherwise fill every
-## worktop and leave nowhere to plate it.
-func _free_surface(near: Vector2i, h: Helper, pass_first := false, for_plate := false) -> Variant:
+## else heading there. With `pass_first`, the pass wins where it is free.
+func _free_surface(near: Vector2i, h: Helper, pass_first := false) -> Variant:
 	var best: Variant = null
 	var best_d := INF
 	for st: Station in crew.game.stations.values():
@@ -317,28 +346,29 @@ func _free_surface(near: Vector2i, h: Helper, pass_first := false, for_plate := 
 		if d < best_d:
 			best_d = d
 			best = st.cell
-	if best != null and not for_plate and _free_surfaces() <= 1 and _plates_wanted():
-		return null
 	return best
 
 
-## Whether the stacks hold a plate or cup for any of these lines of a ticket.
-func _plates_left(tk: Dictionary, lines: Array) -> bool:
-	for li: int in lines:
-		var stack: Variant = crew.game.world.dish_home("cups") if tk.order.lines[li].item.course == "drink" else rack_with_plates()
-		if stack != null and stack.count > 0:
-			return true
-	return false
+## The worktops a ticket's food still to be made will take: one for each dish still to be
+## plated (its food lies loose in one stack), one for each drink still to pour (its cup).
+func _worktops_for(tk: Dictionary, lacks: Array) -> int:
+	var n := 0
+	for li: int in crew.task_end._unplated(tk):
+		if tk.order.lines[li].item.course != "drink":
+			n += 1
+	for k: Variant in lacks:
+		if Pantry.ITEMS.has(str(k)) and Pantry.is_drink(str(k)):
+			n += 1
+	return n
 
 
-## Whether a ticket has an item with no plate set out and a rack has one for it.
-func _plates_wanted() -> bool:
-	if rack_with_plates() == null:
-		return false
-	for tk: Dictionary in crew.game.tickets:
-		if not crew.task_end._unplated(tk).is_empty():
-			return true
-	return false
+## How many helpers carry something that will take a worktop when put down.
+func _carried_to_tops() -> int:
+	var n := 0
+	for h in crew.helpers:
+		if h.held != "":
+			n += 1
+	return n
 
 
 ## How many worktops are free for a plate, nobody on their way to them.
@@ -351,6 +381,111 @@ func _free_surfaces() -> int:
 				and not crew.game.kitchen.holds_cleaning(st.cell):
 			n += 1
 	return n
+
+
+## The ids of the food lying loose on a worktop (a made thing, or a stack of them with no
+## plate under it); empty for anything else.
+func loose_ings(st: Station) -> Array:
+	if st.prep_by >= 0 or st.draining():
+		return []
+	if st.item == "dish":
+		return (st.dish.ings.duplicate() if st.dish != null and st.dish.vessel == "" and not st.dish.dirty else [])
+	var p := Tray.parse(st.item)
+	return [p.id] if not p.is_empty() and p.state == "prep" else []
+
+
+## The nearest worktop of loose food that `held` (a made thing) joins into one of the
+## ticket's dishes: everything on it and `held` go into one line's recipe, so loose food
+## takes as few worktops as it can. null when there is none.
+func loose_to_join(tk: Dictionary, held: String, near: Vector2i, h: Helper) -> Variant:
+	var id := str(Tray.parse(held).get("id", ""))
+	var order: Tray = tk.order
+	var best: Variant = null
+	var best_d := INF
+	for st: Station in crew.game.stations.values():
+		if crew._claims.has(st.cell) and crew._claims[st.cell] != h:
+			continue
+		if st.item == "dish" and st.dish != null and st.dish.ticket >= 0 and st.dish.ticket != int(tk.id):
+			continue   # another ticket's stack
+		var have := loose_ings(st)
+		if have.is_empty():
+			continue
+		var fits := false
+		for l: Dictionary in order.lines:
+			if order._served(l) or l.item.course == "drink":
+				continue
+			var want: Array = l.item.ingredients.duplicate()
+			if not want.has(id):
+				continue
+			var ok := true
+			for k: Variant in have + [id]:
+				if want.has(k):
+					want.erase(k)
+				else:
+					ok = false
+					break
+			if ok:
+				fits = true
+				break
+		if not fits:
+			continue
+		var d := Dish.new()
+		for k: Variant in have:
+			d.add(Tray.kind("prep", str(k)), 1.0)
+		if d.refusal(held, crew.game.menu.items) != "":
+			continue
+		var dist := float(absi(st.cell.x - near.x) + absi(st.cell.y - near.y))
+		if dist < best_d:
+			best_d = dist
+			best = st.cell
+	return best
+
+
+## Whether the loose food on `st` is more than the ticket it was made for still needs: what
+## that ticket needs, less its other loose food, leaves none of this unneeded.
+func _surplus(st: Station) -> bool:
+	var tk: Dictionary = crew.game.serving.find_ticket(st.dish.ticket)
+	if tk.is_empty():
+		return true
+	var needs: Array = crew.task_end._ticket_needs(tk)
+	for other: Station in crew.game.stations.values():
+		if other != st and other.item == "dish" and other.dish != null and other.dish.vessel == "" and other.dish.ticket == st.dish.ticket:
+			for k: Variant in other.dish.ings:
+				needs.erase(k)
+	for k: Variant in st.dish.ings:
+		if needs.has(k):
+			return false
+	return true
+
+
+## The nearest worktop of loose food (a lone made thing or a stack) all of which is among
+## `want` and not in `taken`. null when there is none.
+func loose_for_line(want_in: Array, near: Vector2i, taken: Dictionary, ticket: int, h: Helper) -> Variant:
+	var best: Variant = null
+	var best_d := INF
+	for st: Station in crew.game.stations.values():
+		if taken.has(st.cell) or (crew._claims.has(st.cell) and crew._claims[st.cell] != h):
+			continue
+		var have := loose_ings(st)
+		if have.is_empty() or not (st.item != "dish" or st.dish.ticket < 0 or st.dish.ticket == ticket or _surplus(st)):
+			continue
+		var want: Array = want_in.duplicate()
+		var ok := true
+		for k: Variant in have:
+			if want.has(k):
+				want.erase(k)
+			else:
+				ok = false
+				break
+		if not ok:
+			continue
+		var d := float(absi(st.cell.x - near.x) + absi(st.cell.y - near.y))
+		if st.item == "dish" and st.dish.ticket == ticket:
+			d -= 1000.0   # its own food first
+		if d < best_d:
+			best_d = d
+			best = st.cell
+	return best
 
 
 ## The nearest piece holding the prepped `kind` loose (on no plate), not in `taken`.

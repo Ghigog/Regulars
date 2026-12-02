@@ -4,7 +4,9 @@ extends RefCounted
 ## place and the duties that may do it. Helpers take the nearest, most urgent task their
 ## duties allow and reserve it; a chef doing a task takes it off the board; a chef can take
 ## anything a helper holds or is cooking, and the helper moves on. Results for helpers roll
-## from skill, the tool's quality and satisfaction. Pure logic: the game fills `rebuild`
+## from skill, the tool's quality and satisfaction. A helper works one order through: the board
+## remembers the order they are on and the step they last did, and favours that order, then the
+## same step for another order (see `FOLLOW_THROUGH`). Pure logic: the game fills `rebuild`
 ## with plain data each frame (or when anything changes) and calls `assign`.
 ##
 ## The world `rebuild` reads (every key optional, every list may be empty):
@@ -18,14 +20,12 @@ extends RefCounted
 ##       on a tool, "held" in someone's hands. Each covers one of a ticket's lacks. `kind`
 ##       is what it is being made into (a lemon on a juicer is lemonade); `form`, what it
 ##       is now ("raw:lemon"), where that differs from `HelperWork.hold_for(kind)`.
-##   tickets:  [{id, cell, lacks: [kinds], wait: seconds, assembled: bool, plated: bool, started: bool,
-##       unplated: int}]
+##   tickets:  [{id, cell, lacks: [kinds], wait: seconds, assembled: bool, loose: int}]
 ##       an order on the rail. `lacks`: ingredients it still needs made (a kind twice for
-##       two). With nothing lacking and food still loose, it is assembled at `cell`.
-##       Until each of its items has a plate or cup set out (`plated` false), they are set
-##       out first (PRD 10.7), so what is made goes straight on them instead of filling
-##       the worktops. `started`: some are out already; `unplated`: how many are still to
-##       set out, a worktop each.
+##       two), cooked and left loose on the worktops. With nothing lacking and food still
+##       loose (`assembled` false) it is plated up at `cell`, at the end (PRD 10.7), by a hire
+##       with the plate-up duty. `loose`: worktops its loose food will take (absent: one per
+##       lack that is not a drink, a drink being poured straight into its cup).
 ##   dishes:   [{id, cell, cells, table, wait}]   one or two finished plates or cups on
 ##       worktops (`cells`) for the same table, to carry together.
 ##   leftovers: [{cell}]  a plate or cup set out for an order that no longer needs it:
@@ -40,11 +40,15 @@ extends RefCounted
 ##   bins:     [{cell, full: bool}]
 ##   burnt:    [{cell, duty}]              burnt food on a tool, blocking it: scraped into the
 ##       bin by whoever works that tool (`duty`, PRD 10.7).
-##   plate_room: int                       free worktops plates could be set out on.
+##       all_made (default true): false while some of it is still in a hand or at a tool, so
+##       nobody plates up a ticket still being made.
+##       food_lines (default 1): the dishes it has to plate; 0 for a drinks-only order, which
+##       is never plated up (its cups are filled at the dispenser).
+##   free_tops: int                        free worktops loose food could be put on.
 
 ## How urgent each kind of task is before it waits, in points. (tunable)
 const URGENCY := {
-	"help_up": 6.0, "carry": 5.0, "plates": 4.5, "assemble": 4.0, "scrap": 3.8, "prep": 3.5, "bill": 3.5, "fetch": 3.0, "order": 3.0,
+	"help_up": 6.0, "carry": 5.0, "plate_up": 4.0, "scrap": 3.8, "prep": 3.5, "bill": 3.5, "fetch": 3.0, "order": 3.0,
 	"clear": 2.0, "tidy": 2.0, "dirt": 1.0, "wash": 1.5, "bin": 1.5,
 }
 const DIRT_FROM := 2           # dirt at this level or more adds urgency per level
@@ -53,6 +57,18 @@ const TRAIL_URGENCY := 0.5     # tunable: level 1 dirt (a tracked trail) ranks b
 const WAIT_PULL := 0.05        # tunable: urgency a second of waiting adds
 const URGENCY_CELLS := 4.0     # tunable: cells of walking an urgency point is worth
 const FAILED_COOLDOWN := 5.0   # tunable: seconds a task a helper failed is kept from that helper
+## Working one dish through (a helper's own pick only; a chef takes what they like). Points of
+## urgency, 1 point being `URGENCY_CELLS` of walking. (tunable)
+## FOLLOW_THROUGH stays under help_up (6.0) minus a prep (3.5), so a fallen guest at a similar
+## distance still wins, and it beats other orders' fetch and prep at equal distance.
+## BATCH is below FOLLOW_THROUGH, yet above FOLLOW_THROUGH minus the prep-over-fetch gap (0.5):
+## the same prep for another order (a second patty on the grill) beats the current order's next
+## fetch (a bun), so they are grilled together; once none is left, FOLLOW_THROUGH wins again.
+## Only prep is batched: batching fetches too let cooks fill the worktops and deadlock a busy day.
+## TOOL_FIRST is a tie-break: a tool job goes before a placed-only ingredient (a bun).
+const FOLLOW_THROUGH := 1.8
+const BATCH := 1.7
+const TOOL_FIRST := 0.3
 const REACT_BASE := 0.5        # tunable: seconds a content helper takes to pick a new task
 
 ## A helper's prep roll. (tunable)
@@ -62,9 +78,13 @@ const BAD_BASE := 0.4          # bad chance for a one-star cook at a base tool
 
 ## The duties for each task type. Prep is the tool's (`Staff.duty_of_tool`), per station.
 const DUTIES := {
-	"fetch": ["fetch"], "assemble": ["assemble"], "plates": ["assemble"], "tidy": ["assemble"], "carry": ["carry_trays"], "order": ["take_orders"],
-	"bill": ["take_payment"], "clear": ["clear_tables"], "help_up": ["help_up"], "wash": ["wash_up"], "bin": ["empty_bin"],
+	"carry": ["serve_tables"], "order": ["take_orders"], "bill": ["till"], "clear": ["clear_tables"],
+	"wash": ["sink"], "bin": ["bin"], "plate_up": ["assemble"],
 }
+## Tasks any cooking hire may take (a fetch with no tool to go to, tidying, a scrap with no
+## tool of its own), and the one anyone may (a hand up for a fallen guest).
+const COOKING_TASKS: Array[String] = ["fetch", "tidy", "scrap"]
+const OPEN_TASKS: Array[String] = ["help_up"]
 
 var tasks: Dictionary = {}         # key -> task
 var reserved: Dictionary = {}      # key -> helper (person id)
@@ -72,6 +92,8 @@ var held_by: Dictionary = {}       # helper -> key
 var station_of: Dictionary = {}    # helper -> the station their prep task uses
 var chef_keys: Dictionary = {}     # key -> true: a chef is doing it
 var failed: Dictionary = {}        # helper -> {key: seconds left}: tasks they could not do
+var order_of: Dictionary = {}      # helper -> the ticket they are working on
+var last_step: Dictionary = {}     # helper -> {type, kind} of the task they last finished
 var _stations: Dictionary = {}     # station id -> station
 
 
@@ -116,7 +138,16 @@ func rebuild(world: Dictionary) -> void:
 			_add("bin:%d,%d" % [b.cell.x, b.cell.y], "bin", b.cell, 0.0)
 	for b: Dictionary in world.get("burnt", []):
 		var task := _add("scrap:%d,%d" % [b.cell.x, b.cell.y], "scrap", b.cell, 0.0, {"kind": b.get("kind", "")})
-		task.duties = [b.duty] if str(b.get("duty", "")) != "" else ["fetch"]
+		if str(b.get("duty", "")) != "":
+			task.duties = [b.duty]
+	# A helper's order is remembered while some task on the board still carries its ticket.
+	var live := {}
+	for task: Dictionary in tasks.values():
+		if task.has("ticket"):
+			live[task.ticket] = true
+	for person: int in order_of.keys():
+		if not live.has(order_of[person]):
+			order_of.erase(person)
 	# A chef's claim lasts while its task does.
 	for key: String in chef_keys.keys():
 		if not tasks.has(key):
@@ -151,27 +182,30 @@ func _add(key: String, type: String, cell: Vector2i, wait: float, extra := {}) -
 func _ingredient_tasks(world: Dictionary) -> void:
 	var items: Array = (world.get("items", []) as Array).duplicate()
 	var storage: Array = world.get("storage", [])
-	var room := int(world.get("plate_room", 99))
-	var waiting_plates := false
+	var room := int(world.get("free_tops", 99))
+	var waiting := false
 	for t: Dictionary in world.get("tickets", []):
 		var lacks: Array = t.get("lacks", [])
 		var wait := float(t.get("wait", 0.0))
-		if lacks.is_empty():
-			if not t.get("assembled", false):
-				_add("assemble:%s" % str(t.id), "assemble", t.cell, wait, {"ticket": t.id})
-			continue
-		if not t.get("plated", true):
-			# No more plates set out than worktops to set them on; a ticket with none and
-			# no worktop free waits, rather than have food made with nowhere to go. One
-			# with some out goes on cooking meanwhile.
-			# The oldest ticket waiting sets out what fits, so a busy room never stalls.
-			var need := maxi(1, int(t.get("unplated", 1)))
-			if room >= need or (room > 0 and not waiting_plates):
-				room -= mini(need, room)
-				waiting_plates = true
-				_add("plates:%s" % str(t.id), "plates", t.cell, wait, {"ticket": t.id})
-			elif not t.get("started", false):
+		# (A ticket whose loose food fills the room is plated up early too, to free worktops.)
+		var made_all := lacks.all(func(k: Variant) -> bool: return _is_drink(str(k)))
+		if made_all or t.get("stalled", false):
+			# All its food is made (a drink in its cup is a finished dish of its own): plate it up.
+			if int(t.get("food_lines", 1)) > 0 and not t.get("assembled", false) and (t.get("all_made", true) or t.get("stalled", false)):
+				_add("plate_up:%s" % str(t.id), "plate_up", t.cell, wait, {"ticket": t.id, "stalled": t.get("stalled", false)})
+			if lacks.is_empty():
 				continue
+		# No more tickets start fetching than there are free worktops for their loose food
+		# (a drink's cup takes one too); the oldest waiting ticket always goes ahead, so a
+		# busy rail never stalls.
+		# What is out already is worked on regardless; only new fetches wait.
+		var need := int(t.get("loose", lacks.size()))
+		var go := true
+		if need > 0:
+			go = need <= room or not waiting
+			if go:
+				room -= mini(need, room)
+				waiting = true
 		for i in lacks.size():
 			var kind := String(lacks[i])
 			var job := Pantry.tool_of(kind) if Pantry.ITEMS.has(kind) else ""
@@ -183,6 +217,8 @@ func _ingredient_tasks(world: Dictionary) -> void:
 			if job == "pour":
 				_prep_task("pour:%s:%d" % [str(t.id), i], kind, job, t, wait, {})
 				continue
+			if not go:
+				continue   # no worktop to spare for it yet
 			var src := Pantry.source_of(kind)
 			var from := _storage_with(storage, src, src == kind)
 			if from.is_empty():
@@ -196,15 +232,23 @@ func _ingredient_tasks(world: Dictionary) -> void:
 				if _options(Pantry.tool_of(kind), kind).is_empty():
 					continue   # nothing to fry it on
 			var dest: Variant = t.cell
+			var line := ""   # a fetch goes to the line of the tool it delivers to; none: any cook
 			if job != "" and job != "none":
 				var st := _best_station(job, kind)
 				if st.is_empty():
 					continue   # no tool in the room can do it
 				dest = st.cell
+				line = st.duty
 			var fetch := {"ticket": t.id, "kind": kind, "source": src, "ready": from.ready, "job": job, "dest": dest}
+			if line != "":
+				fetch.duties = [line]
 			if make != "":
 				fetch.make = make
 			_add("fetch:%s:%d" % [str(t.id), i], "fetch", from.cell, wait, fetch)
+
+
+static func _is_drink(kind: String) -> bool:
+	return Pantry.ITEMS.has(kind) and Pantry.is_drink(kind)
 
 
 ## The item that covers a lack of `kind`: one being made into it, else (for a kind made
@@ -365,7 +409,7 @@ func best_for(duties: Array, cell: Vector2i, person := -1) -> Dictionary:
 				continue
 			if task.get("item") == null:
 				place = picked.cell
-		var score: float = task.urgency * URGENCY_CELLS - _walk(cell, place)
+		var score: float = (task.urgency + _bonus(task, person)) * URGENCY_CELLS - _walk(cell, place)
 		if score > best_score or (score == best_score and key < str(best.get("key", ""))):
 			best_score = score
 			best = task.duplicate()
@@ -376,7 +420,32 @@ func best_for(duties: Array, cell: Vector2i, person := -1) -> Dictionary:
 	return best
 
 
+## The points a helper's memory adds to a task: follow-through to their order, batching the
+## step they just finished onto another order, and tools before placed-only ingredients.
+func _bonus(task: Dictionary, person: int) -> float:
+	var out := 0.0
+	var is_food: bool = task.type == "fetch" or task.type == "prep"
+	if person >= 0 and task.get("stalled", false):
+		out += FOLLOW_THROUGH   # plating up to free worktops is never put behind another order
+	elif person >= 0 and task.has("ticket"):
+		if order_of.get(person) == task.ticket:
+			out += FOLLOW_THROUGH
+		else:
+			var last: Dictionary = last_step.get(person, {})
+			if is_food and not last.is_empty() and last.kind == task.get("kind") and last.type == task.type and task.type == "prep":
+				out += BATCH
+	if is_food:
+		var job := str(task.get("job", ""))
+		if job != "" and job != "none":
+			out += TOOL_FIRST
+	return out
+
+
 func _allowed(task: Dictionary, duties: Array) -> bool:
+	if OPEN_TASKS.has(task.type):
+		return true
+	if COOKING_TASKS.has(task.type) and task.duties.is_empty():
+		return duties.any(Staff.is_cooking)
 	for d in task.duties:
 		if duties.has(d):
 			return true
@@ -429,6 +498,8 @@ func cool(delta: float) -> void:
 func reserve(person: int, task: Dictionary) -> void:
 	release(person)
 	reserved[task.key] = person
+	if task.has("ticket"):
+		order_of[person] = task.ticket
 	held_by[person] = task.key
 	if task.has("station"):
 		station_of[person] = task.station
@@ -443,6 +514,9 @@ func release(person: int) -> void:
 
 
 func done(person: int) -> void:
+	var task := task_of(person)
+	if task.get("type") == "fetch" or task.get("type") == "prep":
+		last_step[person] = {"type": task.type, "kind": task.kind}
 	release(person)
 
 

@@ -49,15 +49,58 @@ func _finish(h: Helper, s: Dictionary) -> Variant:
 			crew.game.audio.sfx("pickup")
 		"deliver", "add":
 			crew._claims.erase(s.at)
-			if st.item == "dish" and st.dish != null and st.dish.refusal(h.held, crew.game.menu.items) == "":
-				crew.game.cooking._use_surface(st, false, h)   # "Add ..."
+			if st.item != "" and (st.item != "dish" or st.dish != null) \
+					and crew.game.cooking._use_surface(st, true, h)[0].begins_with("Add"):
+				crew.game.cooking._use_surface(st, false, h)   # "Add ..." (a bun on a patty)
+				if h.held != "":
+					return null
+				if st.item == "dish" and st.dish != null and st.dish.vessel == "" and st.dish.ticket < 0:
+					st.dish.ticket = int(s.ticket)
 				crew.game.audio.sfx("putdown")
 			elif st.item == "" and s.do == "deliver" and not GamePaying.holds_till(st):
-				st.set_item(h.held, h.held_quality)
+				# Down loose as a stack of one, marked as the ticket's, for the rest to join.
+				var loose := Dish.new()
+				loose.add(h.held, h.held_quality)
+				loose.ticket = int(s.ticket)
+				st.set_dish(loose)
 				h.set_held("")
 				crew.game.audio.sfx("putdown")
 			else:
 				return null
+		"cup_it":
+			var home: Variant = crew.room_view.dish_at(s.at, Dish.CUP)
+			if home == null or home.count <= 0 or Tray.parse(h.held).is_empty():
+				return null
+			home.count -= 1
+			home.refresh()
+			home.used()
+			var cup := Dish.make(Dish.CUP)
+			cup.ticket = int(s.ticket)
+			cup.line = int(s.line)
+			cup.add(h.held, h.held_quality)
+			h.set_held("")
+			h.take_dish(cup)
+			crew.game.audio.sfx("pickup")
+		"lift":
+			crew._claims.erase(s.at)
+			if h.held != "" or st == null or not crew.game.cooking._use_surface(st, true, h)[0].begins_with("Pick up"):
+				return null
+			crew.game.cooking._use_surface(st, false, h)
+			crew.game.audio.sfx("pickup")
+		"onto":
+			crew._claims.erase(s.at)
+			var act: String = crew.game.cooking._use_surface(st, true, h)[0] if h.held != "" and st != null else ""
+			if act != "Plate it" and not act.begins_with("Add"):
+				return null
+			crew.game.cooking._use_surface(st, false, h)
+			crew.game.audio.sfx("putdown")
+		"under":
+			crew._claims.erase(s.at)
+			# The plate in hand slides under the loose food ("Plate it").
+			if h.held != "dishes" or st == null or crew.game.cooking._use_surface(st, true, h)[0] != "Plate it":
+				return null
+			crew.game.cooking._use_surface(st, false, h)
+			crew.game.audio.sfx("putdown")
 		"leave", "stash", "set_out":
 			crew._claims.erase(s.at)
 			if st.item != "" or GamePaying.holds_till(st):
@@ -224,11 +267,11 @@ func _room_clean_tool(duties: Array, cell: Vector2i, fallback: String) -> String
 func _tagged(ticket: int) -> Array:
 	var out := []
 	for st: Station in crew.game.stations.values():
-		if st.item == "dish" and st.dish != null and st.dish.ticket == ticket:
+		if st.item == "dish" and st.dish != null and st.dish.ticket == ticket and st.dish.vessel != "":
 			out.append({"dish": st.dish, "st": st})
 	for hand: Player in crew.game.serving.hands():
 		for d: Dish in hand.dishes:
-			if d.ticket == ticket:
+			if d.ticket == ticket and d.vessel != "":
 				out.append({"dish": d, "st": null})
 	return out
 
@@ -279,49 +322,54 @@ func _dish_needing(ticket: int, kind: String) -> Station:
 	return null
 
 
-## Setting out a plate (or a cup) for each of a ticket's items that has none yet. null
-## when there is nothing to set out or nothing to set it out with.
-func _plate_steps(h: Helper, ticket: int) -> Variant:
-	var tk: Dictionary = crew.game.serving.find_ticket(ticket)
-	if tk.is_empty() or h.held != "":
-		return null
-	var out := []
-	var left := {"plates": 0, "cups": 0}
-	var room := crew.room_view._free_surfaces()
-	for li: int in _unplated(tk):
-		if room <= 0:
-			break
-		var it: Dictionary = tk.order.lines[li].item
-		var type := "cups" if it.course == "drink" else "plates"
-		var stack: Variant = crew.game.world.dish_home("cups", Vector2i(-1000, -1000), false, true) if type == "cups" else crew.room_view.rack_with_plates()
-		if stack == null or stack.count - int(left[type]) <= 0:
-			continue
-		left[type] = int(left[type]) + 1
-		room -= 1
-		out.append({"do": "take_plate", "at": stack.cell, "ticket": ticket, "line": li, "vessel": Tray.vessel_of(it)})
-		out.append({"do": "set_out", "ticket": ticket})
-	return out if not out.is_empty() else null
-
-
-## A ticket's plates built from what is made: its plates and cups set out first where it
-## has none, then each made thing it still needs picked up and added. null for nothing to do.
+## Plating up a ticket at the end (PRD 10.7): for each of its food items with no plate yet,
+## a plate from the dish rack put under the loose food made for it (as "Plate it" does);
+## then any more loose food that plate still needs lifted and put onto it.
+## Drinks are not plated up: their cup is filled at the dispenser. null for nothing to do.
 func _assemble_steps(h: Helper, ticket: int) -> Variant:
 	var tk: Dictionary = crew.game.serving.find_ticket(ticket)
 	if tk.is_empty() or h.held != "":
 		return null
+	var order: Tray = tk.order
 	var out := []
-	var plates: Variant = _plate_steps(h, ticket)
-	if plates != null:
-		out.append_array(plates)
+	var plates := {}   # line -> [where its plate stands, what it still needs]
+	for e: Dictionary in _tagged(ticket):
+		if e.st != null and e.dish.line >= 0 and e.dish.line < order.lines.size():
+			plates[e.dish.line] = [e.st.cell, (e.dish as Dish).needs_for(order.lines[e.dish.line].item)]
 	var near := crew.room_view._assembly_cell()
 	var taken := {}
-	var picks := 0
-	for kind: String in _ticket_needs(tk):
-		var src: Variant = crew.room_view._made_at(kind, near, taken)
+	var new_plates := 0
+	for li in order.lines.size():
+		var l: Dictionary = order.lines[li]
+		if order._served(l) or l.item.course == "drink" or plates.has(li) or _tagged(ticket).any(func(e: Dictionary) -> bool: return e.dish.line == li):
+			continue
+		var rack: Variant = crew.room_view.rack_with_plates()
+		if rack == null or rack.count - new_plates <= 0:
+			continue
+		var src: Variant = crew.room_view.loose_for_line(l.item.ingredients, near, taken, ticket, h)
 		if src == null:
 			continue
 		taken[src] = true
-		picks += 1
-		out.append({"do": "pick", "at": src, "kind": kind, "state": "prep"})
-		out.append({"do": "add", "ticket": ticket})
-	return out if picks > 0 or plates != null else null
+		crew._claims[src] = h
+		new_plates += 1
+		var needs: Array = l.item.ingredients.duplicate()
+		for k: Variant in crew.room_view.loose_ings(crew.game.world.station_at(src)):
+			needs.erase(k)
+		plates[li] = [src, needs]
+		out.append({"do": "take_plate", "at": rack.cell, "ticket": ticket, "line": li, "vessel": Tray.vessel_of(l.item)})
+		out.append({"do": "under", "at": src})
+	var lifts := 0
+	for li: int in plates:
+		var needs: Array = plates[li][1]
+		while not needs.is_empty():
+			var src: Variant = crew.room_view.loose_for_line(needs, near, taken, ticket, h)
+			if src == null:
+				break
+			taken[src] = true
+			crew._claims[src] = h
+			for k: Variant in crew.room_view.loose_ings(crew.game.world.station_at(src)):
+				needs.erase(k)
+			lifts += 1
+			out.append({"do": "lift", "at": src})
+			out.append({"do": "onto", "at": plates[li][0]})
+	return out if lifts > 0 or new_plates > 0 else null

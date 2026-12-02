@@ -72,6 +72,56 @@ static func _grown(pts: PackedVector2Array, by: float) -> PackedVector2Array:
 	return out
 
 
+## The drawing for a desk duty (a tool on a job post): the tool line's job icon, or its own.
+static func duty_icon(duty: String) -> String:
+	match duty:
+		"stove", "char_grill":
+			return "job_grill"
+		"fryer":
+			return "job_fry"
+		"pot":
+			return "job_boil"
+		"board":
+			return "job_chop"
+		"slicer":
+			return "job_slice"
+		"grater":
+			return "job_grate"
+		"bread_knife":
+			return "job_saw"
+		"juicer":
+			return "job_juice"
+		"blender":
+			return "job_blend"
+		"steamer":
+			return "job_steam"
+		"fountain", "coffee_machine", "wine_barrel", "beer_tap":
+			return "job_pour"
+		"assemble":
+			return "food"
+		"take_orders":
+			return "order"
+		"serve_tables":
+			return "tray"
+		"clear_tables":
+			return "duty_clear"
+		"till":
+			return "duty_till"
+		"bin":
+			return "duty_bin"
+		"sink":
+			return "duty_sink"
+		"mop":
+			return "duty_mop"
+		"sponge":
+			return "duty_sponge"
+		"scraper":
+			return "duty_scraper"
+		"spill_kit":
+			return "duty_spill"
+	return ""
+
+
 ## The icon id for a menu item: its ingredients, drawn as a little stack.
 static func dish_id(item: Dictionary) -> String:
 	return "dish:" + ",".join(PackedStringArray(item.ingredients))
@@ -316,6 +366,56 @@ static func icon(id: String) -> Array:
 			for k in 3:
 				o.append([rect(0.0, 0.0, 1.7, 0.22, PI * k / 3.0), "#5aa4c4"])
 			o.append([ell(0.0, 0.0, 0.24), "#ffffff"])
+		# The desk's tools without a job drawing of their own (EPIC-185 T3).
+		"duty_till":  # a cash register: a steel body, a cream display, a coral drawer
+			o.append([rect(0.0, -0.5, 1.7, 0.66), "#5a5f63"])
+			o.append([rect(0.0, -0.58, 1.5, 0.3), "#ee7560"])
+			o.append([PackedVector2Array([Vector2(-0.7, -0.2), Vector2(0.7, -0.2), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]), "#c9d0d1"])
+			o.append([rect(0.0, 0.7, 0.9, 0.38), "#fff6e6"])
+			for x: float in [-0.3, 0.0, 0.3]:
+				o.append([rect(x, 0.12, 0.16, 0.14), "#5a5f63"])
+		"duty_bin":  # a dull green bin: a lid with a knob, three ribs
+			o.append([PackedVector2Array([Vector2(-0.6, 0.55), Vector2(0.6, 0.55), Vector2(0.46, -0.9), Vector2(-0.46, -0.9)]), "#5f7f58"])
+			o.append([rect(0.0, 0.62, 1.4, 0.2), "#3f5a3b"])
+			o.append([rect(0.0, 0.84, 0.36, 0.14), "#3f5a3b"])
+			for x: float in [-0.22, 0.0, 0.22]:
+				o.append([rect(x, -0.18, 0.07, 0.88), "#46623f"])
+		"duty_sink":  # a steel basin with a tap and foam on the water
+			o.append([PackedVector2Array([Vector2(-0.22, 0.2), Vector2(-0.22, 0.85), Vector2(0.15, 0.85), Vector2(0.15, 0.7), Vector2(-0.08, 0.7), Vector2(-0.08, 0.2)]), "#8d979b"])
+			o.append([rect(-0.0, -0.45, 1.7, 0.8), "#c9d0d1"])
+			o.append([rect(0.0, -0.3, 1.4, 0.48), "#8fc3cf"])
+			for b_: Array in [[-0.35, -0.12, 0.2], [0.0, -0.06, 0.24], [0.4, -0.12, 0.17]]:
+				o.append([ell(b_[0], b_[1], b_[2]), "#ffffff"])
+		"duty_clear":  # a plate with crumbs on a table top, a cream cloth over the edge
+			o.append([rect(0.0, -0.45, 1.8, 0.24), "#c98f58"])
+			o.append([rect(0.0, -0.7, 1.8, 0.1), "#7a5235"])
+			o.append([ell(-0.1, -0.1, 0.78, 0.3), "#f6efe0"])
+			o.append([ell(-0.1, -0.06, 0.5, 0.18), "#dcd2bd"])
+			for c_: Array in [[-0.3, -0.04], [0.0, 0.0], [0.15, -0.1]]:
+				o.append([ell(c_[0], c_[1], 0.06), "#a8703f"])
+			o.append([PackedVector2Array([Vector2(0.5, 0.8), Vector2(0.9, 0.5), Vector2(0.9, -0.3), Vector2(0.5, 0.0)]), "#6fc0c4"])
+		"duty_mop":  # a bucket on wheels with a mop head standing in it
+			o.append([rect(0.0, 0.2, 0.12, 1.5, 0.25), "#7a4a2a"])
+			o.append([PackedVector2Array([Vector2(-0.65, 0.1), Vector2(0.65, 0.1), Vector2(0.5, -0.7), Vector2(-0.5, -0.7)]), "#ee7560"])
+			o.append([rect(0.0, 0.1, 1.4, 0.16), "#c24f3c"])
+			o.append([rect(0.0, -0.35, 0.9, 0.12), "#fff6e6"])
+			o.append([ell(-0.4, -0.8, 0.1), "#3a2c22"])
+			o.append([ell(0.4, -0.8, 0.1), "#3a2c22"])
+		"duty_sponge":  # a yellow sponge with a green scouring side and pores
+			o.append([rect(0.0, -0.1, 1.5, 0.9, 0.12), "#f2d24c"])
+			o.append([rect(0.0, -0.42, 1.5, 0.3, 0.12), "#6fbf5f"])
+			for p_: Array in [[-0.4, 0.12], [0.1, 0.25], [0.45, 0.02], [-0.05, -0.02]]:
+				o.append([ell(p_[0], p_[1], 0.08), "#c9a52e"])
+		"duty_scraper":  # a steel blade on a wooden handle
+			o.append([rect(0.0, 0.5, 0.26, 0.9), "#7a4a2a"])
+			o.append([rect(0.0, -0.1, 0.5, 0.2), "#5a5f63"])
+			o.append([PackedVector2Array([Vector2(-0.78, -0.2), Vector2(0.78, -0.2), Vector2(0.78, -0.75), Vector2(-0.78, -0.75)]), "#dfe6e7"])
+			o.append([rect(0.0, -0.7, 1.56, 0.1), "#8d979b"])
+		"duty_spill":  # a red first-aid style kit with a cream cross
+			o.append([rect(0.0, -0.1, 1.7, 1.2), "#c24f3c"])
+			o.append([rect(0.0, 0.65, 0.6, 0.2), "#7a2f22"])
+			o.append([rect(0.0, -0.1, 0.8, 0.26), "#fff6e6"])
+			o.append([rect(0.0, -0.1, 0.26, 0.8), "#fff6e6"])
 		"chat":  # PRD 10.6: two helpers talking, a cream speech balloon with three ink dots
 			o.append([ell(0.0, 0.12, 0.98, 0.7), INK])
 			o.append([PackedVector2Array([Vector2(-0.5, -0.38), Vector2(-0.12, -0.42), Vector2(-0.78, -0.92)]), INK])

@@ -68,6 +68,39 @@ func test_night_cleaning_takes_the_bag_out():
 
 
 
+## Stands the chef where the piece in front is the bin but the aimed cell is not.
+func _stand_with_bin_in_front_only(bin: Station) -> bool:
+	var c := game.stations.find_key(bin) as Vector2i
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			for f: Vector2i in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
+				if dx == 0 and dy == 0:
+					continue
+				_face(c + Vector2i(dx, dy), f)
+				if game.world.station_at(game.player.target_cell(), game.player) != bin and game.room_edit._piece_in_front() != Vector3.INF and Grid.to_cell(game.room_edit._piece_in_front()) == c:
+					return true
+	return false
+
+
+func test_a_full_bin_in_front_offers_the_bag_never_pick_up():
+	_to_build()
+	var bin: Station = game.world.find_station("bin")
+	bin.count = Station.BIN_HOLDS
+	assert_true(_stand_with_bin_in_front_only(bin), "a spot where only the piece in front is the bin")
+	assert_eq(game.room_edit.build_action(), "Take the bag out")
+	game.room_edit.build_interact()
+	assert_eq(game.player.held, "rubbish_bag")
+	assert_eq(bin.count, 0)
+
+
+func test_an_empty_bin_in_front_still_offers_pick_up():
+	_to_build()
+	var bin: Station = game.world.find_station("bin")
+	bin.count = 0
+	assert_true(_stand_with_bin_in_front_only(bin))
+	assert_eq(game.room_edit.build_action(), "Pick up")
+
+
 func test_a_messy_table_cannot_be_moved_or_sold_until_cleared():
 	_to_build()
 	_dirty_table()

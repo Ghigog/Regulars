@@ -519,8 +519,10 @@ Win by earning five stars from the critic, then choose to stop (Play again) or k
     left alone.
   - *The desk (10.3).* $40 in the shop's Kitchen tab. Each desk holds one open post or
     one hire. A post has a name, its duties (ticked under Cooking, Serving and Cleaning:
-    a duty for each tool kind in the room, plus fetch, assemble, take orders, carry trays,
-    clear tables, help up, wash up and empty the bin), breaks a day (0 to 3) and days off
+    one duty per tool line in the room: Hob, Chopping board, Soda fountain, Till, Bin, Sink,
+    Mop bucket and so on, where a line covers its efficient steps, so the Hob covers the
+    range; plus the fixed take orders, serve tables and clear tables. No duty offers a
+    discount, and a hire given a tool works out the rest from the menu and the orders), breaks a day (0 to 3) and days off
     a week (0 to 2). Each night everyone not employed and not staying away may apply:
     chance 0.6 x fit x how much they like the place, at most four new CVs a night. Fit
     is their skill over the post's kinds, less a penalty per duty in a kind they are
@@ -534,9 +536,11 @@ Win by earning five stars from the critic, then choose to stop (Play again) or k
     satisfaction; after two refused counters they take the last offer (satisfaction 0.5
     or more) or walk.
   - *Pay and satisfaction (10.4).* Ask = $5 x rating + each duty's weight (mop 4,
-    sponge 2, grill 4, board 2 ...). Wages are paid at the end of the night in hiring
-    order while the money lasts, days off included, as a STAFF line on the restock note
-    and the receipt. An unpaid wage is not owed later: they lose 0.4 satisfaction
+    sponge 2, hob 4, board 2 ...). Wages are paid as the door opens, days off
+    included, as a STAFF line on the restock note and the receipt. When the money cannot
+    cover every wage, the owner is asked who goes unpaid (a card on Open up, pre-ticked
+    in hiring order, which is only the default); Open up works once the unticked wages
+    fit. An unpaid wage is not owed later: they lose 0.4 satisfaction
     instead. Satisfaction (0 to 1) closes 35% of the gap to its target each night: 0.6
     when paid what the duties are worth to them (a duty in a weak kind counts double),
     +0.05 a break, +0.1 a day off. In the day it drops with their own tolerances at work
@@ -554,12 +558,15 @@ Win by earning five stars from the critic, then choose to stop (Play again) or k
     their friends hear half of it). Skill grows 0.02 per task done in its kind.
   - *In service (10.5, 10.6).* Hires walk in as the door opens and leave as it closes;
     the build phase is the chefs' alone. Five times a second the board is rebuilt from
-    the room: an ingredient a ticket lacks (fetch, then prep at its tool), plates to
-    set out, food to assemble, plates to carry, leftover plates to tidy, a table to order or clear, any dirt (level 1 last),
+    the room: an ingredient a ticket lacks (fetch, then prep at its tool), food to plate up
+    once an order's food is all made, plates to carry, leftover plates to tidy, a table to order or clear, any dirt (level 1 last),
     someone fallen, dishes in the sink, a full bin, burnt food to scrap. Each
-    free helper takes the task their duties allow that is most urgent for the walk (an
+    free helper takes the task their duties allow (a fetch goes to the line of the tool it
+    delivers to, and to any cook when it needs none; tidy and scrap are open to any cooking
+    duty; plate up needs the Plate up duty (below); bill needs the till, carry serve tables, wash the sink, bin the
+    bin; help up is open to everyone) that is most urgent for the walk (an
     urgency point is worth four cells; help up 6,
-    carry 5, plates 4.5, assemble 4, scrap 3.8, prep 3.5, fetch and order 3, clear 2, wash
+    carry 5, plate up 4, scrap 3.8, prep 3.5, fetch and order 3, clear 2, wash
     and bin 1.5, dirt 1 plus 0.5 a level; waiting adds urgency) and reserves it. A chef
     doing a task takes it over, and the helper moves on. No minigames: a prep rolls
     good, plain or bad from skill, the tool's tree quality and satisfaction; a bad roll
@@ -574,10 +581,18 @@ Win by earning five stars from the critic, then choose to stop (Play again) or k
     (`staff_only` and `test_all_staff.gd`, which fails if any ticket, table or chore
     sits unchanged for 120 s). What it changed: kinds made from another's stock
     (lemonade, milkshake, steamed corn) are fetched as their source and worked at their
-    tool, and Prepared boxes go straight to the ticket; a *plates* task (the
-    assemble duty) sets out a plate or cup for each of a ticket's items first so food
-    goes straight on it, never more than free worktops (the oldest waiting ticket sets
-    out what fits); a drink is poured into the ticket's cup and set back out; finished
+    tool, and Prepared boxes go straight to the ticket; food is
+    made and combined loose on the worktops (a bun on a cooked patty), never for more
+    tickets than there are free worktops (the oldest waiting ticket always goes ahead), and
+    plated at the end: *Plate up* is its own duty (stored id `assemble`), tied to the dish
+    rack and cup stack and listed under both Cooking and Serving, so a chef or a server can
+    be given it. Once an order's food is all made, a *plate_up* task puts a plate from the
+    rack under each loose dish (as the player's "Plate it"); a jam of loose food that fills
+    every worktop is plated early to free room. With nobody on Plate up nothing is plated:
+    the food waits loose for the player's "Plate it". A drink is cupped at pour time (a
+    drink cannot stand loose): it is poured into a cup from the cup stack at its dispenser,
+    under the dispenser's own duty, and the filled cup is a finished dish; a drinks-only
+    order needs no plater; finished
     plates for the same table are carried two at a time (helpers do not use trays); a
     plate set out for an order served from elsewhere goes to another ticket's same item,
     else a *tidy* task scrapes it and puts it back on its stack; a new *scrap* task bins burnt food on a tool, done by
@@ -680,7 +695,7 @@ Win by earning five stars from the critic, then choose to stop (Play again) or k
   again, at 1.5x the table's (`GuestMood.PAY_PATIENCE_SCALE`) at the till, and 3.5x slower again while still seated (`GuestMood.PAY_TABLE_SLOWER`), with a grace: on the first (seated) wait, patience is raised so that they wait at least `GuestMood.PAY_GRACE` (35 s) whatever was left from waiting for food. Every payer's bar shows the party's lowest patience
   (`GamePaying.pay_patience`), so no bar reads full while someone is about to give up; the
   corner line names the guest who did. While a chef, or a helper
-  with the `take_payment` duty, can see the table (`Grid.has_los`, checked every half
+  with the `till` duty, can see the table (`Grid.has_los`, checked every half
   second), one guest waves with the bill bubble (a torn-edged slip with a coin) and a soft
   bell rings once. After 42 s ready with no slip printed for them (`TILL_AFTER`), the one
   who called (else the first) stands and queues at the till, on the room side of the
@@ -704,7 +719,7 @@ Win by earning five stars from the critic, then choose to stop (Play again) or k
   and an open-purse stamp on the receipt's LEFT UNPAID line. Not a strike. Tables can be
   cleared while the party chats or waits; the seat frees only when they go. Helpers
   (11.4): a `bill` task per ready table with no slip out (urgency 3.5, just above an
-  order), duty `take_payment` (service, on the Server post in the demos). The helper
+  order), duty `till` (service, on the Server post in the demos). The helper
   writes it at the till (always right, 2 s at five stars, slower with fewer), carries it
   and hands it over with the same bar; a chef can still write it first, and the helper
   lets it go. The guest card says "Waiting for the bill, Ns" (or "at the till").

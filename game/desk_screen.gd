@@ -93,6 +93,22 @@ func _process(_delta: float) -> void:
 
 # ---------------------------------------------------------------- input
 
+## A click on the paper outside the name field keeps the name. A click on a button is left to
+## the button: it commits the name itself when pressed.
+func _input(event: InputEvent) -> void:
+	if _naming != "type" or _line == null or not is_instance_valid(_line):
+		return
+	if not (event is InputEventMouseButton and event.pressed):
+		return
+	var at: Vector2 = event.position
+	if _line.get_global_rect().has_point(at):
+		return
+	for t in _targets:
+		if t is Control and t.is_visible_in_tree() and t.get_global_rect().has_point(at):
+			return
+	posting._finish_name()
+
+
 func action(a: String, echo := false) -> void:
 	if echo and not DIRS.has(a):
 		return

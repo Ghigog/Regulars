@@ -12,7 +12,7 @@ func _open_with_three() -> void:
 	game.world.add_station("desk", Vector2i(8, 6))
 	game.player.position = Grid.center(Vector2i(7, 6))
 	game.player.look(Vector2i(1, 0))
-	game.desk.desk_post("Grill cook", ["grill"], 1, 1)
+	game.desk.desk_post("Grill cook", ["stove"], 1, 1)
 	for p in game.town.people:
 		p.affinity = 0.5
 	for id in game.staff.posts:
