@@ -140,6 +140,8 @@ func _manage() -> void:
 			col.add_theme_constant_override("separation", 4)
 			cols.add_child(col)
 			screen._label(col, 22, Staff.KIND_WORDS[k])
+			if (room[k] as Array).is_empty() and not _has_kind(e.duties, k):
+				screen.pages.empty_note(col, k, 18)
 			var list: Array = (room[k] as Array).duplicate()
 			for d in e.duties:
 				if staff.duty_kind(d) == k and not list.has(d):
@@ -151,6 +153,7 @@ func _manage() -> void:
 				r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				r.add_theme_constant_override("separation", 8)
 				r.add_child(DeskScreen.Tick.new(on))
+				screen.pages.duty_icon(r, d, 20)
 				var l := screen._label(r, 18, Staff.duty_word(d) + ("" if (room[k] as Array).has(d) else " (not in the room)"))
 				l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 				screen._fill(b, r)
@@ -188,6 +191,13 @@ func _manage() -> void:
 	foot.add_child(gap)
 	screen._paper_button(foot, "fire", _set_firing.bind(true), "Fire...", 20)
 	screen._paper_button(foot, "staff_back", close_person, "Back to the list", 20)
+
+
+func _has_kind(duties: Array, kind: String) -> bool:
+	for d in duties:
+		if screen.game.staff.duty_kind(d) == kind:
+			return true
+	return false
 
 
 ## The raise they named for a new duty: approve it, haggle it down, withdraw the duty, or

@@ -145,6 +145,21 @@ func _duty_line(parent: Node, duties: Array, room: Dictionary) -> void:
 		gone.modulate.a = 0.4
 
 
+## A tool's little drawing, centred beside its name on a tick row.
+func duty_icon(row: Node, duty: String, px: float) -> void:
+	var ic := HudWidgets.Icon.new(Icons.duty_icon(duty), px, false)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(ic)
+
+
+## Why a column has no rows: its tools are bought in the shop.
+func empty_note(col: Node, kind: String, size: int) -> void:
+	var note := screen._label(col, size, "No %s tools in the room yet: buy them in the shop" % str(Staff.KIND_WORDS[kind]).to_lower())
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size = Vector2(300, 0)
+	note.modulate.a = 0.6
+
+
 ## Writing a post: its name, the duties by kind, breaks and days off.
 func _post_page() -> void:
 	var name_row := HBoxContainer.new()
@@ -180,6 +195,8 @@ func _post_page() -> void:
 		col.add_theme_constant_override("separation", 6)
 		cols.add_child(col)
 		screen._label(col, 26, Staff.KIND_WORDS[k])
+		if (room[k] as Array).is_empty():
+			empty_note(col, k, 20)
 		for d: String in room[k]:
 			var on: bool = (screen._draft.duties as Array).has(d)
 			var b := screen._paper_button(col, "duty:" + d, screen.posting._toggle_duty.bind(d), "", 20)
@@ -187,6 +204,7 @@ func _post_page() -> void:
 			row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			row.add_theme_constant_override("separation", 10)
 			row.add_child(DeskScreen.Tick.new(on))
+			duty_icon(row, d, 20)
 			var l := screen._label(row, 20, Staff.duty_word(d))
 			l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			screen._fill(b, row)

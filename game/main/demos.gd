@@ -839,7 +839,7 @@ func _demo_jobs() -> void:
 
 ## PRD 10.3. Two desks along the front wall and a grill cook's post up; the town warmed
 ## up so applicants come. desk_line: the room, the line outside, the pile on the desk and
-## the chef at the desk. desk_post: writing a post. desk_cvs: the pile, the top CV half
+## the chef at the desk. desk_post: writing a post (desk_post_empty: with no cleaning tools). desk_cvs: the pile, the top CV half
 ## dragged right. desk_haggle: a low offer refused.
 func _demo_desk(demo: String) -> void:
 	for c: Vector2i in [Vector2i(8, 6), Vector2i(9, 6)]:
@@ -882,9 +882,20 @@ func _demo_desk(demo: String) -> void:
 		game.player.look(Vector2i(1, 0))
 		return
 	game.desk.open_desk()
-	if demo == "desk_post":
-		game.hud.desk.draft_post("Dish washer", ["sink", "bin", "clear_tables"], 2, 1)
+	if demo == "desk_post":   # a hob, a chopping board and a soda fountain in the room
+		for tool: Array in [["board", Vector2i(2, 5)], ["fountain", Vector2i(3, 5)]]:
+			game.world.add_station("counter", tool[1])
+			game.world.add_station(tool[0], tool[1])
+		game.hud.desk.draft_post("Line cook", ["stove", "board", "fountain"], 2, 1)
 		game.hud.desk.select("duty:take_orders")
+	elif demo == "desk_post_empty":   # no bin, sink or cleaning tool: the Cleaning column says why
+		for st: Station in game.stations.values().duplicate():
+			if st.type in ["sink", "bin"]:
+				game.world._unregister(st)
+				st.queue_free()
+		for st: Station in game.highs.values():
+			st.kit_tool = ""
+		game.hud.desk.draft_post("Dish washer", ["clear_tables"], 2, 1)
 	elif demo == "desk_cvs":
 		game.hud.desk.show_tab("cvs")
 		game.get_tree().create_timer(0.6).timeout.connect(game.hud.desk.drag_to.bind(120.0))
