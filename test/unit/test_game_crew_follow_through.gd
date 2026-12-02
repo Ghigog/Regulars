@@ -18,6 +18,7 @@ func test_a_cook_finishes_one_order_before_another():
 	game.world.add_station("stove", Vector2i(5, 5))
 	game.world.add_station("dispenser", Vector2i(6, 5))
 	game.arrivals.assign([{"time": 99999.0, "idx": 13}])
+	game.crew.ahead.enabled = false   # this is about two real orders
 	game.crew.crew_demos.demo_hire(PERSON, "Cook", DUTIES, Vector2i(3, 3))
 	var g := _ordered_guest()
 	var began: Array = []   # tickets of the tasks begun, in order

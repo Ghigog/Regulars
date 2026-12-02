@@ -20,8 +20,9 @@ extends RefCounted
 ##       on a tool, "held" in someone's hands. Each covers one of a ticket's lacks. `kind`
 ##       is what it is being made into (a lemon on a juicer is lemonade); `form`, what it
 ##       is now ("raw:lemon"), where that differs from `HelperWork.hold_for(kind)`.
-##   tickets:  [{id, cell, lacks: [kinds], wait: seconds, assembled: bool, loose: int}]
-##       an order on the rail. `lacks`: ingredients it still needs made (a kind twice for
+##   tickets:  [{id, cell, lacks: [kinds], wait: seconds, assembled: bool, loose: int, ahead: bool}]
+##       an order on the rail. `ahead`: a dish made ahead for no guest; its tasks take the
+##       `ahead` urgency, add no wait, and are taken only when no real order's task is open. `lacks`: ingredients it still needs made (a kind twice for
 ##       two), cooked and left loose on the worktops. With nothing lacking and food still
 ##       loose (`assembled` false) it is plated up at `cell`, at the end (PRD 10.7), by a hire
 ##       with the plate-up duty. `loose`: worktops its loose food will take (absent: one per
@@ -50,7 +51,9 @@ extends RefCounted
 const URGENCY := {
 	"help_up": 6.0, "carry": 5.0, "plate_up": 4.0, "scrap": 3.8, "prep": 3.5, "bill": 3.5, "fetch": 3.0, "order": 3.0,
 	"clear": 2.0, "tidy": 2.0, "dirt": 1.0, "wash": 1.5, "bin": 1.5,
+	"ahead": 2.8,   # tunable: a dish made ahead of any order; below every order task (fetch 3.0)
 }
+const AHEAD_KEEP := 2          # counters always left bare for real orders (the owner's rule)
 const DIRT_FROM := 2           # dirt at this level or more adds urgency per level
 const DIRT_PER_LEVEL := 0.5    # tunable: urgency a level of dirt adds over `DIRT_FROM`
 const TRAIL_URGENCY := 0.5     # tunable: level 1 dirt (a tracked trail) ranks below every other task
@@ -97,6 +100,7 @@ var order_of: Dictionary = {}      # helper -> the ticket they are working on
 var last_step: Dictionary = {}     # helper -> {type, kind} of the task they last finished
 var free_tops := 99                # worktops free for loose food, as of the last rebuild
 var _stations: Dictionary = {}     # station id -> station
+var _ahead_ids: Dictionary = {}    # ticket id -> true: the tickets this rebuild that are made ahead
 
 
 # ---------- Building the board ----------
@@ -172,6 +176,9 @@ func _add(key: String, type: String, cell: Vector2i, wait: float, extra := {}) -
 	var task := {"key": key, "type": type, "cell": cell, "wait": wait,
 		"urgency": float(URGENCY[type]) + wait * WAIT_PULL, "duties": (DUTIES.get(type, []) as Array).duplicate()}
 	task.merge(extra, true)
+	if extra.has("ticket") and _ahead_ids.has(extra.ticket):
+		task.urgency = float(URGENCY.ahead)
+		task.ahead = true
 	tasks[key] = task
 	return task
 
@@ -187,6 +194,10 @@ func _ingredient_tasks(world: Dictionary) -> void:
 	var storage: Array = world.get("storage", [])
 	var room := int(world.get("free_tops", 99))
 	var waiting := false
+	_ahead_ids.clear()
+	for t: Dictionary in world.get("tickets", []):
+		if t.get("ahead", false):
+			_ahead_ids[t.id] = true
 	for t: Dictionary in world.get("tickets", []):
 		var lacks: Array = t.get("lacks", [])
 		var wait := float(t.get("wait", 0.0))
@@ -397,13 +408,16 @@ func assign(staff: Staff, helpers: Array, day: int, t: float, day_length: float)
 func best_for(duties: Array, cell: Vector2i, person := -1) -> Dictionary:
 	var skip: Dictionary = failed.get(person, {})
 	var best := {}
+	var best_ahead := {}
 	var best_score := -INF
+	var best_ahead_score := -INF
 	for key: String in tasks:
 		if reserved.has(key) or chef_keys.has(key) or skip.has(key):
 			continue
 		var task: Dictionary = tasks[key]
 		if not _allowed(task, duties):
 			continue
+		var ahead: bool = task.get("ahead", false)
 		var place: Vector2i = task.cell
 		var picked := {}
 		if task.type == "prep":
@@ -413,13 +427,22 @@ func best_for(duties: Array, cell: Vector2i, person := -1) -> Dictionary:
 			if task.get("item") == null:
 				place = picked.cell
 		var score: float = (task.urgency + _bonus(task, person)) * URGENCY_CELLS - _walk(cell, place)
-		if score > best_score or (score == best_score and key < str(best.get("key", ""))):
-			best_score = score
-			best = task.duplicate()
+		var rival: Dictionary = best_ahead if ahead else best
+		if score > (best_ahead_score if ahead else best_score) or (score == (best_ahead_score if ahead else best_score) and key < str(rival.get("key", ""))):
+			var pick: Dictionary = task.duplicate()
 			if not picked.is_empty():
-				best.station = picked.station
-				best.quality = picked.quality
-				best.duty = picked.duty
+				pick.station = picked.station
+				pick.quality = picked.quality
+				pick.duty = picked.duty
+			if ahead:
+				best_ahead_score = score
+				best_ahead = pick
+			else:
+				best_score = score
+				best = pick
+	# A dish made ahead is only for a helper with no task for a real order to take, however near it is.
+	if best.is_empty() and not best_ahead.is_empty() and not _real_open(duties, person):
+		return best_ahead
 	return best
 
 
@@ -442,6 +465,18 @@ func _bonus(task: Dictionary, person: int) -> float:
 		if job != "" and job != "none":
 			out += TOOL_FIRST
 	return out
+
+
+## Whether a task for a real order's food, plates or carrying is open to these duties.
+func _real_open(duties: Array, person: int) -> bool:
+	var skip: Dictionary = failed.get(person, {})
+	for key: String in tasks:
+		var task: Dictionary = tasks[key]
+		if task.get("ahead", false) or reserved.has(key) or chef_keys.has(key) or skip.has(key):
+			continue
+		if task.type in ["fetch", "prep", "plate_up", "carry", "order"] and _allowed(task, duties):
+			return true
+	return false
 
 
 func _allowed(task: Dictionary, duties: Array) -> bool:
@@ -472,6 +507,12 @@ func _station_for(task: Dictionary, duties: Array, from: Vector2i) -> Dictionary
 
 func _station_reserved(station: Variant) -> bool:
 	return station_of.values().has(station)
+
+
+## How many more dishes may be started ahead: the free counters less `AHEAD_KEEP` kept bare
+## for real orders, less those `started` ahead and not yet set down on a worktop.
+static func ahead_room(free: int, started: int) -> int:
+	return maxi(0, free - AHEAD_KEEP - started)
 
 
 static func _walk(a: Vector2i, b: Vector2i) -> float:

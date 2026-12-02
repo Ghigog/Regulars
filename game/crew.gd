@@ -24,6 +24,7 @@ var _claims := {}    # Vector2i -> Helper: a surface someone is on their way to 
 var task_run := CrewTaskRun.new(self)   # walking a task's steps: start, open, work, poll
 var task_end := CrewTaskEnd.new(self)   # finishing a step, and the plating and assembly steps
 var crew_demos := CrewDemos.new(self)   # the staff demos and the all-staff run
+var ahead := CrewAhead.new(self)   # dishes made ahead of any order, kept as orders of no guest
 var room_view := CrewRoomView.new(self)   # what the room offers a helper: the board's world, free surfaces, stock
 
 
@@ -63,6 +64,7 @@ func clear() -> void:
 	_using.clear()
 	_claims.clear()
 	board = JobBoard.new()
+	ahead.clear()
 	_since = REBUILD_EVERY
 
 
@@ -118,6 +120,12 @@ func has_duty(h: Helper, duty: String) -> bool:
 	return not e.is_empty() and (e.get("duties", []) as Array).has(duty)
 
 
+## The open order with this id: a guest's on the rail, else one made ahead; {} for none.
+func ticket_of(id: int) -> Dictionary:
+	var tk: Dictionary = game.serving.find_ticket(id)
+	return tk if not tk.is_empty() else ahead.find(id)
+
+
 func helper_of(person: int) -> Helper:
 	for h in helpers:
 		if h.person == person:
@@ -134,6 +142,7 @@ func tick(delta: float) -> void:
 	board.cool(delta)
 	if _since >= REBUILD_EVERY:
 		_since = 0.0
+		ahead.refill()
 		board.rebuild(room_view.world())
 		var free := []
 		for h in helpers:
