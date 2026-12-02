@@ -15,6 +15,7 @@ func test_a_board_hire_slices_cheese_onto_the_orders_plate():
 	game.menu_stock.stock_box("cheese", Vector2i(1, 6))
 	game.world.add_station("board", Vector2i(5, 5))
 	game.arrivals.assign([{"time": 99999.0, "idx": 13}])
+	game.crew.ahead.enabled = false   # the order is made to order here, not ahead
 	game.crew.crew_demos.demo_hire(PERSON, "Prep", ["board", "assemble", "serve_tables"], Vector2i(3, 3))
 	var g := _ordered_guest()
 	var sliced := false

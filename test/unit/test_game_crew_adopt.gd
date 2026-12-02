@@ -11,6 +11,7 @@ func _kitchen_open() -> void:
 
 
 func _hire_crew() -> void:
+	game.crew.ahead.enabled = false   # these are about plates made by hand, not by the cooks
 	game.crew.crew_demos.demo_hire(5, "Cook", ["fetch", "stove", "assemble"], Vector2i(3, 3))
 	game.crew.crew_demos.demo_hire(6, "Server", ["serve_tables"], Vector2i(1, 6))
 

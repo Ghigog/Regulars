@@ -108,7 +108,7 @@ func _start(h: Helper, s: Dictionary) -> bool:
 			# Cooked food is combined loose with what is made for the same dish (a bun on a
 			# patty), else goes down by where plates are built (the pass); it is plated up at
 			# the end.
-			var tk: Dictionary = crew.game.serving.find_ticket(int(s.ticket))
+			var tk: Dictionary = crew.ticket_of(int(s.ticket))
 			var join: Variant = crew.room_view.loose_to_join(tk, h.held, crew.room_view._assembly_cell(), h) if not tk.is_empty() else null
 			var plate: Station = crew.task_end._dish_needing(int(s.ticket), str(Tray.parse(h.held).get("id", "")))
 			if plate != null:   # a plate already made up that still lacks it
@@ -143,7 +143,7 @@ func _start(h: Helper, s: Dictionary) -> bool:
 				return false
 			s.at = c
 		"cup_it":
-			var tk: Dictionary = crew.game.serving.find_ticket(int(s.ticket))
+			var tk: Dictionary = crew.ticket_of(int(s.ticket))
 			var id := str(Tray.parse(h.held).get("id", ""))
 			var stack: Variant = crew.game.world.dish_home("cups", h.cell(), false, true)
 			if tk.is_empty() or stack == null:
@@ -157,7 +157,7 @@ func _start(h: Helper, s: Dictionary) -> bool:
 				return false
 			s.at = stack.cell
 		"get_cup":
-			var tk: Dictionary = crew.game.serving.find_ticket(int(s.ticket))
+			var tk: Dictionary = crew.ticket_of(int(s.ticket))
 			if tk.is_empty() or h.held != "":
 				return false
 			var st: Station = crew.task_end._dish_needing(int(s.ticket), str(s.kind))

@@ -71,7 +71,7 @@ func world() -> Dictionary:
 				else:
 					made.append(p.id)
 		if st.item == "dish" and st.dish != null and st.dish.vessel == "" and not st.dish.dirty:
-			if st.dish.ticket >= 0:   # food combined loose on a worktop is its ticket's own
+			if CrewAhead.is_order(st.dish.ticket):   # food combined loose on a worktop is its ticket's own
 				owned[st.dish.ticket] = owned.get(st.dish.ticket, []) + st.dish.ings
 			else:
 				made.append_array(st.dish.ings)
@@ -97,7 +97,7 @@ func world() -> Dictionary:
 	for hand: Player in crew.game.serving.hands():
 		for d: Dish in hand.dishes:   # a loose stack being carried to its plate
 			if d.vessel == "" and not d.is_empty():
-				if d.ticket >= 0:
+				if CrewAhead.is_order(d.ticket):
 					owned[d.ticket] = owned.get(d.ticket, []) + d.ings
 				else:
 					made.append_array(d.ings)
@@ -115,10 +115,12 @@ func world() -> Dictionary:
 		elif p.state == "prep":
 			made.append(p.id)
 	# Tickets: what each still needs, less what is made and lying about.
+	crew.ahead.settle()
 	var leftovers := _leftovers()   # first: it tags unclaimed plates to the orders they fit
 	var rows := []
 	var unmade := {}   # ticket -> something it needs is not lying loose or plated yet
-	for tk: Dictionary in crew.game.tickets:
+	var all_tickets: Array = crew.game.tickets + crew.ahead.orders
+	for tk: Dictionary in all_tickets:
 		var needs: Array = crew.task_end._ticket_needs(tk)
 		for k: Variant in owned.get(int(tk.id), []):
 			if needs.has(k):
@@ -144,7 +146,7 @@ func world() -> Dictionary:
 			burnt.append({"cell": st.cell, "kind": p.id, "duty": Staff.duty_of_tool(st.node)})
 	var tickets := []
 	var no_room := _free_surfaces() == 0
-	for tk: Dictionary in crew.game.tickets:
+	for tk: Dictionary in all_tickets:
 		var cell: Vector2i = _assembly_cell()
 		for e: Dictionary in crew.task_end._tagged(int(tk.id)):
 			if e.st != null:
@@ -156,7 +158,7 @@ func world() -> Dictionary:
 			coming = coming or (Tray.parse(h.held).get("state", "") == "prep" and int(h.task.get("ticket", -1)) == int(tk.id))
 		var on_plates := crew.task_end._ticket_needs(tk).all(func(k: Variant) -> bool: return Pantry.ITEMS.has(str(k)) and Pantry.is_drink(str(k))) \
 				and crew.task_end._unplated(tk).all(func(li: int) -> bool: return tk.order.lines[li].item.course == "drink")
-		tickets.append({"id": int(tk.id), "cell": cell, "lacks": lacks[int(tk.id)], "wait": _wait_of(tk.guest),
+		tickets.append({"id": int(tk.id), "cell": cell, "lacks": lacks[int(tk.id)], "wait": _wait_of(tk.get("guest")), "ahead": tk.get("ahead", false),
 			"assembled": on_plates or coming, "all_made": not unmade[int(tk.id)],
 			"food_lines": tk.order.lines.filter(func(l: Dictionary) -> bool: return not tk.order._served(l) and l.item.course != "drink").size(),
 			"stalled": owned.has(int(tk.id)) and no_room, "loose": _worktops_for(tk, lacks[int(tk.id)])})
@@ -204,7 +206,9 @@ func _leftovers() -> Array:
 		if d.ticket == -1:
 			_adopt(d)
 			continue
-		var tk: Dictionary = crew.game.serving.find_ticket(d.ticket)
+		if not crew.ahead.find(d.ticket).is_empty():
+			continue   # made ahead: its own order is still building it
+		var tk: Dictionary = crew.ticket_of(d.ticket)
 		if not tk.is_empty() and d.line >= 0 and d.line < tk.order.lines.size() and not tk.order._served(tk.order.lines[d.line]):
 			continue
 		d.ticket = -2   # orphaned: nobody's
@@ -278,7 +282,7 @@ func _bill_place(table: Station) -> Station:
 	return table
 
 
-static func _wait_of(g: Guest) -> float:
+static func _wait_of(g: Variant) -> float:
 	return (1.0 - g.mood.patience) * 30.0 if g != null else 0.0
 
 
@@ -405,7 +409,7 @@ func loose_to_join(tk: Dictionary, held: String, near: Vector2i, h: Helper) -> V
 	for st: Station in crew.game.paying.station_list():
 		if crew._claims.has(st.cell) and crew._claims[st.cell] != h:
 			continue
-		if st.item == "dish" and st.dish != null and st.dish.ticket >= 0 and st.dish.ticket != int(tk.id):
+		if st.item == "dish" and st.dish != null and CrewAhead.is_order(st.dish.ticket) and st.dish.ticket != int(tk.id):
 			continue   # another ticket's stack
 		var have := loose_ings(st)
 		if have.is_empty():
@@ -444,7 +448,7 @@ func loose_to_join(tk: Dictionary, held: String, near: Vector2i, h: Helper) -> V
 ## Whether the loose food on `st` is more than the ticket it was made for still needs: what
 ## that ticket needs, less its other loose food, leaves none of this unneeded.
 func _surplus(st: Station) -> bool:
-	var tk: Dictionary = crew.game.serving.find_ticket(st.dish.ticket)
+	var tk: Dictionary = crew.ticket_of(st.dish.ticket)
 	if tk.is_empty():
 		return true
 	var needs: Array = crew.task_end._ticket_needs(tk)
@@ -467,7 +471,7 @@ func loose_for_line(want_in: Array, near: Vector2i, taken: Dictionary, ticket: i
 		if taken.has(st.cell) or (crew._claims.has(st.cell) and crew._claims[st.cell] != h):
 			continue
 		var have := loose_ings(st)
-		if have.is_empty() or not (st.item != "dish" or st.dish.ticket < 0 or st.dish.ticket == ticket or _surplus(st)):
+		if have.is_empty() or not (st.item != "dish" or not CrewAhead.is_order(st.dish.ticket) or st.dish.ticket == ticket or _surplus(st)):
 			continue
 		var want: Array = want_in.duplicate()
 		var ok := true
