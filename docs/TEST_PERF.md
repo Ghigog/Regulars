@@ -192,3 +192,13 @@ All 1,545 tests pass; the suite took 151 s of GUT time on a noisy box, no measur
 Not done: the `test_all_staff.gd` -10 s and the suite 15% goals are **not** met. The
 `room_view.gd` `stations.values()` walks were left as they are: each walk is cheap next to the
 rest of `world()`, and a cached list would need the same invalidation as `dining_tables()`.
+
+## The crew sim, part 3 (T-187)
+
+Done: `room_view.gd` read `stations.values()` a dozen times per `world()`. It now reads
+`GamePaying.station_list()`, kept like `dining_tables()` until the station count changes or
+`stations_changed()` is called (`world._register` / `_unregister`). Callers only read it.
+
+Re-timed: one full-suite run, 105 s wall on this box (GUT JUnit XML), no failures;
+`test_all_staff.gd` 20.4 s (was 33.8 s after T-185, 38.7 s before any trim). One run on a noisy
+box, so read it as a trend, not a precise gain.

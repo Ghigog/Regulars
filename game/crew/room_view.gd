@@ -25,7 +25,7 @@ func world() -> Dictionary:
 	var ready := []
 	var has_sink := false
 	var stack: Station = crew.game.world.find_station("plates")
-	for st: Station in crew.game.stations.values():
+	for st: Station in crew.game.paying.station_list():
 		var c: Vector2i = st.cell
 		var jobs := Kitchen.jobs_of(st.node) if Kitchen.has_node(st.node) else {}
 		var is_tool := false
@@ -138,7 +138,7 @@ func world() -> Dictionary:
 			unmade[int(tk.id)] = false
 	var lacks := HelperWork.ticket_lacks(rows, made)
 	var burnt := []
-	for st: Station in crew.game.stations.values():
+	for st: Station in crew.game.paying.station_list():
 		var p := Tray.parse(st.item)
 		if not p.is_empty() and p.state == "burnt" and Kitchen.has_node(st.node):
 			burnt.append({"cell": st.cell, "kind": p.id, "duty": Staff.duty_of_tool(st.node)})
@@ -197,7 +197,7 @@ func _leftovers() -> Array:
 			if not tk.order._served(l):
 				wanted[int(l.item.id)] = true
 	var out := []
-	for st: Station in crew.game.stations.values():
+	for st: Station in crew.game.paying.station_list():
 		if st.item != "dish" or st.dish == null or crew._claims.has(st.cell):
 			continue
 		var d: Dish = st.dish
@@ -288,7 +288,7 @@ func _assembly_cell() -> Vector2i:
 	var from: Vector2i = stack.cell if stack != null else Vector2i.ZERO
 	var best := from
 	var best_d := INF
-	for st: Station in crew.game.stations.values():
+	for st: Station in crew.game.paying.station_list():
 		if st.type == "pass" or st.pass_look:
 			var d := float(absi(st.cell.x - from.x) + absi(st.cell.y - from.y))
 			if d < best_d:
@@ -329,7 +329,7 @@ func _free_tool_top(st: Station, h: Helper) -> bool:
 func _free_surface(near: Vector2i, h: Helper, pass_first := false) -> Variant:
 	var best: Variant = null
 	var best_d := INF
-	for st: Station in crew.game.stations.values():
+	for st: Station in crew.game.paying.station_list():
 		if not st.type in ["counter", "pass"] or st.item != "" or st.prep_by >= 0:
 			continue
 		if GamePaying.holds_till(st):
@@ -374,7 +374,7 @@ func _carried_to_tops() -> int:
 ## How many worktops are free for a plate, nobody on their way to them.
 func _free_surfaces() -> int:
 	var n := 0
-	for st: Station in crew.game.stations.values():
+	for st: Station in crew.game.paying.station_list():
 		if st.type in ["counter", "pass"] and st.item == "" and st.prep_by < 0 and not crew._claims.has(st.cell) \
 				and not st.has_node("till") \
 				and not (Kitchen.has_node(st.base) and Kitchen.fit_of(st.base) == "tall") \
@@ -402,7 +402,7 @@ func loose_to_join(tk: Dictionary, held: String, near: Vector2i, h: Helper) -> V
 	var order: Tray = tk.order
 	var best: Variant = null
 	var best_d := INF
-	for st: Station in crew.game.stations.values():
+	for st: Station in crew.game.paying.station_list():
 		if crew._claims.has(st.cell) and crew._claims[st.cell] != h:
 			continue
 		if st.item == "dish" and st.dish != null and st.dish.ticket >= 0 and st.dish.ticket != int(tk.id):
@@ -448,7 +448,7 @@ func _surplus(st: Station) -> bool:
 	if tk.is_empty():
 		return true
 	var needs: Array = crew.task_end._ticket_needs(tk)
-	for other: Station in crew.game.stations.values():
+	for other: Station in crew.game.paying.station_list():
 		if other != st and other.item == "dish" and other.dish != null and other.dish.vessel == "" and other.dish.ticket == st.dish.ticket:
 			for k: Variant in other.dish.ings:
 				needs.erase(k)
@@ -463,7 +463,7 @@ func _surplus(st: Station) -> bool:
 func loose_for_line(want_in: Array, near: Vector2i, taken: Dictionary, ticket: int, h: Helper) -> Variant:
 	var best: Variant = null
 	var best_d := INF
-	for st: Station in crew.game.stations.values():
+	for st: Station in crew.game.paying.station_list():
 		if taken.has(st.cell) or (crew._claims.has(st.cell) and crew._claims[st.cell] != h):
 			continue
 		var have := loose_ings(st)
@@ -493,7 +493,7 @@ func _made_at(kind: String, near: Vector2i, taken: Dictionary) -> Variant:
 	var want := Tray.kind("prep", kind)
 	var best: Variant = null
 	var best_d := INF
-	for st: Station in crew.game.stations.values():
+	for st: Station in crew.game.paying.station_list():
 		if st.item != want or st.prep_by >= 0 or taken.has(st.cell) or st.draining():
 			continue
 		var d := float(absi(st.cell.x - near.x) + absi(st.cell.y - near.y))
@@ -526,7 +526,7 @@ func dish_at(cell: Vector2i, vessel: String) -> Variant:
 func _nearest(type: String, near: Vector2i, with_room := false) -> Station:
 	var best: Station = null
 	var best_d := INF
-	for st: Station in crew.game.stations.values():
+	for st: Station in crew.game.paying.station_list():
 		if st.type != type or (with_room and st.sink_room() <= 0):
 			continue
 		var d := float(absi(st.cell.x - near.x) + absi(st.cell.y - near.y))
