@@ -6,7 +6,7 @@ class_name SaveGame
 ## What is not kept is whatever only matters inside a day: guests, trays, cooking.
 
 const PATH := "user://regulars_save.dat"
-const VERSION := 2
+const VERSION := 3
 
 const LEDGER := ["money", "xp", "day", "reputation", "today", "history"]
 const MENU := ["items", "retired", "_next"]
@@ -42,10 +42,62 @@ static func read(path := PATH) -> Dictionary:
 	if data is Dictionary and data.has("ledger") and data.has("plan"):
 		var version := int(data.get("version", 0))
 		if version == 1:
-			return _from_v1(data)
+			data = _from_v1(data)
+			version = 2
+		if version == 2:
+			return _from_v2(data)
 		if version == VERSION:
 			return data
 	return {}
+
+
+## Old duty ids and what they became on the tool list; "" means dropped. `tap` depends on the theme.
+const _V2_DUTIES := {"take_payment": "till", "carry_trays": "serve_tables", "wash_up": "sink", "empty_bin": "bin",
+	"grill": "stove", "fetch": "", "assemble": "", "help_up": ""}
+
+
+## A version 2 save turned into version 3: posts, hires and a pending duty move onto the tool list.
+## Only duty lists change: wage, satisfaction and the rest of an employee stay as saved.
+static func _from_v2(data: Dictionary) -> Dictionary:
+	var out := data.duplicate()
+	out["version"] = VERSION
+	if not data.get("staff") is Dictionary:
+		return out
+	var staff: Dictionary = data.staff.duplicate()
+	var pour := "wine_barrel" if str(data.get("theme", "")) == "seaside" else "fountain"
+	for key in ["posts", "employees"]:
+		var group: Dictionary = staff.get(key, {}).duplicate()
+		for id in group:
+			var rec: Dictionary = group[id].duplicate()
+			rec["duties"] = _v2_duties(rec.get("duties", []), pour)
+			var pend = rec.get("pending", {})
+			if pend is Dictionary and pend.has("duty"):
+				var d := _v2_duty(str(pend.duty), pour)
+				if d == "":
+					rec["pending"] = {}
+				else:
+					var np: Dictionary = pend.duplicate()
+					np["duty"] = d
+					rec["pending"] = np
+			group[id] = rec
+		staff[key] = group
+	out["staff"] = staff
+	return out
+
+
+static func _v2_duty(id: String, pour: String) -> String:
+	if id == "tap":
+		return pour
+	return _V2_DUTIES.get(id, id)
+
+
+static func _v2_duties(duties: Array, pour: String) -> Array:
+	var out: Array = []
+	for id in duties:
+		var d := _v2_duty(str(id), pour)
+		if d != "" and not out.has(d):
+			out.append(d)
+	return out
 
 
 ## What a piece keeps when it is new: a seat made from an old set starts from this.
