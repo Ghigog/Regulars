@@ -4,7 +4,9 @@ extends RefCounted
 ## place and the duties that may do it. Helpers take the nearest, most urgent task their
 ## duties allow and reserve it; a chef doing a task takes it off the board; a chef can take
 ## anything a helper holds or is cooking, and the helper moves on. Results for helpers roll
-## from skill, the tool's quality and satisfaction. Pure logic: the game fills `rebuild`
+## from skill, the tool's quality and satisfaction. A helper works one order through: the board
+## remembers the order they are on and the step they last did, and favours that order, then the
+## same step for another order (see `FOLLOW_THROUGH`). Pure logic: the game fills `rebuild`
 ## with plain data each frame (or when anything changes) and calls `assign`.
 ##
 ## The world `rebuild` reads (every key optional, every list may be empty):
@@ -55,6 +57,18 @@ const TRAIL_URGENCY := 0.5     # tunable: level 1 dirt (a tracked trail) ranks b
 const WAIT_PULL := 0.05        # tunable: urgency a second of waiting adds
 const URGENCY_CELLS := 4.0     # tunable: cells of walking an urgency point is worth
 const FAILED_COOLDOWN := 5.0   # tunable: seconds a task a helper failed is kept from that helper
+## Working one dish through (a helper's own pick only; a chef takes what they like). Points of
+## urgency, 1 point being `URGENCY_CELLS` of walking. (tunable)
+## FOLLOW_THROUGH stays under help_up (6.0) minus a prep (3.5), so a fallen guest at a similar
+## distance still wins, and it beats other orders' fetch and prep at equal distance.
+## BATCH is below FOLLOW_THROUGH, yet above FOLLOW_THROUGH minus the prep-over-fetch gap (0.5):
+## the same prep for another order (a second patty on the grill) beats the current order's next
+## fetch (a bun), so they are grilled together; once none is left, FOLLOW_THROUGH wins again.
+## Only prep is batched: batching fetches too let cooks fill the worktops and deadlock a busy day.
+## TOOL_FIRST is a tie-break: a tool job goes before a placed-only ingredient (a bun).
+const FOLLOW_THROUGH := 1.8
+const BATCH := 1.7
+const TOOL_FIRST := 0.3
 const REACT_BASE := 0.5        # tunable: seconds a content helper takes to pick a new task
 
 ## A helper's prep roll. (tunable)
@@ -78,6 +92,8 @@ var held_by: Dictionary = {}       # helper -> key
 var station_of: Dictionary = {}    # helper -> the station their prep task uses
 var chef_keys: Dictionary = {}     # key -> true: a chef is doing it
 var failed: Dictionary = {}        # helper -> {key: seconds left}: tasks they could not do
+var order_of: Dictionary = {}      # helper -> the ticket they are working on
+var last_step: Dictionary = {}     # helper -> {type, kind} of the task they last finished
 var _stations: Dictionary = {}     # station id -> station
 
 
@@ -124,6 +140,14 @@ func rebuild(world: Dictionary) -> void:
 		var task := _add("scrap:%d,%d" % [b.cell.x, b.cell.y], "scrap", b.cell, 0.0, {"kind": b.get("kind", "")})
 		if str(b.get("duty", "")) != "":
 			task.duties = [b.duty]
+	# A helper's order is remembered while some task on the board still carries its ticket.
+	var live := {}
+	for task: Dictionary in tasks.values():
+		if task.has("ticket"):
+			live[task.ticket] = true
+	for person: int in order_of.keys():
+		if not live.has(order_of[person]):
+			order_of.erase(person)
 	# A chef's claim lasts while its task does.
 	for key: String in chef_keys.keys():
 		if not tasks.has(key):
@@ -168,7 +192,7 @@ func _ingredient_tasks(world: Dictionary) -> void:
 		if made_all or t.get("stalled", false):
 			# All its food is made (a drink in its cup is a finished dish of its own): plate it up.
 			if int(t.get("food_lines", 1)) > 0 and not t.get("assembled", false) and (t.get("all_made", true) or t.get("stalled", false)):
-				_add("plate_up:%s" % str(t.id), "plate_up", t.cell, wait, {"ticket": t.id})
+				_add("plate_up:%s" % str(t.id), "plate_up", t.cell, wait, {"ticket": t.id, "stalled": t.get("stalled", false)})
 			if lacks.is_empty():
 				continue
 		# No more tickets start fetching than there are free worktops for their loose food
@@ -385,7 +409,7 @@ func best_for(duties: Array, cell: Vector2i, person := -1) -> Dictionary:
 				continue
 			if task.get("item") == null:
 				place = picked.cell
-		var score: float = task.urgency * URGENCY_CELLS - _walk(cell, place)
+		var score: float = (task.urgency + _bonus(task, person)) * URGENCY_CELLS - _walk(cell, place)
 		if score > best_score or (score == best_score and key < str(best.get("key", ""))):
 			best_score = score
 			best = task.duplicate()
@@ -394,6 +418,27 @@ func best_for(duties: Array, cell: Vector2i, person := -1) -> Dictionary:
 				best.quality = picked.quality
 				best.duty = picked.duty
 	return best
+
+
+## The points a helper's memory adds to a task: follow-through to their order, batching the
+## step they just finished onto another order, and tools before placed-only ingredients.
+func _bonus(task: Dictionary, person: int) -> float:
+	var out := 0.0
+	var is_food: bool = task.type == "fetch" or task.type == "prep"
+	if person >= 0 and task.get("stalled", false):
+		out += FOLLOW_THROUGH   # plating up to free worktops is never put behind another order
+	elif person >= 0 and task.has("ticket"):
+		if order_of.get(person) == task.ticket:
+			out += FOLLOW_THROUGH
+		else:
+			var last: Dictionary = last_step.get(person, {})
+			if is_food and not last.is_empty() and last.kind == task.get("kind") and last.type == task.type and task.type == "prep":
+				out += BATCH
+	if is_food:
+		var job := str(task.get("job", ""))
+		if job != "" and job != "none":
+			out += TOOL_FIRST
+	return out
 
 
 func _allowed(task: Dictionary, duties: Array) -> bool:
@@ -453,6 +498,8 @@ func cool(delta: float) -> void:
 func reserve(person: int, task: Dictionary) -> void:
 	release(person)
 	reserved[task.key] = person
+	if task.has("ticket"):
+		order_of[person] = task.ticket
 	held_by[person] = task.key
 	if task.has("station"):
 		station_of[person] = task.station
@@ -467,6 +514,9 @@ func release(person: int) -> void:
 
 
 func done(person: int) -> void:
+	var task := task_of(person)
+	if task.get("type") == "fetch" or task.get("type") == "prep":
+		last_step[person] = {"type": task.type, "kind": task.kind}
 	release(person)
 
 
