@@ -54,7 +54,7 @@ func _finish(h: Helper, s: Dictionary) -> Variant:
 				crew.game.cooking._use_surface(st, false, h)   # "Add ..." (a bun on a patty)
 				if h.held != "":
 					return null
-				if st.item == "dish" and st.dish != null and st.dish.vessel == "" and st.dish.ticket < 0:
+				if st.item == "dish" and st.dish != null and st.dish.vessel == "" and not CrewAhead.is_order(st.dish.ticket):
 					st.dish.ticket = int(s.ticket)
 				crew.game.audio.sfx("putdown")
 			elif st.item == "" and s.do == "deliver" and not GamePaying.holds_till(st):
@@ -310,7 +310,7 @@ func _ticket_needs(tk: Dictionary) -> Array:
 
 ## The worktop holding a ticket's plate or cup that still needs `kind`, or null.
 func _dish_needing(ticket: int, kind: String) -> Station:
-	var tk: Dictionary = crew.game.serving.find_ticket(ticket)
+	var tk: Dictionary = crew.ticket_of(ticket)
 	if tk.is_empty() or kind == "":
 		return null
 	for e: Dictionary in _tagged(ticket):
@@ -327,7 +327,7 @@ func _dish_needing(ticket: int, kind: String) -> Station:
 ## then any more loose food that plate still needs lifted and put onto it.
 ## Drinks are not plated up: their cup is filled at the dispenser. null for nothing to do.
 func _assemble_steps(h: Helper, ticket: int) -> Variant:
-	var tk: Dictionary = crew.game.serving.find_ticket(ticket)
+	var tk: Dictionary = crew.ticket_of(ticket)
 	if tk.is_empty() or h.held != "":
 		return null
 	var order: Tray = tk.order

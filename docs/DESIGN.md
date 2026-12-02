@@ -517,6 +517,12 @@ Win by earning five stars from the critic, then choose to stop (Play again) or k
     carried, a part-built one is only topped up with what it lacks. One that fits no order
     stays where it is and is never cleared away as a leftover. Plates in someone's hands are
     left alone.
+  - *Dishes made ahead.* With no real order's food to make, cooks build whole dishes from
+    tonight's menu (the one with the fewest finished plates waiting) through the usual fetch,
+    prep and plating steps, as orders of no guest (`CrewAhead`); they rank below every real
+    order's task (`JobBoard.URGENCY.ahead`). Started only while free counters minus two
+    exceed the dishes started and not yet set down, so two counters stay bare. A finished one
+    is untagged (-1), and the next guest who orders it is given it.
   - *The desk (10.3).* $40 in the shop's Kitchen tab. Each desk holds one open post or
     one hire. A post has a name, its duties (ticked under Cooking, Serving and Cleaning:
     one duty per tool line in the room: Hob, Chopping board, Soda fountain, Till, Bin, Sink,
