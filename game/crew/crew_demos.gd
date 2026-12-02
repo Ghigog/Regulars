@@ -160,7 +160,7 @@ const STAFF_CREW := [
 	[2, "Line cook", ["stove", "fryer", "pot", "juicer"], 2],
 	[5, "Prep cook", ["board", "slicer", "grater", "bread_knife", "steamer"], 2],
 	[7, "Drinks", ["POUR", "juicer", "blender", "take_orders", "serve_tables"], 0],
-	[9, "Server", ["take_orders", "till", "serve_tables", "clear_tables"], 1],
+	[9, "Server", ["take_orders", "till", "assemble", "serve_tables", "clear_tables"], 1],
 	[11, "Cleaner", ["sink", "bin", "clear_tables", "mop", "sponge", "scraper", "spill_kit"], 1],
 ]
 ## The line of the room's drink dispenser, which the drinks hand's "POUR" stands for.

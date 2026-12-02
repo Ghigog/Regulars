@@ -59,8 +59,13 @@ stays up until filled or taken down. It holds:
   tool's upgrades (a mop duty stays one when the mop becomes a flat mop). A tool sold out
   of the room greys its duty.
   - **Cooking:** one line per prep tool kind in the room, "Fetch ingredients" (from
-    storage), "Assemble trays" (prepped food onto a tray against its ticket).
+    storage).
   - **Serving:** take orders, carry trays to tables, clear tables, help fallen people up.
+  - **Plate up** (stored id `assemble`) is tied to the dish rack and cup stack: it shows,
+    under both Cooking and Serving, only while one is in the room, and ticking it in either
+    column ticks it on the post. Plating is done at the end, once an order's food is all
+    made and lying loose on the worktops; with nobody ticked the food waits for the player.
+    Drinks are cupped at pour time, under the dispenser's own duty.
   - **Cleaning:** one line per cleaning tool kind (mop, sponge, scraper, spill kit),
     "Wash up" (the sink), "Empty the bin".
 - **Breaks:** how many five-minute breaks a day, 0 to 3. In game a break is a few seconds
@@ -151,7 +156,7 @@ a happy crew down. Breaks are the player's way to arrange this.
 - Everyone works the whole day, door open to door closed, except on their days off. They arrive as the door
   opens and leave as it closes; the build phase is the chefs' alone.
 - **The task board** (`sim/jobs.gd`): every open task with its place and the duty it
-  needs: an ingredient a ticket lacks (fetch, then prep), a tray to assemble, a tray to
+  needs: an ingredient a ticket lacks (fetch, then prep), food to plate up, a tray to
   carry, a table to order, a table to clear, any dirt (a level 1 trail ranks last), a fallen person,
   dishes in the sink, a full bin.
 - Each helper takes the nearest, most urgent task their duties allow and reserves it.

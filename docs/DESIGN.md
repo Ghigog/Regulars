@@ -553,15 +553,15 @@ Win by earning five stars from the critic, then choose to stop (Play again) or k
     their friends hear half of it). Skill grows 0.02 per task done in its kind.
   - *In service (10.5, 10.6).* Hires walk in as the door opens and leave as it closes;
     the build phase is the chefs' alone. Five times a second the board is rebuilt from
-    the room: an ingredient a ticket lacks (fetch, then prep at its tool), plates to
-    set out, food to assemble, plates to carry, leftover plates to tidy, a table to order or clear, any dirt (level 1 last),
+    the room: an ingredient a ticket lacks (fetch, then prep at its tool), food to plate up
+    once an order's food is all made, plates to carry, leftover plates to tidy, a table to order or clear, any dirt (level 1 last),
     someone fallen, dishes in the sink, a full bin, burnt food to scrap. Each
     free helper takes the task their duties allow (a fetch goes to the line of the tool it
-    delivers to, and to any cook when it needs none; plates, assemble, tidy and scrap are
-    open to any cooking duty; bill needs the till, carry serve tables, wash the sink, bin the
+    delivers to, and to any cook when it needs none; tidy and scrap are open to any cooking
+    duty; plate up needs the Plate up duty (below); bill needs the till, carry serve tables, wash the sink, bin the
     bin; help up is open to everyone) that is most urgent for the walk (an
     urgency point is worth four cells; help up 6,
-    carry 5, plates 4.5, assemble 4, scrap 3.8, prep 3.5, fetch and order 3, clear 2, wash
+    carry 5, plate up 4, scrap 3.8, prep 3.5, fetch and order 3, clear 2, wash
     and bin 1.5, dirt 1 plus 0.5 a level; waiting adds urgency) and reserves it. A chef
     doing a task takes it over, and the helper moves on. No minigames: a prep rolls
     good, plain or bad from skill, the tool's tree quality and satisfaction; a bad roll
@@ -576,10 +576,18 @@ Win by earning five stars from the critic, then choose to stop (Play again) or k
     (`staff_only` and `test_all_staff.gd`, which fails if any ticket, table or chore
     sits unchanged for 120 s). What it changed: kinds made from another's stock
     (lemonade, milkshake, steamed corn) are fetched as their source and worked at their
-    tool, and Prepared boxes go straight to the ticket; a *plates* task (any
-    cooking duty) sets out a plate or cup for each of a ticket's items first so food
-    goes straight on it, never more than free worktops (the oldest waiting ticket sets
-    out what fits); a drink is poured into the ticket's cup and set back out; finished
+    tool, and Prepared boxes go straight to the ticket; food is
+    made and combined loose on the worktops (a bun on a cooked patty), never for more
+    tickets than there are free worktops (the oldest waiting ticket always goes ahead), and
+    plated at the end: *Plate up* is its own duty (stored id `assemble`), tied to the dish
+    rack and cup stack and listed under both Cooking and Serving, so a chef or a server can
+    be given it. Once an order's food is all made, a *plate_up* task puts a plate from the
+    rack under each loose dish (as the player's "Plate it"); a jam of loose food that fills
+    every worktop is plated early to free room. With nobody on Plate up nothing is plated:
+    the food waits loose for the player's "Plate it". A drink is cupped at pour time (a
+    drink cannot stand loose): it is poured into a cup from the cup stack at its dispenser,
+    under the dispenser's own duty, and the filled cup is a finished dish; a drinks-only
+    order needs no plater; finished
     plates for the same table are carried two at a time (helpers do not use trays); a
     plate set out for an order served from elsewhere goes to another ticket's same item,
     else a *tidy* task scrapes it and puts it back on its stack; a new *scrap* task bins burnt food on a tool, done by

@@ -31,6 +31,8 @@ const DUTIES := {
 	"bread_knife": {"kind": "food", "weight": 2.0},
 	"juicer": {"kind": "food", "weight": 2.0},
 	"blender": {"kind": "food", "weight": 3.0},
+	# Plate up: tied to the dish rack and cup stack, ticked on a chef's post or a server's.
+	"assemble": {"kind": "food", "weight": 2.0},
 	"fountain": {"kind": "food", "weight": 1.0},
 	"coffee_machine": {"kind": "food", "weight": 1.0},
 	"wine_barrel": {"kind": "food", "weight": 1.0},
@@ -123,7 +125,7 @@ func _duty(id: String) -> Dictionary:
 
 ## Whether a duty is a cooking one (a tool line in the kitchen).
 static func is_cooking(id: String) -> bool:
-	return DUTIES.has(id) and DUTIES[id].kind == "food"
+	return DUTIES.has(id) and DUTIES[id].kind == "food" and id != PLATE_DUTY
 
 
 func duty_kind(id: String) -> String:
@@ -789,7 +791,7 @@ func tolerance(person: int, kind: String) -> float:
 const DUTY_WORDS := {
 	"till": "Till", "take_orders": "Take orders", "serve_tables": "Serve tables", "clear_tables": "Clear tables",
 	"mop": "Mop bucket", "sponge": "Sponge", "scraper": "Grease scraper", "spill_kit": "Spill kit",
-	"sink": "Sink", "bin": "Bin",
+	"sink": "Sink", "bin": "Bin", "assemble": "Plate up",
 }
 ## Cleaning duties: each clears floor dirt with its tool.
 const CLEAN_TOOLS: Array[String] = ["mop", "sponge", "scraper", "spill_kit"]
@@ -801,6 +803,12 @@ const CLEAN_PIECES := {"mop_bucket": "mop", "mop": "mop", "sponge": "sponge", "s
 const PIECE_DUTIES: Array[String] = ["till", "bin", "sink"]
 ## Duties listed whatever is in the room.
 const FIXED_DUTIES: Array[String] = ["take_orders", "serve_tables", "clear_tables"]
+## Pieces that bring the plate-up duty (the dish rack and the cup stack), and the duty:
+## it is listed under Cooking and under Serving alike, and counts once on a post.
+const PLATE_PIECES: Array[String] = ["dish_rack", "cups"]
+const PLATE_DUTY := "assemble"
+## The kinds the plate-up duty is listed under.
+const PLATE_KINDS: Array[String] = ["food", "service"]
 const MAX_POST_NAME := 18
 const LIKE_AT_NEUTRAL := 0.5   # how much someone with no opinion yet likes the restaurant, for applying
 
@@ -816,6 +824,9 @@ static func room_duties(nodes: Array, pieces: Array) -> Dictionary:
 		if d != "":
 			have[d] = true
 	for p in pieces:
+		if PLATE_PIECES.has(p):
+			have[PLATE_DUTY] = true
+			continue
 		if PIECE_DUTIES.has(p):
 			have[p] = true
 			continue
@@ -826,7 +837,7 @@ static func room_duties(nodes: Array, pieces: Array) -> Dictionary:
 	for k in KINDS:
 		var list: Array[String] = []
 		for id: String in DUTIES:
-			if DUTIES[id].kind == k and (have.has(id) or FIXED_DUTIES.has(id)):
+			if (DUTIES[id].kind == k or (id == PLATE_DUTY and PLATE_KINDS.has(k))) and (have.has(id) or FIXED_DUTIES.has(id)):
 				list.append(id)
 		out[k] = list
 	return out
@@ -848,11 +859,13 @@ static func missing_duties(duties: Array, room: Dictionary) -> Array[String]:
 ## it grew from, so a sharp knife is the board's and a two-hob range is the hob's. A
 ## node that is no cooking tool has none.
 static func duty_of_tool(node: String) -> String:
+	if PLATE_PIECES.has(node):
+		return PLATE_DUTY
 	if not Kitchen.has_node(node):
 		return ""
 	while Kitchen.step_of(node) == Kitchen.EFFICIENT:
 		node = Kitchen.parent_of(node)
-	return node if DUTIES.has(node) and DUTIES[node].kind == "food" else ""
+	return node if is_cooking(node) else ""
 
 
 ## The cleaning duty a cleaning tool is used under (PRD 10.7): every mop on the bucket

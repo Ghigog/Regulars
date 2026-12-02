@@ -116,6 +116,9 @@ func _state_of(tk: Dictionary) -> String:
 	for e: Dictionary in game.crew.task_end._tagged(int(tk.id)):
 		var d: Dish = e.dish
 		parts.append("%d:%s@%s" % [d.line, str(d.ings), str(e.st.cell) if e.st != null else "hand"])
+	for st: Station in game.stations.values():   # food made and lying loose is progress too
+		if st.item == "dish" and st.dish != null and st.dish.vessel == "" and st.dish.ticket == int(tk.id):
+			parts.append("loose %s@%s" % [str(st.dish.ings), str(st.cell)])
 	return "%s needs %s served %d" % [str(parts), str(game.crew.task_end._ticket_needs(tk)), tk.order.served_count()]
 
 

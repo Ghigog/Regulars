@@ -676,12 +676,12 @@ func test_a_fetch_is_cooked_by_a_cook_and_left_for_one_otherwise():
 	var cook := HelperWork.steps(task, ["stove"], "stove")
 	assert_eq(cook.map(func(s: Dictionary) -> String: return s.do), ["take", "cook", "deliver"])
 	assert_eq(cook[1].at, Vector2i(0, 3))
-	assert_true(cook[2].assemble, "a cook puts it on the plate")
+	assert_false(cook[2].has("assemble"), "cooked food is left loose, plated up at the end")
 	var runner := HelperWork.steps(task, ["board"], "stove")
 	assert_eq(runner.map(func(s: Dictionary) -> String: return s.do), ["take", "leave"])
 	var bun := HelperWork.steps({"type": "fetch", "cell": Vector2i(0, 6), "kind": "bun", "job": "none", "dest": Vector2i(4, 4), "ticket": 4}, ["board"])
 	assert_eq(bun.map(func(s: Dictionary) -> String: return s.do), ["take", "deliver"])
-	assert_true(bun[1].assemble, "any cooking hire may plate")
+	assert_false(bun[1].has("assemble"))
 
 
 func test_prep_steps_pick_up_cook_in_place_or_pour():
@@ -810,7 +810,7 @@ func test_a_server_takes_a_tables_order():
 func test_a_grill_cook_and_server_make_and_serve_a_whole_meal():
 	_game()
 	var g := _seated()
-	var h := _helper(3, ["take_orders", "stove", "serve_tables"])
+	var h := _helper(3, ["take_orders", "stove", "serve_tables", "assemble"])
 	var ate := false
 	for i in 900:
 		game.step(0.1)
