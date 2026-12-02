@@ -11,8 +11,8 @@ func _kitchen_open() -> void:
 
 
 func _hire_crew() -> void:
-	game.crew.crew_demos.demo_hire(5, "Cook", ["fetch", "grill", "assemble"], Vector2i(3, 3))
-	game.crew.crew_demos.demo_hire(6, "Server", ["carry_trays"], Vector2i(1, 6))
+	game.crew.crew_demos.demo_hire(5, "Cook", ["fetch", "stove", "assemble"], Vector2i(3, 3))
+	game.crew.crew_demos.demo_hire(6, "Server", ["serve_tables"], Vector2i(1, 6))
 
 
 func _put_on_counter(d: Dish) -> void:
