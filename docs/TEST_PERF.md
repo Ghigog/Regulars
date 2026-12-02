@@ -180,3 +180,15 @@ Not done: the 15% goal. One run of the full suite: 151 s wall of GUT time (noisy
 of what is left) is the next target: `room_view.gd` walks `stations.values()` about a dozen times
 per rebuild, and `find_path` runs per candidate cell in `task_run.gd:288`. Fix 1/2 above are the
 only other large savings.
+
+## The crew sim, part 2 (T-186)
+
+Done: `TaskRun._nearest_stand` (`game/crew/task_run.gd`) used to path-find every open cell that
+beat the best distance so far in iteration order, so a far cell met early was searched before a
+near one. It now collects the open cells, sorts them by distance (ties in the order met, so the
+same cell is chosen) and path-finds from the nearest, stopping at the first reachable one.
+All 1,545 tests pass; the suite took 151 s of GUT time on a noisy box, no measurable change.
+
+Not done: the `test_all_staff.gd` -10 s and the suite 15% goals are **not** met. The
+`room_view.gd` `stations.values()` walks were left as they are: each walk is cheap next to the
+rest of `world()`, and a cached list would need the same invalidation as `dining_tables()`.

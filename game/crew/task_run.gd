@@ -269,11 +269,11 @@ func _stand_for(h: Helper, s: Dictionary) -> Variant:
 
 ## The closest open cell to stand on beside (or, when `diagonal`, across a corner from) a target.
 func _nearest_stand(h: Helper, targets: Array[Vector2i], diagonal: bool) -> Variant:
-	var best: Variant = null
-	var best_d := INF
 	var dirs: Array[Vector2i] = Grid.DIRS
 	if diagonal:
 		dirs = [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]
+	var here := h.cell()
+	var found: Array = []   # [distance, order, cell] of each open cell
 	for t: Vector2i in targets:
 		for d: Vector2i in dirs:
 			var c := t + d
@@ -284,11 +284,13 @@ func _nearest_stand(h: Helper, targets: Array[Vector2i], diagonal: bool) -> Vari
 					continue
 			elif not crew.game.grid.edge_open(c, t):
 				continue
-			var dist := float(absi(c.x - h.cell().x) + absi(c.y - h.cell().y))
-			if dist < best_d and (c == h.cell() or not crew.game.grid.find_path(h.cell(), c).is_empty()):
-				best_d = dist
-				best = c
-	return best
+			found.append([absi(c.x - here.x) + absi(c.y - here.y), found.size(), c])
+	found.sort()   # nearest first, ties in the order met
+	for f: Array in found:
+		var c: Vector2i = f[2]
+		if c == here or not crew.game.grid.find_path(here, c).is_empty():
+			return c   # only the nearest cells are ever path-found
+	return null
 
 
 func _open(c: Vector2i) -> bool:
