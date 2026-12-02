@@ -20,15 +20,30 @@ var pay_since := {}        # table Station -> clock when it became ready to pay
 var _call_t := 0.0
 
 
+var _dining: Array[Station] = []   # dining_tables() kept until the stations change
+var _dining_size := -1
+
+
+## Forget the kept table order: a station was placed or lifted.
+func stations_changed() -> void:
+	_dining_size = -1
+
+
 ## Every Table tile, in a fixed order: down the room, then across. Numbered from 1.
+## Kept between calls (the crew and the cards ask every step); a change in how many stations
+## stand, or `stations_changed`, works it out again.
 func dining_tables() -> Array[Station]:
+	if _dining_size == game.stations.size():
+		return _dining.duplicate()
 	var out: Array[Station] = []
 	for st: Station in game.stations.values():
 		if Station.is_table(st.type):
 			out.append(st)
 	out.sort_custom(func(a: Station, b: Station) -> bool:
 		return a.cell.x < b.cell.x if a.cell.x != b.cell.x else a.cell.y < b.cell.y)
-	return out
+	_dining = out
+	_dining_size = game.stations.size()
+	return out.duplicate()
 
 
 func table_number(st: Station) -> int:
