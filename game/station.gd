@@ -278,6 +278,12 @@ func _show_item(kind: String) -> void:
 				_item_node.position = Vector3(0.28, 0.93, 0) if on_rack() else Vector3(-0.15, 0.86, 0)
 			"pot":
 				_item_node.position = Vector3(0, 1.05, 0)
+			"board", "bread_knife":
+				_item_node.position = Vector3(0, 0.925, 0)   # on top of the board's block
+			"grater":
+				_item_node.position = Vector3(0, 0.92, 0)
+			"slicer":
+				_item_node.position = Vector3(0.15, 0.96, 0.12)   # on the body's top, clear of blade and carriage
 			_:
 				_item_node.position = Vector3(0, 0.9, 0)
 		if kind.begins_with("tool:"):
