@@ -349,7 +349,13 @@ func _show_boxes(cell: Vector2i) -> void:
 	for id: String in Kitchen.DISH_CAPACITY:
 		loads[id] = game.kitchen.dishes_at(cell, id)
 	if game.stations.has(cell):
-		(game.stations[cell] as Station).set_boxes(game.kitchen.stock(cell), y, loads, cold)
+		var st := game.stations[cell] as Station
+		if st.stocks_inside() and game.highs.has(cell):   # the base's stock inside it, the cabinet's keeps its tag
+			var held: Dictionary = game.kitchen.cells[cell].stock
+			st.set_boxes(held.base, y, loads, cold)
+			(game.highs[cell] as Station).set_boxes(held.high, y, loads, cold)
+			return
+		st.set_boxes(game.kitchen.stock(cell), y, loads, cold)
 		if game.highs.has(cell):
 			(game.highs[cell] as Station).set_boxes([])
 	elif game.highs.has(cell):

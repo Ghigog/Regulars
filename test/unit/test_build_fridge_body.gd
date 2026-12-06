@@ -12,6 +12,8 @@ func _meshes(n: Node3D) -> Array[MeshInstance3D]:
 
 
 func _colour(m: MeshInstance3D) -> Color:
+	if m.material_override is StandardMaterial3D:   # a fridge's glass door
+		return (m.material_override as StandardMaterial3D).albedo_color
 	return (m.material_override as ShaderMaterial).get_shader_parameter("albedo")
 
 

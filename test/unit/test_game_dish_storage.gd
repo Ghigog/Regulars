@@ -34,7 +34,7 @@ func test_bought_rack_goes_beside_the_ingredient_and_stands_on_the_worktop() -> 
 	assert_eq(game.kitchen.dishes_at(A, "dish_rack"), Station.PLATES)
 	assert_eq(game.stations[A].type, "counter", "the cell stays a counter")
 	assert_eq(game.stations[A].boxes, ["box_bun", "dish_rack"])
-	assert_not_null(game.stations[A].get_node_or_null("crates"), "it stands on the worktop")
+	assert_not_null(game.stations[A].get_node_or_null("crates"), "it stands inside the counter")
 	assert_eq(game.world.dish_home("dish_rack").cell, A)
 
 

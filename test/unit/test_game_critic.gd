@@ -226,19 +226,38 @@ func test_the_shop_and_the_strip_leave_out_what_is_above_the_level():
 
 
 
-func test_crates_stand_on_open_counters_and_closed_ones_keep_a_tag():
+func _crate_tops(st: Station) -> float:
+	var top := -INF
+	for cr: Node3D in st.get_node("crates").get_children():
+		for mi in cr.find_children("*", "MeshInstance3D", true, false):
+			top = maxf(top, (mi as MeshInstance3D).global_transform.origin.y + (mi as MeshInstance3D).get_aabb().size.y * 0.5 * cr.scale.y)
+	return top
+
+
+func test_stock_sits_inside_a_doorless_counter_and_a_fridge_shows_it_through_glass():
 	_to_build()
 	var c := _plain_counter()
-	game.placing._store_box(c, "box_bun")
 	var st: Station = game.stations[c]
-	assert_true(st.shows_crates())
-	assert_not_null(st.get_node_or_null("crates"), "the crate stands on the counter")
+	var doors_before := st._vis.get_child_count()
+	game.placing._store_box(c, "box_bun")
+	assert_true(st.stocks_inside())
+	assert_not_null(st.get_node_or_null("crates"), "the crate stands inside the counter")
 	assert_null(st.get_node_or_null("box_tags"))
+	assert_lt(st.get_node("crates").get_child(0).position.y, 0.5, "below the worktop")
+	assert_lt(_crate_tops(st), 0.9 + st.global_position.y, "nothing pokes above the worktop")
+	assert_ne(st._vis.get_child_count(), doors_before, "the doors are off while it holds stock")
+	st.set_item("raw_patty")
+	assert_gt(st._item_node.position.y, st.get_node("crates").get_child(0).position.y + 0.5, "an item sits above every crate")
+	game.kitchen.unstore(c, "box_bun")
+	game.world._show_boxes(c)
+	assert_eq(st._vis.get_child_count(), doors_before, "the doors are back once it is empty")
+	game.placing._store_box(c, "box_bun")
 	st.set_base("fridge")
 	game.kitchen.set_cell(c, "fridge")
 	game.world._show_boxes(c)
-	assert_false(st.shows_crates())
-	assert_not_null(st.get_node_or_null("box_tags"), "a fridge keeps its stock inside, a tag over it")
+	assert_true(st.stocks_inside())
+	assert_not_null(st.get_node_or_null("crates"), "a fridge shows its stock behind glass")
+	assert_null(st.get_node_or_null("box_tags"))
 	assert_not_null(st._vis.get_node_or_null("door"), "with a door that swings open when used")
 
 

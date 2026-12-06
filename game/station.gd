@@ -64,7 +64,8 @@ var _vis: Node3D
 var _under: Node3D    # a tool on a counter: the counter, drawn as a bare counter, turned by base_facing
 var _fx := {}
 var _tags: Node3D
-var _crates: Node3D   # the boxes of stock drawn standing on an open counter
+var _crates: Node3D   # the boxes of stock drawn inside a counter or fridge
+var _open := false    # stock is shown inside: the counter's doors are off, the fridge's glass shows it
 
 
 static func quality_at(t: float) -> float:
@@ -185,19 +186,28 @@ func _draw() -> void:
 		_under = null
 	if _vis.has_meta("bare"):
 		_vis.remove_meta("bare")
+	_vis.set_meta("open", _open and not stands_on_counter())
 	if high:
 		BuildStations.wall_piece(_vis, node)
 	elif stands_on_counter():
-		_under = Node3D.new()
-		_under.name = "under"
-		add_child(_under)
-		move_child(_under, 0)
-		BuildStations.station(_under, "counter", 1, base, pass_look, "counter")   # as a bare counter is drawn
-		_under.rotation.y = base_facing * PI / 2
+		_draw_under()
 		_vis.set_meta("bare", true)
 		BuildStations.station(_vis, type, tier, "", false, node, _local_sides(), _local_candle())
 	else:
 		BuildStations.station(_vis, type, tier, base, pass_look, node, _local_sides(), _local_candle())
+
+
+## Draws the counter a tool stands on, apart from the tool.
+func _draw_under() -> void:
+	if _under:
+		_under.free()
+	_under = Node3D.new()
+	_under.name = "under"
+	_under.set_meta("open", _open)
+	add_child(_under)
+	move_child(_under, 0)
+	BuildStations.station(_under, "counter", 1, base, pass_look, "counter")   # as a bare counter is drawn
+	_under.rotation.y = base_facing * PI / 2
 
 
 ## Turns the counter under a tool on its own, apart from the tool.
@@ -677,22 +687,32 @@ func set_boxes(b: Array, y := 1.6, loads := {}, cold_lost := []) -> void:
 		_tags.queue_free()
 		_tags = null
 	if _crates:
+		remove_child(_crates)   # out of the tree now, so the new set takes its name
 		_crates.queue_free()
 		_crates = null
+	var inside := not boxes.is_empty() and stocks_inside()
+	if inside != _open:   # the counter's doors come off, or go back on
+		_open = inside
+		if _under:
+			_draw_under()
+		else:
+			_draw()
+			_vis.set_meta("open", _open)
 	if boxes.is_empty():
 		return
-	if shows_crates():   # an open counter: the crates themselves stand on it
+	if inside:   # the crates themselves stand inside the body, the worktop above stays clear
 		_crates = Node3D.new()
 		_crates.name = "crates"
 		add_child(_crates)
 		_crates.rotation.y = _under.rotation.y if _under else _vis.rotation.y
-		var gap := 0.86 / boxes.size()
+		var tall := Kitchen.is_tall(base)
+		var gap := 0.84 / boxes.size()
 		for i in boxes.size():
 			var cr := Node3D.new()
-			cr.position = Vector3(-0.43 + gap * (i + 0.5), CRATE_Y, -0.2)
-			cr.scale = Vector3.ONE * minf(CRATE_SCALE, gap * 0.95)
+			cr.position = Vector3(-0.42 + gap * (i + 0.5), 0.26 if tall else INSIDE_Y, 0.2)
+			cr.scale = Vector3.ONE * minf(0.75 if tall else INSIDE_SCALE, gap * 0.95)
 			_crates.add_child(cr)
-			if Kitchen.is_dish(boxes[i]):   # the load alone on the worktop, not a whole counter body
+			if Kitchen.is_dish(boxes[i]):   # the load alone, not a whole counter body
 				BuildStations.dish_load(cr, boxes[i], int(loads.get(boxes[i], 0)))
 			else:
 				BuildStations.station(cr, str(boxes[i]), 1)
@@ -705,15 +725,18 @@ func set_boxes(b: Array, y := 1.6, loads := {}, cold_lost := []) -> void:
 	BuildClean.box_tags(_tags, boxes, y, cold_lost)
 
 
-const CRATE_Y := 0.9        # an open counter's worktop
-const CRATE_SCALE := 0.72   # a crate on a worktop, big enough to read at 20 px
+const INSIDE_Y := 0.16       # the floor of a counter's hollow
+const INSIDE_SCALE := 0.5    # a crate inside a counter, still readable at 20 px
+const CRATE_SCALE := 0.72    # a crate set down on the floor
 
 
-## Whether its stock is drawn as crates standing on it: a bare counter, double or long.
-## A fridge or cabinet keeps its stock inside (the tag says what) and opens its door
-## when used; a tool on a counter leaves no room, so it keeps the tag too.
-func shows_crates() -> bool:
-	return type == "counter" and base in ["counter", "double_counter", "long_counter"] and not high
+## Whether its stock is drawn inside it, in the base layer: a counter (double or long,
+## with or without a tool on top) loses its doors, a fridge shows it behind glass.
+## A tall plain fridge and a wall cabinet keep a tag card over them.
+func stocks_inside() -> bool:
+	if high or not (type == "counter" or stands_on_counter()):
+		return false
+	return base in ["counter", "double_counter", "long_counter", "fridge", "glass_fridge"]
 
 
 ## A little show when the chef uses the station: a door swings open.
