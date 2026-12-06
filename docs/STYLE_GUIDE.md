@@ -69,7 +69,8 @@ Implementers should follow these, not the individual drawings.
 
 - Thought bubbles (T-141): a waiting guest's order shows as a row of bubbles, one per unserved item, instead of sheet 13's single-icon bubble, so the side and drink are seen before the main is served.
 
-- Floor crate (T-140): a chilled or frozen box set down out of its fridge while the kitchen is rearranged stands on its floor cell as the same crate an open counter shows (`BuildStations.station` at `Station.CRATE_SCALE`, 0.72, so it reads at about 20 px), with no shadow tricks or tag; it does not block walking. The held box's ghost hovers 0.86 over a counter and 0.4 over bare floor. Screenshot: `REGULARS_DEMO=box_floor`, at about 3 s.
+- Open counters and glass fridges (T-188): a counter holding stock loses its doors and shows its crates in the hollow body (back and floor dark, crates at 0.5 scale, floor y 0.16); the under-counter fridge's door is now translucent glass in a white frame and shows its crates behind it; the glass tall fridge is hollowed the same way. Pass lengths do the same. Screenshots: `REGULARS_DEMO=storage`, `storage_fridge`, `boxes_open`, `loose_box`, at 3 s.
+- Floor crate (T-140): a chilled or frozen box set down out of its fridge while the kitchen is rearranged stands on its floor cell as the same crate an open counter holds inside (`BuildStations.station` at `Station.CRATE_SCALE`, 0.72, so it reads at about 20 px), with no shadow tricks or tag; it does not block walking. The held box's ghost hovers 0.86 over a counter and 0.4 over bare floor. Screenshot: `REGULARS_DEMO=box_floor`, at about 3 s.
 
 - Tall wall meeting a knee-high wall (T-138): the tall slab stops 0.02 m short of the low wall's street face and a coral cut face fills that gap, its outer plane 0.005 m inside the end, so nothing shares a plane or pokes past; the low wall's cream cap is then flush with its body (no overhang) so it cannot show as a lip.
 
@@ -146,14 +147,17 @@ all, and why. Screenshots: see `CLAUDE.md` for the `REGULARS_SHOT` and `REGULARS
   dimmed) for pieces above the player's level in the shop and on the trees.
 
 **Stock you can see (playtest fixes, 17 November 2026)**
-- A bare counter (single, double or long) shows its stored crates standing at the back
-  of the worktop, the same crate the storage card shows, side by side a slot each, so
-  it is plain the buns come from there. No icon card over it.
-- Closed storage keeps its stock inside with the icon card over it: the under-counter
-  and tall fridges and the wall cabinet each have a hinged door (`Build.hinge`) that
-  swings open on a dark inside when a chef or helper takes from or puts into it. The
-  glass-door fridge has no door to swing. A tool standing on a counter leaves no room
-  for crates, so that counter keeps the card too.
+- A counter (single, double or long, with or without a tool on it) that holds stock has
+  its front doors taken off: an open cubby with a dark back and floor, and the stored
+  crates (the same crate the storage card shows) stand inside it side by side a slot
+  each, scaled to fit (`Station.INSIDE_SCALE`). The worktop stays clear, so a carried item
+  never lands on a basket. Emptied, the counter gets its two doors back.
+- An under-counter fridge has a clear glass door (pale frost-blue, white frame and handle)
+  that still swings on use, with its crates inside behind it; the glass-door tall fridge
+  shows its crates behind its glass. A chilled box out of the cold keeps its red ink.
+- A plain tall fridge and the wall cabinet keep their opaque hinged door (`Build.hinge`)
+  and the icon card over them; stock in a cabinet hung over a counter keeps its card
+  while the counter's own stock goes inside.
 
 **The wall layer (PRD 8.5)**
 - The starter kitchen has no hood: the canopy shows only once the player buys one.
@@ -439,7 +443,7 @@ or a later sheet, they win. What changed:
 | Door card, half turned (PRD 4) | With two chefs, the first to use the card turns it half way (edge-on to the street); the second turns it the rest. | |
 | Tools on counters (PRD 8.2) | A tool is a top on a counter and keeps its own body, so a stove, fryer or pot on a counter turns it steel and a board or slicer keeps the teal cupboard. A tool set on the pass replaces that length of the teal run; lifted off, the pass look comes back. | The tool replaces the counter's look rather than sitting on a separate worktop. |
 | Double counter (PRD 8.2) | One cell, same height: a column of three drawers with brass pulls down each side (one side shows from any turn), and a bare one swaps its two front doors for two rows of drawers. A tool on it keeps the side drawers. | More storage, said by drawers, not by height, so items still sit at worktop level. |
-| Boxes and storage tags (PRD 8.4) | A box of stock is the old ingredient station's top lifted onto a low body of its own: a wooden crate, a white cold box with a frost-blue band (patty, cheese), the sea-blue icebox (fish, calamari), a sack or bread basket, or an open steel tub heaped with the prepped food and a green tag (Prepared). Placed, it is not drawn; a row of camera-facing tags over the cell names what it holds, each a cream card with the raw food in front: round with an ink rim for plain kinds, square with a frost-blue rim for chilled ones, a green dot for Prepared. In the shop a box is shown at about twice its size. | Storage reads by its tags rather than a model per box, so a counter with a tool on it still shows its stock. |
+| Boxes and storage tags (PRD 8.4) | A box of stock is the old ingredient station's top lifted onto a low body of its own: a wooden crate, a white cold box with a frost-blue band (patty, cheese), the sea-blue icebox (fish, calamari), a sack or bread basket, or an open steel tub heaped with the prepped food and a green tag (Prepared). Placed in a counter or under-counter fridge it stands inside it (doors off, or behind the fridge's glass); in a tall plain fridge or wall cabinet it is not drawn, and a row of camera-facing tags over the cell names what it holds, each a cream card with the raw food in front: round with an ink rim for plain kinds, square with a frost-blue rim for chilled ones, a green dot for Prepared. In the shop a box is shown at about twice its size. | Tags only where there is no room to show the box. |
 | Marinated box (EPIC-132) | The kind's own box with a dark glossy tray laid over the top, a low wooden rim round it, and a paper tag flecked with herbs on the front (`Stations._marinated_trim`). Marinated food wears a faint amber sheen with three herb flecks on top (`BuildFood.glaze`), on a lone item at 0.14 and on the top of a dish's stack. In the box's tree the Marinated card carries a small plus pip (better) beside its nightly fee; the Prepared card shows its prep tool crossed out (the work is done). | Shape and a warm glaze, not a new colour, so it reads at 20 px without changing the silhouette. Screenshot: `REGULARS_DEMO=tree_food_box`, at about 4 s. |
 | Hired helpers (PRD 10.6) | A townsperson in their own look with a white work apron wrapped round the barrel, a coral waist tie and a small bib, so they read as staff from any side at 60 px. A cream speech balloon with three dots when two chat; a coral mug when alone on a break. At night they collect their things at a desk: a small bag (a box in their own outfit colour) in the hand, kept until they have walked out. | No sheet draws staff; the apron is ours. |
 

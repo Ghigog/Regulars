@@ -146,6 +146,27 @@ static func _is_fridge_body(n: Node3D, body: String) -> bool:
 	return (body == Build.CABINET or body == Build.STEEL) and n.get_meta("fridge_base", false)
 
 
+## The dark inside of a fridge, seen through its glass.
+const FRIDGE_INSIDE := "#2b4a52"
+## A fridge's glass: pale frost-blue, see-through (RRGGBBAA).
+const GLASS := "#cfe8efa0"
+
+
+## Whether the stock stored in this piece is drawn inside it (Station sets meta "open"
+## while it holds some): a counter loses its front doors, a fridge shows through its glass.
+static func is_open(n: Node3D) -> bool:
+	return n.get_meta("open", false)
+
+
+## A counter body hollowed out in front: sides, a dark back and floor, no front.
+## Spans y 0.12 to 0.82, front at z 0.47; the worktop slab covers the top.
+static func _cubby(n: Node3D, shell: String, inside: String, rough := Build.R_MATTE, depth := 0.94) -> void:
+	Build.box(n, Vector3(0, 0.12, -depth / 2.0 + 0.02), Vector3(0.94, 0.7, 0.04), inside)
+	Build.box(n, Vector3(0, 0.12, 0), Vector3(0.94, 0.04, depth), inside)
+	for sx: float in [-1.0, 1.0]:
+		Build.box(n, Vector3(sx * 0.45, 0.12, 0), Vector3(0.04, 0.7, depth), shell, 0.0, rough)
+
+
 ## A 0.9 m counter: darker toe-kick, body with two doors and brass handles on the
 ## front (+z), bevelled worktop. Everything that takes a carried item sits flush.
 ## A node marked "bare" (a shop preview of a counter-top piece) gets no plain counter
@@ -154,10 +175,17 @@ static func _counter(n: Node3D, body: String, top: String, doors := true, kick :
 	if n.has_meta("bare") and body != Build.STEEL:
 		return
 	var fridge := _is_fridge_body(n, body)
+	var open := is_open(n)
 	Build.box(n, Vector3.ZERO, Vector3(0.9, 0.15, 0.9), _shade(body) if kick == "" else kick)
 	if fridge:
-		Build.box(n, Vector3(0, 0.12, 0), Vector3(0.94, 0.7, 0.94), FRIDGE_WHITE, 0.0, Build.R_GLOSS)
+		if open:
+			_cubby(n, FRIDGE_WHITE, FRIDGE_INSIDE, Build.R_GLOSS)
+		else:
+			Build.box(n, Vector3(0, 0.12, 0), Vector3(0.94, 0.7, 0.94), FRIDGE_WHITE, 0.0, Build.R_GLOSS)
 		doors = false   # the fridge's own door (_base_marks) is the front
+	elif open:
+		_cubby(n, body, _shade(body, 0.4))
+		doors = false   # stock inside: the doors are taken off
 	else:
 		Build.box(n, Vector3(0, 0.12, 0), Vector3(0.94, 0.7, 0.94), body)
 	Build.box(n, Vector3(0, 0.77, 0), Vector3(1.0, 0.13, 1.0), top, 0.0, Build.R_WOOD)  # a thick slab of worktop
@@ -403,10 +431,16 @@ static func _marinated_trim(n: Node3D) -> void:
 ## in the next piece's body, so only an end of the run, or a turned piece, shows them.
 static func _pass(n: Node3D, front := false) -> void:
 	Build.box(n, Vector3.ZERO, Vector3(0.9, 0.15, 1.04), _shade(Build.CABINET))
-	if front and not _is_fridge_body(n, Build.CABINET):
+	var open := is_open(n)
+	if front and not open and not _is_fridge_body(n, Build.CABINET):
 		Build.box(n, Vector3(0, 0.2, 0.545), Vector3(0.7, 0.5, 0.03), _tint(Build.CABINET, 0.07))
 		Build.box(n, Vector3(0, 0.5, 0.565), Vector3(0.3, 0.035, 0.03), "#d9a441", 0.0, Build.R_WOOD)
-	if _is_fridge_body(n, Build.CABINET):
+	if open:
+		if _is_fridge_body(n, Build.CABINET):
+			_cubby(n, FRIDGE_WHITE, FRIDGE_INSIDE, Build.R_GLOSS, 1.08)
+		else:
+			_cubby(n, Build.CABINET, _shade(Build.CABINET, 0.4), Build.R_MATTE, 1.08)
+	elif _is_fridge_body(n, Build.CABINET):
 		Build._add(n, Build.bevel_mesh(Vector3(0.94, 0.7, 1.08), 0.03), Vector3(0, 0.47, 0), Color(FRIDGE_WHITE), 0.0, Build.R_GLOSS)
 	else:
 		Build._add(n, Build.bevel_mesh(Vector3(0.94, 0.7, 1.08), 0.03), Vector3(0, 0.47, 0), Color(Build.CABINET), 0.0)
@@ -424,7 +458,7 @@ static func _double(n: Node3D, front: bool, dz := 0.0) -> void:
 			var y := 0.18 + k * 0.19
 			Build.box(n, Vector3(sx * 0.478, y, 0), Vector3(0.03, 0.16, 0.8), face)
 			Build.box(n, Vector3(sx * 0.5, y + 0.065, 0), Vector3(0.03, 0.035, 0.18), "#d9a441", 0.0, Build.R_WOOD)
-	if not front:
+	if not front or is_open(n):
 		return
 	for k in 2:
 		var y := 0.2 + k * 0.28
@@ -478,19 +512,32 @@ static func _base_marks(n: Node3D, base: String, dz := 0.0) -> void:
 			# left, swings open) and the white door filling that opening, 4 mm proud of the
 			# frame. The body's front is at z 0.47 (plain counter) or 0.54 (pass, 1.08 deep).
 			var fz := 0.47 + (dz - 0.02 if dz > 0.0 else 0.0)
-			Build.box(n, Vector3(0, 0.16, fz - 0.004), Vector3(0.86, 0.58, 0.01), "#2b4a52")
+			if not is_open(n):   # open: the hollow body is already dark inside
+				Build.box(n, Vector3(0, 0.16, fz - 0.004), Vector3(0.86, 0.58, 0.01), FRIDGE_INSIDE)
 			for e: Array in [[0.0, 0.74, 0.90, 0.02], [0.0, 0.14, 0.90, 0.02], [-0.44, 0.14, 0.02, 0.62], [0.44, 0.14, 0.02, 0.62]]:
 				Build.box(n, Vector3(e[0], e[1], fz - 0.002), Vector3(e[2], e[3], 0.008), "#c9d0d1")
 			var door := hinge(n, Vector3(-0.43, 0.0, fz))
-			Build.box(door, Vector3(0.43, 0.16, 0), Vector3(0.86, 0.58, 0.012), "#eef3f4", 0.0, Build.R_GLOSS)
-			Build.box(door, Vector3(0.43, 0.66, 0.009), Vector3(0.6, 0.045, 0.012), "#c9d0d1", 0.0, Build.R_WOOD)
+			# clear glass in a white frame, so the boxes inside show through
+			Build.box(door, Vector3(0.43, 0.16, 0), Vector3(0.86, 0.58, 0.006), GLASS, 0.0, Build.R_GLOSS)
+			Build.box(door, Vector3(0.43, 0.7, 0), Vector3(0.86, 0.045, 0.012), "#eef3f4", 0.0, Build.R_WOOD)
+			Build.box(door, Vector3(0.43, 0.16, 0), Vector3(0.86, 0.04, 0.012), "#eef3f4", 0.0, Build.R_WOOD)
+			Build.box(door, Vector3(0.02, 0.16, 0), Vector3(0.04, 0.58, 0.012), "#eef3f4", 0.0, Build.R_WOOD)
+			Build.box(door, Vector3(0.84, 0.16, 0), Vector3(0.04, 0.58, 0.012), "#eef3f4", 0.0, Build.R_WOOD)
 			Build.cyl(door, Vector3(0.72, 0.32, 0.012), 0.07, 0.02, "#8fc3cf").rotation.x = PI / 2
 		"tall_fridge", "glass_fridge":
-			Build.box(n, Vector3(0, 0.0, 0), Vector3(0.96, 2.1, 0.94), "#eef3f4", 0.0, Build.R_GLOSS)
+			if base == "glass_fridge" and is_open(n):   # hollow behind the glass, for the stock inside
+				Build.box(n, Vector3(0, 0.0, -0.45), Vector3(0.96, 2.1, 0.04), "#eef3f4", 0.0, Build.R_GLOSS)
+				Build.box(n, Vector3(0, 0.02, -0.4), Vector3(0.84, 1.3, 0.04), FRIDGE_INSIDE)
+				Build.box(n, Vector3(0, 0.0, 0), Vector3(0.96, 0.2, 0.94), "#eef3f4", 0.0, Build.R_GLOSS)
+				Build.box(n, Vector3(0, 1.3, 0), Vector3(0.96, 0.8, 0.94), "#eef3f4", 0.0, Build.R_GLOSS)
+				for sx: float in [-1.0, 1.0]:
+					Build.box(n, Vector3(sx * 0.46, 0.0, 0), Vector3(0.04, 1.32, 0.94), "#eef3f4", 0.0, Build.R_GLOSS)
+			else:
+				Build.box(n, Vector3(0, 0.0, 0), Vector3(0.96, 2.1, 0.94), "#eef3f4", 0.0, Build.R_GLOSS)
 			if base == "glass_fridge":   # seen through: no door to swing (PRD 8 fixes)
 				Build.box(n, Vector3(0, 1.32, 0.48), Vector3(0.86, 0.04, 0.02), "#c9d0d1")
 				Build.box(n, Vector3(0.36, 0.9, 0.5), Vector3(0.05, 0.6, 0.04), "#c9d0d1", 0.0, Build.R_WOOD)
-				Build.box(n, Vector3(-0.04, 0.2, 0.485), Vector3(0.66, 1.0, 0.02), "#8fc3cf", 0.0, Build.R_GLOSS)
+				Build.box(n, Vector3(-0.04, 0.2, 0.485), Vector3(0.66, 1.0, 0.02), GLASS if is_open(n) else "#8fc3cf", 0.0, Build.R_GLOSS)
 				Build.cyl(n, Vector3(-0.3, 1.7, 0.49), 0.08, 0.02, "#8fc3cf").rotation.x = PI / 2
 			else:   # the lower door swings open on a dark cold inside; the freezer door stays
 				Build.box(n, Vector3(0, 0.12, 0.475), Vector3(0.84, 1.14, 0.02), "#2b4a52")

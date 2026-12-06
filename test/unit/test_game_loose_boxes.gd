@@ -152,19 +152,20 @@ func test_a_tag_card_gets_a_red_rim_for_a_chilled_box_in_a_cabinet():
 	assert_eq(game.kitchen.out_of_cold_at(cell), ["box_cheese"] as Array[String])
 	game.world._show_boxes(cell)
 	var cab: Station = game.highs[cell]
-	assert_false(cab.shows_crates(), "a cabinet shows a tag")
+	assert_false(cab.stocks_inside(), "a cabinet shows a tag")
+	assert_not_null(cab.get_node_or_null("box_tags"))
 	assert_true(_red_rim(cab._tags), "red rim on the tag card")
-	assert_false(_red_rim(game.stations[A]._tags), "a cold fridge's tag keeps its ink")
+	assert_false(_danger_lined(game.stations[A].get_node("crates")), "a cold fridge's box keeps its ink")
 
 
-func test_a_tag_card_gets_a_red_rim_for_ice_cream_in_a_plain_fridge():
+func test_a_crate_is_red_lined_for_ice_cream_in_a_plain_fridge():
 	_fridge_with_cheese()
 	game.kitchen.unstore(A, "box_cheese")   # the one slot is free for it
 	game.kitchen.cells[A].stock["base"].append("box_ice_cream")   # the rules refuse it; a stale save may hold it
 	assert_true(game.kitchen.out_of_cold_at(A).has("box_ice_cream"))
 	game.world._show_boxes(A)
-	assert_true(_red_rim(game.stations[A]._tags), "red rim on the tag card")
+	assert_true(_danger_lined(game.stations[A].get_node("crates")), "the warm box inside the fridge is red-lined")
 	game.kitchen.unstore(A, "box_ice_cream")
 	game.kitchen.store(A, "box_cheese")
 	game.world._show_boxes(A)
-	assert_false(_red_rim(game.stations[A]._tags), "cheese is cold enough in a fridge")
+	assert_false(_danger_lined(game.stations[A].get_node("crates")), "cheese is cold enough in a fridge")
