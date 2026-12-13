@@ -1041,3 +1041,24 @@ func test_chef_aims_at_the_station_most_in_front():
 	# With nothing useful in reach, nothing is targeted.
 	game.player.position = Grid.center(Vector2i(2, 5))
 	assert_false(game.stations.has(game.player.target_cell()))
+
+
+func test_aiming_targets_exactly_the_faced_cell_of_the_eight_around():
+	# Holding meat at (1, 3): stoves at (0, 3) and, diagonally, (0, 4).
+	game.cooking.use_station(game.menu_stock.storage_of("patty"))
+	var ch: Player = game.player
+	ch.aiming = true
+	for off in [Vector3.ZERO, Vector3(0.4, 0, -0.4), Vector3(-0.4, 0, 0.4), Vector3(0.4, 0, 0.4)]:
+		ch.position = Grid.center(Vector2i(1, 3)) + off
+		ch.look(Vector2i(-1, 1))
+		assert_eq(ch.target_cell(), Vector2i(0, 4), "the diagonal stove, standing off by %s" % off)
+		ch.look(Vector2i(-1, 0))
+		assert_eq(ch.target_cell(), Vector2i(0, 3), "the stove beside, standing off by %s" % off)
+		ch.look(Vector2i(1, 1))
+		assert_eq(ch.target_cell(), Vector2i(2, 4), "bare floor is still the faced cell, never a stove behind")
+	# Screen right, held on the stick, is a grid diagonal: it stays that cell.
+	ch.position = Grid.center(Vector2i(1, 3))
+	for i in 5:
+		ch.move(Vector2(1, 0), 0.05, true)
+	assert_eq(ch.target_cell(), Vector2i(2, 2))
+	ch.aiming = false
