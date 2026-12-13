@@ -89,6 +89,17 @@ func test_back_in_service_pauses_with_a_cup_in_hand():
 	assert_eq(game.player.held, "dishes", "the cup stays in hand")
 
 
+func test_controller_b_does_not_pause_in_service():
+	game.controls.players[0].source = "pad:0"
+	game.controls.set_mode("pad", 0)
+	_pad(JOY_BUTTON_B, true)
+	_pad(JOY_BUTTON_B, false)
+	assert_false(game.hud.options_ui.pause_open(), "B on a controller never opens the pause menu")
+	_pad(JOY_BUTTON_START, true)
+	_pad(JOY_BUTTON_START, false)
+	assert_true(game.hud.options_ui.pause_open(), "Start still does")
+
+
 func test_back_in_service_still_throws_away_a_bill_slip_and_does_not_pause():
 	game.player.set_held("bill")
 	game.coop.act(0, "back")
