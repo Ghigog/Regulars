@@ -261,11 +261,10 @@ func _piece_in_front(ch: Player = null) -> Vector3:
 	for dx in range(-2, 3):
 		for dy in range(-2, 3):
 			var n := here + Vector2i(dx, dy)
-			var crate: bool = game.kitchen.floor_boxes.has(n)
-			if n == here or (not crate and game.world.station_at(n) == null and game.placing.rug_at(n) == null):
+			if n == here or (game.world.station_at(n) == null and game.placing.rug_at(n) == null):
 				continue
 			var faced_aim: bool = ch.aiming and n == here + ch.facing
-			if not crate and game.world.station_at(n) == null and game.placing.rug_at(n) == game.placing.rug_at(here) and not faced_aim:
+			if game.world.station_at(n) == null and game.placing.rug_at(n) == game.placing.rug_at(here) and not faced_aim:
 				continue   # the rug underfoot is not offered: it only gets in the way of the door card
 			if not game.grid.reach_open(here, n):
 				continue   # a wall or partition is in the way
@@ -354,16 +353,12 @@ func build_action(ch: Player = null) -> String:
 				return "Lay %s" % Treatments.name_of(Treatments.key_of(ch.hand.id)).to_lower()
 		if Catalog.is_box(ch.hand.id):   # where it will not go, why: chemicals and food (PRD 9.5)
 			var c := Grid.to_cell(_hover_point(ch))
-			var loose := GamePlacing.is_loose(ch.hand)
-			var why := game.kitchen.store_refusal(c, ch.hand.id, loose) if game.kitchen.slots(c) > 0 else ""
+			var why := game.placing._box_refusal(c, ch.hand.id)
 			if why != "":
 				return why
-			if loose and not game.kitchen.keeps_cold(c, ch.hand.id) and (game.kitchen.slots(c) > 0 or game.placing.floor_box_ok(c)):
-				return "Put down (out of the %s)" % ("freezer" if Kitchen.is_frozen(ch.hand.id) else "fridge")
+			if Kitchen.is_food(ch.hand.id):
+				return "Stack it" if game.kitchen.has_crate(c) else "Put down"
 			return "Put in"
-		var over := game.placing.snap(_hover_point(ch), ch)
-		if game.placing.stack_target(Vector2i(over.x, over.y), ch) != null and game.placing.can_place(over, ch):
-			return "Make tall fridge"
 		return "Hang" if game.world.hand_layer(ch) == "high" else "Put down"
 	var kit := _kit_action(ch)
 	if kit != "":
@@ -414,7 +409,7 @@ func held_prompt(ch: Player, action: String) -> Dictionary:
 		if action == "Put in":
 			text = "%s %s" % [action, Treatments.fee_words(Treatments.key_of(hand.id))]
 	elif Catalog.is_box(hand.id):
-		if action == "Put in":
+		if action in ["Put down", "Stack it"] and not hand.get("moving", false):
 			text = "%s $%d a night" % [action, Pantry.box_fee(hand.id)]
 	else:
 		if not hand.get("moving", false) and action in ["Put down", "Hang"]:
@@ -542,10 +537,10 @@ func _update_ghost(ch: Player = null) -> void:
 	var layer := ""
 	var cell := Vector2i(-99, -99)
 	var hover := _hover_point(ch)
-	if (Kitchen.can_go_high(hn) or Kitchen.is_tall(hn)) and hover != Vector3.INF:
+	if Kitchen.can_go_high(hn) and hover != Vector3.INF:
 		var sp := game.placing.snap(hover, ch)
 		cell = Vector2i(sp.x, sp.y)
-		layer = game.world.layer_for(cell, hn) if Kitchen.can_go_high(hn) else "tall"
+		layer = game.world.layer_for(cell, hn)
 		key += ":%s:%d:%s" % [layer, int(game.wall_facing.get(cell, -1)), game.kitchen.get_piece(cell, "base")]
 	if key != ch.ghost_key:
 		ch.ghost_key = key
@@ -570,7 +565,10 @@ func _update_ghost(ch: Player = null) -> void:
 					ch.ghost.set_meta("bare", true)
 					BuildStations.station(ch.ghost, hs.type, hs.tier, "", false, hs.node)
 				else:
-					BuildStations.station(ch.ghost, hs.type, hs.tier, hs.base if hs.type == "counter" or hs.type == "shelf" or Kitchen.grows_from_counter(hs.node) else "", hs.pass_look, hs.node)
+					BuildStations.station(ch.ghost, hs.type, hs.tier, hs.base if hs.type == "counter" or hs.type == "shelf" else "", hs.pass_look, hs.node)
+					if hs.type == "crate":   # a supply block carried whole: its boxes
+						for i in hs.boxes.size():
+							BuildStations.supply_block(ch.ghost, str(hs.boxes[i]), i)
 			else:
 				if Kitchen.is_top(str(ch.hand.id)) and not Catalog.is_box(ch.hand.id):
 					ch.ghost.set_meta("bare", true)

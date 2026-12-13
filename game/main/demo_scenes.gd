@@ -83,33 +83,22 @@ func _demo_seating() -> void:
 	game.player.position = Grid.center(Vector2i(2, 6))
 
 
-## T-162: a patty crate on the floor and one on a bare counter (red ink), a third in a fridge (normal).
+## Supply blocks: a patty's cold box alone, a stack of two (a sack on a crate), and a
+## ready-made tub, each standing in a cell of its own.
 func _demo_loose_box() -> void:
-	var fridge := Vector2i(2, 5)
-	var bare := Vector2i(4, 5)
-	game.world.add_station("counter", fridge, 1, 0).set_base("fridge")
-	game.kitchen.set_cell(fridge, "fridge")
-	game.kitchen.store(fridge, "box_patty")
-	game.world.add_station("counter", bare, 1, 0)
-	game.kitchen.set_cell(bare, "counter")
-	game.kitchen.store(bare, "box_patty", true)
-	game.kitchen.put_floor_box(Vector2i(6, 6), "box_patty")
-	game.world._show_boxes(fridge)
-	game.world._show_boxes(bare)
-	game.world.show_floor_box(Vector2i(6, 6))
+	game.menu_stock.stock_box("patty", Vector2i(2, 5))
+	game.menu_stock.stock_box("potato", Vector2i(3, 5))
+	game.menu_stock.stock_box("onion", Vector2i(3, 5))
+	game.menu_stock.stock_box("tomato", Vector2i(6, 6), true)
 	game.player.position = Grid.center(Vector2i(3, 3))
 
 
-## T-140: a patty crate set on the floor, the fridge it came from lifted into the chef's hands.
+## A patty's block lifted off the floor into the chef's hands, about to be stacked on a lettuce block.
 func _demo_box_floor() -> void:
-	var fridge := Vector2i(2, 5)
-	game.world.add_station("counter", fridge, 1, 0).set_base("fridge")
-	game.kitchen.set_cell(fridge, "fridge")
-	game.kitchen.store(fridge, "box_patty")
+	game.menu_stock.stock_box("patty", Vector2i(2, 5))
+	game.menu_stock.stock_box("lettuce", Vector2i(3, 4))
 	game.player.position = Grid.center(Vector2i(2, 6))
-	game.placing.pick_up(Grid.center(fridge))   # the box comes off first
-	game.placing.place(Vector3i(1, 5, 0))
-	game.placing.pick_up(Grid.center(fridge))   # then the fridge
+	game.placing.pick_up(Grid.center(Vector2i(2, 5)))
 	game.player.position = Grid.center(Vector2i(2, 3))
 	game.player.look(Vector2i(0, 1))
 	game._demo_hover = Grid.center(Vector2i(3, 4))
@@ -144,13 +133,12 @@ func _demo_build(demo: String) -> void:
 	if demo == "door":  # at the doorway, about to flip the card
 		game.player.position = Grid.center(Vector2i(Game.W - 1, Game.DOOR.y))
 		game.player.look(Vector2i(1, 0))
-	elif demo == "build_dish_storage":   # a rack and a bun box on an open counter, a cup stack in a wall cabinet; shoot at 3
-		game.world.add_station("counter", Vector2i(4, 3), 1, 0, "double_counter")
-		game.kitchen.store_dish(Vector2i(4, 3), "dish_rack", 6)
-		game.world.add_high("cabinet", Vector2i(6, 0))
-		game.kitchen.store_dish(Vector2i(6, 0), "cups", 4)
-		for c: Vector2i in [Vector2i(4, 3), Vector2i(6, 0)]:
-			game.world._show_boxes(c)
+	elif demo == "build_dish_storage":   # a dish rack and a cup stack, each a block of its own beside a bun block; shoot at 3
+		game.world.add_station("dish_rack", Vector2i(4, 3)).count = 6
+		game.world.add_station("cups", Vector2i(5, 3)).count = 4
+		game.menu_stock.stock_box("bun", Vector2i(6, 3))
+		for c: Vector2i in [Vector2i(4, 3), Vector2i(5, 3)]:
+			game.stations[c].refresh()
 	elif demo == "build_window":   # two windows side by side and one alone, a cabinet hung between them, the tool over a street-side wall (refused); shoot at 3
 		game.ledger.money = 500
 		game.placing.pick_catalog("window")

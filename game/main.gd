@@ -138,9 +138,9 @@ var _room_lights: Array[OmniLight3D] = []
 var _openings := {}                    # Vector3i edge -> Scenery opening info
 var _opening_ok := {}                  # Vector3i edge -> whether it was last drawn usable
 var _frame := [WIDE_FOCUS, WIDE_SIZE, CLOSE_FOCUS, CLOSE_SIZE]   # the camera, fitted to the floor
-## Night zero starts with a stove, a fridge and the starting main's boxes (review, item 7),
-## so the first hint is the menu; the first is only seen if the starter kitchen is sold.
-const NIGHT_HINTS: Array[String] = ["The first main needs a stove and a fridge (both are a counter upgraded: E on a counter), each with its box.",
+## Night zero starts with a stove and the starting main's boxes (review, item 7), so the
+## first hint is the menu; the first is only seen if the starter kitchen is sold.
+const NIGHT_HINTS: Array[String] = ["The first main needs a hob on a counter, and a box of each of its ingredients set down on the floor.",
 	"", "Flip the door card to open."]
 var menu_board: MenuBoard               # the chalkboard by the door: tonight's names
 const PIECE_NAMES := {"sink": "Sink", "bin": "Bin", "cups": "Cup stack", "pass": "Pass counter"}
@@ -566,7 +566,7 @@ func _update_cursor(ch: Player = null) -> void:
 	ch.cursor.visible = action != ""
 	var at := Vector2.ZERO
 	if st != null:
-		var top := BuildStations.HIGH_Y0 + 0.2 if (highs.get(st.cell) == st or world.is_tall_at(st.cell)) and card.reaching(ch) else 0.9
+		var top := BuildStations.HIGH_Y0 + 0.2 if (highs.get(st.cell) == st or world.is_stack_at(st.cell)) and card.reaching(ch) else 0.9
 		ch.cursor.position = st.position + Vector3(0, top, 0)
 		var over := 2.25 if st.type in ["stove", "fryer"] else top + 0.7
 		if st.widget != null and st.widget.visible:

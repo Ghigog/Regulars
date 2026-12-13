@@ -287,7 +287,6 @@ func _onto_counter(top: Station, cell: Vector2i, facing: int) -> void:
 			till.reparent(top, false)
 		top.base_facing = under.facing
 		top.set_base(under.base, under.pass_look)
-		top.stacked = under.stacked
 		under.queue_free()
 	top.place_at(cell, facing)   # turns the tool only; the counter keeps base_facing
 	_register(top)
@@ -302,7 +301,6 @@ func _off_counter(top: Station) -> void:
 	var under := Station.new()
 	game.add_child(under)
 	under.setup("counter", top.cell, 1, top.base_facing, top.base, top.pass_look)
-	under.stacked = top.stacked
 	var till := top.get_node_or_null("till")
 	if till:
 		till.reparent(under, false)
@@ -316,7 +314,7 @@ func _off_counter(top: Station) -> void:
 ## counter, with nothing on the counter below. A counter never goes onto a counter.
 func _stacks_on(cell: Vector2i, h: Dictionary) -> bool:
 	var under := _bare_counter(cell)
-	if under == null or under.item != "" or not Kitchen.is_top(h.id) or Kitchen.grows_from_counter(hand_node(h)):
+	if under == null or under.item != "" or not Kitchen.is_top(h.id):
 		return false
 	if h.get("moving", false) and (h.node as Station).item != "":
 		return false
@@ -340,50 +338,51 @@ func _register(st: Station) -> void:
 
 
 ## Redraws the tags naming what a cell stores: over the piece standing there, else over
-## the piece hung on the wall; above the high layer when the cell has one.
+## the piece hung on the wall; above the high layer when the cell has one. A counter shows
+## its own stock inside it; a supply block draws its boxes as itself.
 func _show_boxes(cell: Vector2i) -> void:
-	var up := game.kitchen.get_piece(cell, "high") != "" or Kitchen.is_tall(game.kitchen.get_piece(cell, "base"))
-	var y := 2.62 if up else 1.6
-	var cold := game.kitchen.out_of_cold_at(cell)
-	var loads := {}
-	for id: String in Kitchen.DISH_CAPACITY:
-		loads[id] = game.kitchen.dishes_at(cell, id)
+	var y := 2.62 if game.kitchen.get_piece(cell, "high") != "" else 1.6
 	if game.stations.has(cell):
 		var st := game.stations[cell] as Station
 		if st.stocks_inside() and game.highs.has(cell):   # the base's stock inside it, the cabinet's keeps its tag
 			var held: Dictionary = game.kitchen.cells[cell].stock
-			st.set_boxes(held.base, y, loads, cold)
-			(game.highs[cell] as Station).set_boxes(held.high, y, loads, cold)
+			st.set_boxes(held.base, y)
+			(game.highs[cell] as Station).set_boxes(held.high, y)
 			return
-		st.set_boxes(game.kitchen.stock(cell), y, loads, cold)
+		st.set_boxes(game.kitchen.stock(cell), y)
 		if game.highs.has(cell):
 			(game.highs[cell] as Station).set_boxes([])
 	elif game.highs.has(cell):
-		(game.highs[cell] as Station).set_boxes(game.kitchen.stock(cell), y, loads, cold)
+		(game.highs[cell] as Station).set_boxes(game.kitchen.stock(cell), y)
 
 
-## The crates standing on the floor (Kitchen.floor_boxes): Vector2i -> node.
-var floor_crates := {}
+## Sets a box of food down as a supply block of its own on a free cell, or stacks it on the
+## block standing there. Returns whether it went.
+func set_down_box(cell: Vector2i, box: String, facing := 0) -> bool:
+	if not Kitchen.is_food(box):
+		return false
+	var made := false
+	if not game.kitchen.has_crate(cell):
+		if game.stations.has(cell):
+			return false
+		add_station("crate", cell, 1, facing, "crate")
+		made = true
+	if not game.kitchen.store(cell, box):
+		if made:
+			drop_empty_crate(cell)
+		return false
+	_show_boxes(cell)
+	game.menu_stock.menu_changed()
+	return true
 
 
-## Redraws the crate set down on a floor cell (or takes it away when the cell holds none): the
-## same crate as stands on an open counter, so it reads from the camera.
-func show_floor_box(cell: Vector2i) -> void:
-	if floor_crates.has(cell):
-		(floor_crates[cell] as Node3D).queue_free()
-		floor_crates.erase(cell)
-	var box := str(game.kitchen.floor_boxes.get(cell, ""))
-	if box == "":
+## A supply block with no box left in it is gone.
+func drop_empty_crate(cell: Vector2i) -> void:
+	var st: Station = game.stations.get(cell)
+	if st == null or st.type != "crate" or not game.kitchen.stock(cell).is_empty():
 		return
-	var n := Node3D.new()
-	n.name = "floor_crate"
-	game.add_child(n)
-	n.position = Grid.center(cell)
-	n.scale = Vector3.ONE * Station.CRATE_SCALE
-	BuildStations.station(n, box, 1)
-	if game.kitchen.out_of_cold_at(cell).has(box):
-		Build.danger_ink(n)
-	floor_crates[cell] = n
+	_unregister(st)
+	st.queue_free()
 
 
 # ---------------------------------------------------------------- the wall layer (PRD 8.5)
@@ -437,16 +436,13 @@ func strand_refusal(edges: Array[Vector3i]) -> String:
 	return "Take the %s down first" % (nm.substr(0, 1).to_lower() + nm.substr(1))
 
 
-## The kitchen node of a piece in hand: the counter's node for a counter (a fridge, a
-## tall fridge), else the piece's own.
+## The kitchen node of a piece in hand: the counter's node for a counter, else the piece's own.
 static func hand_node(h: Dictionary) -> String:
 	if h.get("node") is Station:
 		var st: Station = h.node
 		return st.base if st.type == "counter" and st.base != "" else st.node
 	if h.get("up", "") != "":
 		return h.up   # a tree node the shop sold, built already upgraded
-	if h.get("base", "") != "":
-		return h.base   # a counter sold as a fridge
 	return Kitchen.node_of(str(h.get("id", "")))
 
 
@@ -503,15 +499,15 @@ func _refresh_wall(cell: Vector2i) -> void:
 ## bare floor. A chef holding Reach (`ch`) uses only what hangs there, or nothing.
 func station_at(cell: Vector2i, ch: Player = null) -> Station:
 	if ch != null and game.card.reaching(ch):
-		if not game.highs.has(cell) and is_tall_at(cell):
-			return game.stations.get(cell)   # a tall fridge has two levels: Reach takes the upper kind
+		if not game.highs.has(cell) and is_stack_at(cell):
+			return game.stations.get(cell)   # a stack of two supply blocks: Reach takes the upper kind
 		return game.highs.get(cell)
 	return game.stations.get(cell, game.highs.get(cell))
 
 
-## Whether a tall piece (tall fridge, freezer, glass fridge) stands on the cell with nothing hung on it.
-func is_tall_at(cell: Vector2i) -> bool:
-	return Kitchen.is_tall(game.kitchen.get_piece(cell, "base")) and not game.highs.has(cell)
+## Whether a supply block stands on the cell with a second stacked on it.
+func is_stack_at(cell: Vector2i) -> bool:
+	return game.kitchen.has_crate(cell) and game.kitchen.stock(cell).size() >= 2
 
 
 func _unregister(st: Station) -> void:
@@ -561,24 +557,21 @@ static func _wall_visual(n: Node3D, height: float) -> void:
 	Build.box(n, Vector3(0, height - 0.1, 0), Vector3(1.04, 0.1, 0.3), Build.WORKTOP, 0.0, Build.R_WOOD)
 
 
-## Every home for a vessel ("dish_rack" or "cups"): the standing pieces and the stored ones.
+## Every home for a vessel ("dish_rack" or "cups"): the pieces standing in the room.
 func dish_homes(type: String) -> Array:
 	var out: Array = []
 	for st: Station in game.stations.values():
 		if st.type == type:
 			out.append(st)
-	for cell: Vector2i in game.kitchen.cells_with_dishes(type):
-		out.append(DishSlot.new(game, type, cell))
 	return out
 
 
-## The nearest home for a vessel (any, when `near` is not given), standing or stored: a
-## Station or a DishSlot, both with `count`, `cell` and `refresh()`. `with_room` wants a
+## The nearest home for a vessel (any, when `near` is not given). `with_room` wants a
 ## rack with room for another plate; `with_dishes` one with a clean dish to take.
-func dish_home(type: String, near := Vector2i(-1000, -1000), with_room := false, with_dishes := false) -> Variant:
-	var best: Variant = null
+func dish_home(type: String, near := Vector2i(-1000, -1000), with_room := false, with_dishes := false) -> Station:
+	var best: Station = null
 	var best_d := INF
-	for h: Variant in dish_homes(type):
+	for h: Station in dish_homes(type):
 		if (with_dishes and h.count <= 0) or (with_room and _dish_full(h)):
 			continue
 		var d := float(absi(h.cell.x - near.x) + absi(h.cell.y - near.y))
@@ -588,11 +581,8 @@ func dish_home(type: String, near := Vector2i(-1000, -1000), with_room := false,
 	return best
 
 
-## A rack at its capacity, or a stored piece with no room for another. Standing cup stacks
-## are never full.
-static func _dish_full(h: Variant) -> bool:
-	if h is DishSlot:
-		return not h.has_room()
+## A rack at its capacity. Cup stacks are never full.
+static func _dish_full(h: Station) -> bool:
 	return h.type == "dish_rack" and h.count >= Station.RACK_CAPACITY
 
 

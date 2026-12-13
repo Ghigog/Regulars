@@ -349,7 +349,7 @@ func test_game_opens_on_the_title_then_the_night_before_day_one():
 	fresh.player.position = Grid.center(Vector2i(9, 4))
 	assert_eq(fresh.menu_stock.night_hint(), "", "the starter kitchen is built: next, the menu, said by the key over the board")
 	assert_not_null(fresh.world.find_station("stove"), "night zero starts with a stove")
-	assert_not_null(fresh.menu_stock.storage_of(fresh.world.fixed_main().grill), "and a fridge with the grilled kind")
+	assert_not_null(fresh.menu_stock.storage_of(fresh.world.fixed_main().grill), "and a block of the grilled kind")
 	assert_not_null(fresh.world.find_station("cups"), "and a cup stack")
 	fresh.room_edit.build_interact()
 	assert_eq(fresh.phase, fresh.Phase.BUILD, "no menu yet: the door card stays shut")
@@ -444,10 +444,12 @@ func test_moving_a_piece_is_free_and_cancel_puts_it_back():
 
 func test_carried_piece_goes_back_when_the_day_opens():
 	_to_build()
-	var crate: Station = game.menu_stock.storage_of("patty")
-	assert_true(game.placing.pick_up(Vector3(0.5, 0, 2.5)))
+	var at: Vector2i = game.menu_stock.storage_of("patty").cell
+	assert_true(game.placing.pick_up(Grid.center(at)))
+	assert_false(game.stations.has(at), "the block goes with its box")
 	game.day.start_day()
-	assert_eq(game.stations[Vector2i(0, 2)], crate)
+	var crate: Station = game.menu_stock.storage_of("patty")
+	assert_eq(crate.cell, at, "set down again where it stood")
 	assert_true(crate.visible)
 
 
@@ -483,10 +485,10 @@ func test_selling_refunds_half_of_anything_the_last_stove_and_the_fixtures_too()
 	var at: Vector3 = Grid.center(stoves[0].cell)
 	game.highs.erase(stoves[0].cell)   # whatever hangs over it is not this test's
 	assert_true(game.placing.pick_up(at))
-	assert_eq(game.hand.id, "stove", "a stove, its counter with it")
-	assert_eq(game.placing.sell_value(), (Kitchen.price_of("stove") + Kitchen.price_of("counter")) / 2, "a stove is its counter upgraded")
+	assert_eq(game.hand.id, "stove", "the hob comes off its counter")
+	assert_eq(game.placing.sell_value(), Kitchen.price_of("stove") / 2)
 	assert_true(game.placing.sell_hand())
-	assert_false(game.stations.has(stoves[0].cell), "no counter left behind")
+	assert_eq(game.stations[stoves[0].cell].type, "counter", "its counter stays")
 	game.highs.erase(stoves[1].cell)
 	assert_true(game.placing.pick_up(Grid.center(stoves[1].cell)))
 	assert_true(game.placing.sell_hand(), "every station can be sold, even the last stove")
@@ -918,7 +920,7 @@ func test_prompt_names_the_action_without_doing_it():
 	game.cooking.use_station(game.menu_stock.storage_of("patty"))
 	assert_eq(game.cooking.prompt_for(crate), "Put back")
 	assert_eq(game.cooking.prompt_for(game.world.find_station("stove")), "Grill")
-	assert_eq(game.cooking.prompt_for(game.menu_stock.storage_of("bun")), "Put down", "hands are full: it goes on the counter's top")
+	assert_eq(game.cooking.prompt_for(game.menu_stock.stations_of("counter").filter(func(st: Station) -> bool: return not st.has_node("till"))[0]), "Put down", "hands are full: it goes on a counter's top")
 
 
 

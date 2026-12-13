@@ -101,57 +101,63 @@ func test_sponge_undo_only_while_in_hand():
 
 func test_upgrade_in_place_undo_keeps_the_stock_and_redo_buys_again():
 	_build()
-	var st := _place("counter") as Station
+	_place("counter")
 	assert_true(game.kitchen.store(CELL, "box_cleaner"))
+	var st := _place("stove") as Station
 	var money: int = game.ledger.money
-	_upgrade_in_place(st, "fridge")
+	_upgrade_in_place(st, "range")
 	var price: int = money - game.ledger.money
-	assert_eq(price, Upgrades.step_price("fridge"))
+	assert_eq(price, Upgrades.step_price("range"))
 	assert_true(game.undo.undo(game.player))
-	assert_eq(game.stations[CELL].base, "counter")
-	assert_eq(game.kitchen.get_piece(CELL, "base"), "counter")
+	assert_eq(game.stations[CELL].node, "stove")
+	assert_eq(game.kitchen.get_piece(CELL, "top"), "stove")
 	assert_has(game.kitchen.stock(CELL), "box_cleaner")
 	assert_eq(game.ledger.money, money)
 	assert_true(game.undo.redo(game.player))
-	assert_eq(game.stations[CELL].base, "fridge")
+	assert_eq(game.stations[CELL].node, "range")
 	assert_eq(game.ledger.money, money - price)
 	assert_true(game.undo.undo(game.player))
 	assert_eq(game.ledger.money, money)
 
 
+
 func test_lifted_upgrade_put_down_is_two_steps():
 	_build()
-	var st := _place("counter") as Station
+	_place("counter")
+	_place("counter", Vector3i(9, 5, 0))
+	_place("stove")
 	var money: int = game.ledger.money
 	assert_true(game.placing.pick_up(Grid.center(CELL), game.player))
-	assert_true(game.upgrades.buy_upgrade("fridge", game.player))
+	assert_true(game.upgrades.buy_upgrade("range", game.player))
 	assert_true(game.placing.place(Vector3i(9, 5, 0)))
-	assert_eq(game.stations[Vector2i(9, 5)].base, "fridge")
+	assert_eq(game.stations[Vector2i(9, 5)].node, "range")
 	assert_true(game.undo.undo(game.player), "the move first")
-	assert_eq(game.stations[CELL].base, "fridge")
+	assert_eq(game.stations[CELL].node, "range")
 	assert_true(game.undo.undo(game.player), "then the upgrade")
-	assert_eq(game.stations[CELL].base, "counter")
+	assert_eq(game.stations[CELL].node, "stove")
 	assert_eq(game.ledger.money, money)
 	assert_true(game.undo.redo(game.player))
-	assert_eq(game.stations[CELL].base, "fridge")
+	assert_eq(game.stations[CELL].node, "range")
 	assert_true(game.undo.redo(game.player))
-	assert_true(game.stations.has(Vector2i(9, 5)))
-	assert_false(game.stations.has(CELL))
-	assert_eq(game.ledger.money, money - Upgrades.step_price("fridge"))
+	assert_eq(game.stations[Vector2i(9, 5)].node, "range")
+	assert_eq(game.stations[CELL].type, "counter", "its counter stays behind")
+	assert_eq(game.ledger.money, money - Upgrades.step_price("range"))
 
 
-func test_counter_grown_into_a_stove_undoes_to_the_counter():
+
+func test_a_hob_bought_onto_a_counter_undoes_to_the_counter():
 	_build()
-	var st := _place("counter") as Station
+	_place("counter")
 	var money: int = game.ledger.money
-	_upgrade_in_place(st, "stove")
+	_place("stove")
 	assert_eq(game.stations[CELL].type, "stove")
 	assert_true(game.undo.undo(game.player))
 	assert_eq(game.stations[CELL].type, "counter")
 	assert_eq(game.ledger.money, money)
 	assert_true(game.undo.redo(game.player))
 	assert_eq(game.stations[CELL].type, "stove")
-	assert_eq(game.ledger.money, money - Upgrades.step_price("stove"))
+	assert_eq(game.ledger.money, money - Catalog.price_of("stove", 1))
+
 
 
 func test_table_branch_undo_and_redo():
@@ -203,8 +209,9 @@ func test_treatment_box_undo():
 
 func test_upgrade_refuses_when_the_piece_is_gone():
 	_build()
-	var st := _place("counter") as Station
-	_upgrade_in_place(st, "fridge")
+	_place("counter")
+	var st := _place("stove") as Station
+	_upgrade_in_place(st, "range")
 	game.stations[CELL].queue_free()
 	game.stations.erase(CELL)
 	var money: int = game.ledger.money

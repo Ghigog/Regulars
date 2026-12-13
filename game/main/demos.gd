@@ -441,12 +441,12 @@ func _apply_demo(demo: String) -> void:
 		game.ledger.record_sale(Game.DEMO_BILL, 5)
 		game.arrivals.clear()
 		game.get_tree().create_timer(1.0).timeout.connect(_demo_desk.bind(demo))
-	elif demo in ["pantry", "storage", "storage_card", "storage_card_up", "storage_fridge", "boxes_open"]:   # PRD 8.4: boxes in counters and a fridge; a counter's storage card; shoot at 3
+	elif demo in ["pantry", "storage", "storage_card", "boxes_open", "blocks"]:   # PRD 8.4: supply blocks, a stack, a box in hand; a block's card; chemicals in a counter; shoot at 3
 		game.ledger.record_sale(Game.DEMO_BILL, 5)
 		game.ledger.money = 300
 		game.arrivals.clear()
 		game.get_tree().create_timer(1.0).timeout.connect(_demo_storage.bind(demo))
-	elif demo in ["wall", "wall_build"]:   # PRD 8.5: hoods, cabinets, a hung shelf, a tall fridge; a cabinet's ghost on the wall; shoot at 3
+	elif demo in ["wall", "wall_build"]:   # PRD 8.5: hoods, cabinets, a hung shelf, a stacked block; a cabinet's ghost on the wall; shoot at 3
 		game.ledger.record_sale(Game.DEMO_BILL, 5)
 		game.ledger.money = 300
 		game.arrivals.clear()
@@ -463,7 +463,7 @@ func _apply_demo(demo: String) -> void:
 		game.ledger.record_sale(Game.DEMO_BILL, 5)
 		game.arrivals.clear()
 		game.get_tree().create_timer(1.0).timeout.connect(game.session.open_build)
-	elif demo.begins_with("build") or demo in ["door", "seat_cards", "seating", "box_floor", "build_dish_storage", "loose_box"]:  # box_floor (T-140: a patty crate on the floor beside the empty fridge the chef holds; shoot at 3), seating (EPIC-87: Fast, Comfortable and Booth seats and tables with a guest at each; shoot at 3), seat_cards (EPIC 28: a pair, a lone table, a run of three; shoot at about 4), build (the shop), build_find (a search), build_no (refused spot), build_refused (E pressed on it; shoot at 1.4), build_move, build_window (two windows and one alone, a cabinet between; shoot at 3), loose_box (T-162: a patty crate on the floor and one on a bare counter, red-lined, a third in a fridge, normal; shoot at 3), build_dish_storage (a stored rack on a counter, cups in a cabinet; shoot at 3), door
+	elif demo.begins_with("build") or demo in ["door", "seat_cards", "seating", "box_floor", "build_dish_storage", "loose_box"]:  # box_floor (a patty's block in hand, about to stack on a lettuce block; shoot at 3), seating (EPIC-87: Fast, Comfortable and Booth seats and tables with a guest at each; shoot at 3), seat_cards (EPIC 28: a pair, a lone table, a run of three; shoot at about 4), build (the shop), build_find (a search), build_no (refused spot), build_refused (E pressed on it; shoot at 1.4), build_move, build_window (two windows and one alone, a cabinet between; shoot at 3), loose_box (supply blocks: a cold box, a stack of two, a ready tub; shoot at 3), build_dish_storage (a rack and a cup stack standing as blocks; shoot at 3), door
 		game.ledger.record_sale(Game.DEMO_BILL, 5)
 		game.ledger.money = 300
 		game.ledger.xp = 250
@@ -598,73 +598,50 @@ func _demo_counters() -> void:
 	game.player.look(Vector2i(1, 0))
 
 
-## Storage (PRD 8.4): "storage" a double counter with two boxes and a board on it, two
-## under-counter fridges with the chilled kinds, ready-made in a
-## pass counter, and a box held over a counter (its tags show what each cell holds);
-## "storage_card" (or "pantry") a plain counter's storage card on Ingredients, the chilled
-## kinds dimmed "Needs a fridge"; "storage_card_up" the same card on Upgrades;
-## "storage_fridge" the counter upgraded to a fridge while lifted, back on Ingredients.
+## Storage (PRD 8.4): "storage" (or "blocks") supply blocks set down on the floor, one a
+## stack of two, a ready-made one, and a box held over a block to stack it; "storage_card"
+## (or "pantry") a supply block's card, its boxes and the ones that may stack on it;
+## "boxes_open" chemicals inside an open counter beside a cold box.
 func _demo_storage(demo: String) -> void:
 	game.session.open_build()
-	if demo in ["pantry", "storage_card", "storage_card_up", "storage_fridge"]:
-		var plain := Game.NO_CELL
-		var side := Vector2i(0, 1) if demo == "storage_fridge" else Vector2i(1, 0)   # the fridge's door in view
-		for c: Vector2i in game.stations:
-			if game.stations[c].type == "counter" and game.stations[c].base == "counter" and not game.stations[c].has_node("till") \
-					and not game.stations.has(c + side) and plain == Game.NO_CELL:
-				plain = c
-		game.player.position = Grid.center(plain + side)
-		game.player.look(-side)
-		game.card.open_card()   # E: the counter's card opens where it stands
-		if demo == "storage_card_up":
-			game.card.storage_upgrades()
-		elif demo == "storage_fridge":   # upgraded to a fridge on its card, back on its boxes
-			game.card.storage_upgrades()
-			game.upgrades.buy_upgrade("fridge")
-			game.card.storage_ingredients()
-			game.card.card_act("turn")   # turned on its card, the door toward the camera
-		else:
-			game.get_tree().create_timer(0.3).timeout.connect(game.hud.shop_ui.shop_move.bind(1))
-		return
 	var sea := Scenery.seaside()
-	for step: Array in [["counter", 2, 5], ["counter", 2, 5]]:
-		game.placing.pick_catalog(step[0])
-		game.placing.place(Vector3i(step[1], step[2], 0))
-		game.placing.cancel_hand()
 	game.menu_stock.stock_box("roll" if sea else "bun", Vector2i(2, 5))
-	game.menu_stock.stock_box("courgette" if sea else "lettuce", Vector2i(2, 5))
-	game.world.add_station("board", Vector2i(2, 5))
-	game.menu_stock.stock_box("calamari" if sea else "cheese", Vector2i(1, 6))   # a second under-counter fridge
+	game.menu_stock.stock_box("courgette" if sea else "lettuce", Vector2i(2, 5))   # stacked on the first
+	game.menu_stock.stock_box("calamari" if sea else "cheese", Vector2i(1, 6))
 	game.menu_stock.stock_box("pepper" if sea else "tomato", Vector2i(4, 5), true)
-	if demo == "boxes_open":   # the crates on the counter, and a fridge door caught open at 3
-		game.get_tree().create_timer(1.8).timeout.connect(func() -> void: game.world.station_at(Vector2i(1, 6)).used())
-		game.get_tree().create_timer(1.8).timeout.connect(func() -> void: game.world.station_at(Vector2i(0, 5)).used())
+	game.menu_stock.stock_box("new_potato" if sea else "potato", Vector2i(3, 6))
+	if demo in ["pantry", "storage_card"]:
+		game.player.position = Grid.center(Vector2i(3, 5))
+		game.player.look(Vector2i(-1, 0))
+		game.card.open_card()   # E: the block's card opens where it stands
+		game.get_tree().create_timer(0.3).timeout.connect(game.hud.shop_ui.shop_move.bind(1))
+		return
+	if demo == "boxes_open":   # chemicals in an open counter, beside the cold box
+		game.world.add_station("counter", Vector2i(2, 4))
+		game.placing._store_box(Vector2i(2, 4), "box_cleaner")
+		game.placing._store_box(Vector2i(2, 4), "box_primer")
 	else:
 		game.placing.pick_catalog("box_lemon" if sea else "box_onion")
 	game.player.position = Grid.center(Vector2i(3, 3))
 	game.player.look(Vector2i(1, 0))
-	game._demo_hover = Vector3(4.5, 0, 3.5)
+	game._demo_hover = Grid.center(Vector2i(3, 6))
 
 
 ## The wall layer (PRD 8.5) at night. "wall": hoods hung over the stoves and
-## cabinets by the back door (one holding a box), a hung shelf holding two boxes,
-## and the grill fridge turned into a tall fridge. "wall_build": a wall cabinet in hand,
+## cabinets by the back door (one holding a chemical box), a hung shelf holding two,
+## and the grill's supply block stacked two high. "wall_build": a wall cabinet in hand,
 ## its ghost hung over the plate stack with the high band lit behind it.
 func _demo_wall(demo: String) -> void:
 	game.session.open_build()
 	var sea := Scenery.seaside()
 	var corner := Vector2i(0, 2)
-	var fridge: Station = game.stations[corner]
-	fridge.set_base("tall_fridge")
-	game.kitchen.set_cell(corner, "tall_fridge")
-	game.menu_stock.stock_box("cheese" if not sea else "calamari", corner)
-	game.world._show_boxes(corner)
+	game.menu_stock.stock_box("cheese" if not sea else "calamari", corner)   # stacked on the grill's block
 	game.world.add_high("hood", Vector2i(0, 3))
 	game.world.add_high("hood", Vector2i(0, 4))
 	game.world.add_high("shelf", Vector2i(1, 2))
-	game.menu_stock.stock_box("onion" if not sea else "lemon", Vector2i(1, 2))
-	game.menu_stock.stock_box("lettuce" if not sea else "courgette", Vector2i(1, 2))
-	game.placing._store_box(Vector2i(0, 5), Pantry.box_id("tomato" if not sea else "pepper"))   # into the cabinet over the bin
+	game.placing._store_box(Vector2i(1, 2), "box_cleaner")
+	game.placing._store_box(Vector2i(1, 2), "box_primer")
+	game.placing._store_box(Vector2i(0, 5), "box_finish")   # into the cabinet over the bin
 	game.player.position = Grid.center(Vector2i(2, 4))
 	game.player.look(Vector2i(-1, 0))
 	if demo == "wall_build":
@@ -675,7 +652,7 @@ func _demo_wall(demo: String) -> void:
 
 ## The upgrade trees (PRD 8.3): a piece picked up at night and the shop opened.
 ## "tree" a board in hand; "tree_stove" a stove, the choice scrolled down to the fryer;
-## "tree_counter" a counter (its fridge line); "tree_fern" a fern's short tree;
+## "tree_counter" a counter (no tree of its own now); "tree_fern" a fern's short tree;
 ## "upgraded" a row of upgraded pieces standing in the kitchen.
 func _demo_tree(demo: String) -> void:
 	game.session.open_build()
@@ -689,8 +666,8 @@ func _demo_tree(demo: String) -> void:
 		game._frame = [Vector3(5.0, 0, 3.2), 6.8, Vector3(5.0, 0, 3.2), 6.8]   # close up, held
 		return
 	if demo == "upgraded":
-		var row := [["counter", "long_counter", Vector2i(1, 5)], ["butcher_block", "counter", Vector2i(2, 5)],
-			["auto_slicer", "counter", Vector2i(3, 5)], ["char_grill", "fridge", Vector2i(2, 4)],
+		var row := [["counter", "counter", Vector2i(1, 5)], ["butcher_block", "counter", Vector2i(2, 5)],
+			["auto_slicer", "counter", Vector2i(3, 5)], ["char_grill", "counter", Vector2i(2, 4)],
 			["two_hob_range", "counter", Vector2i(3, 4)], ["twin_fryer", "counter", Vector2i(4, 5)]]
 		for spot: Array in row:
 			game.world.add_station("counter", spot[2], 1, 0, spot[1])
@@ -740,7 +717,7 @@ func _demo_treat(demo: String) -> void:
 	game.ledger.xp = 500
 	game.floor_dirt.drops = false
 	var shelf := Vector2i(2, 5)
-	game.world.add_station("counter", shelf, 1, 0, "double_counter")
+	game.world.add_station("counter", shelf)
 	var keys: Array = Treatments.ITEMS.keys()
 	for k: String in ["cleaner", "finish"]:
 		game.placing._store_box(shelf, Treatments.box_id(k))
@@ -795,7 +772,7 @@ func _demo_treat(demo: String) -> void:
 			if not game.kitchen.stocked().has(Treatments.box_id(k)):
 				var c := Vector2i(1, 5) if k.contains("primer") else Vector2i(3, 5)
 				if not game.stations.has(c):
-					game.world.add_station("counter", c, 1, 0, "double_counter")
+					game.world.add_station("counter", c)
 				game.placing._store_box(c, Treatments.box_id(k))
 		game.treat_off.clear()
 		game.placing.cancel_hand()

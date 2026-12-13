@@ -1,7 +1,7 @@
 class_name Upgrades
 extends RefCounted
 ## The upgrade trees as the tree screen shows and sells them (PRD 8.3). A piece's place
-## in a tree is a key: a kitchen node id ("range", "fridge") for kitchen pieces, or
+## in a tree is a key: a kitchen node id ("range", "slicer") for kitchen pieces, or
 ## "<catalog id>@<tier>" for a catalog piece sold in tiers (a fern, a jukebox, a table),
 ## whose short tree is one efficient step per tier. A node is bought only from its
 ## parent, for the new price less the old. A floor treatment's box is "box_<treatment>"
@@ -108,12 +108,7 @@ static func parent(key: String) -> String:
 	if is_treatment(key):
 		var up := Treatments.parent(Treatments.key_of(key))
 		return Treatments.box_id(up) if up != "" else ""
-	return str(Kitchen.TOP_LINKS.get(key, Kitchen.parent_of(key)))
-
-
-## A tool grown from a bare counter (Kitchen.TOP_LINKS): the counter stays under it.
-static func is_link(key: String) -> bool:
-	return Kitchen.TOP_LINKS.has(key)
+	return Kitchen.parent_of(key)
 
 
 static func children(key: String) -> Array[String]:
@@ -142,11 +137,7 @@ static func children(key: String) -> Array[String]:
 		for k: String in Treatments.children(Treatments.key_of(key)):
 			kids.append(Treatments.box_id(k))
 		return kids
-	var out := Kitchen.children_of(key)
-	for k: String in Kitchen.TOP_LINKS:
-		if Kitchen.TOP_LINKS[k] == key:
-			out.append(k)
-	return out
+	return Kitchen.children_of(key)
 
 
 static func root(key: String) -> String:
@@ -185,8 +176,6 @@ static func price(key: String) -> int:
 
 ## What buying this node from its parent costs: the new price less the old.
 static func step_price(key: String) -> int:
-	if is_link(key):
-		return price(key)   # the counter stays: the tool is paid in full
 	var up := parent(key)
 	return price(key) - (price(up) if up != "" else 0)
 

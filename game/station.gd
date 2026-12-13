@@ -24,11 +24,10 @@ const HEAT_TOOLS: Array[String] = ["stove", "fryer", "pot"]
 var type := ""        # the catalog piece it behaves as (a range is a "stove")
 var node := ""        # its node in the upgrade trees (Kitchen.NODES), or "" for none
 var heat := ""        # a heat tool: the job of what is cooking ("grill", "fry", "boil")
-var stacked := false  # a double counter made by stacking two counters: picking it up takes one
 var cell := Vector2i.ZERO
 var tier := 1
 var facing := 0       # quarter turns; 0 puts the front toward +z
-var base := ""        # the counter this piece is or stands on ("counter", "double_counter"); "" for the rest
+var base := ""        # the counter this piece is or stands on ("counter"), "crate" for a supply block; "" for the rest
 var high := false     # hung in a wall cell's high layer (PRD 8.5): a cabinet, a high shelf, a hood
 var base_facing := 0  # a tool on a counter: the counter's own quarter turns (it never follows the tool's)
 var pass_look := false  # a counter drawn as a length of the frame's long teal pass (the starting ones)
@@ -160,8 +159,7 @@ func _heat_widget() -> void:
 	widget.visible = false
 
 
-## Changes the counter under (or of) this piece and redraws it: a counter stacked into
-## a double counter, a tool moved onto another counter.
+## Changes the counter under (or of) this piece and redraws it: a tool moved onto another counter.
 func set_base(base_: String, pass_look_ := pass_look) -> void:
 	base = base_
 	pass_look = pass_look_
@@ -174,7 +172,7 @@ func set_base(base_: String, pass_look_ := pass_look) -> void:
 ## Whether this piece is a tool standing on a counter it is not part of: the counter is
 ## drawn on its own (`_under`), the tool bare on top, each turned by its own facing.
 func stands_on_counter() -> bool:
-	return not high and base != "" and Kitchen.is_top(type) and not Kitchen.grows_from_counter(node)
+	return not high and base != "" and Kitchen.is_top(type)
 
 
 func _draw() -> void:
@@ -685,9 +683,9 @@ func _show_grime(on: bool) -> void:
 		_fx.erase("grime")
 
 
-## Shows which kinds this cell stores: a row of tags over it (PRD 8.4).
-## `loads`: the clean plates or cups of a stored dish rack or cup stack, by id.
-func set_boxes(b: Array, y := 1.6, loads := {}, cold_lost := []) -> void:
+## Shows which kinds this cell stores (PRD 8.4): the boxes themselves inside an open
+## counter, the stacked boxes of a supply block, else a row of tags over the piece.
+func set_boxes(b: Array, y := 1.6) -> void:
 	boxes = b.duplicate()
 	if _tags:
 		_tags.queue_free()
@@ -696,6 +694,14 @@ func set_boxes(b: Array, y := 1.6, loads := {}, cold_lost := []) -> void:
 		remove_child(_crates)   # out of the tree now, so the new set takes its name
 		_crates.queue_free()
 		_crates = null
+	if type == "crate":   # a supply block is its boxes, the lower on the floor, the upper on it
+		_crates = Node3D.new()
+		_crates.name = "crates"
+		add_child(_crates)
+		_crates.rotation.y = _vis.rotation.y
+		for i in boxes.size():
+			BuildStations.supply_block(_crates, str(boxes[i]), i)
+		return
 	var inside := not boxes.is_empty() and stocks_inside()
 	if inside != _open:   # the counter's doors come off, or go back on
 		_open = inside
@@ -711,45 +717,35 @@ func set_boxes(b: Array, y := 1.6, loads := {}, cold_lost := []) -> void:
 		_crates.name = "crates"
 		add_child(_crates)
 		_crates.rotation.y = _under.rotation.y if _under else _vis.rotation.y
-		var tall := Kitchen.is_tall(base)
 		var gap := 0.84 / boxes.size()
 		for i in boxes.size():
 			var cr := Node3D.new()
-			cr.position = Vector3(-0.42 + gap * (i + 0.5), 0.26 if tall else INSIDE_Y, 0.2)
-			cr.scale = Vector3.ONE * minf(0.75 if tall else INSIDE_SCALE, gap * 0.95)
+			cr.position = Vector3(-0.42 + gap * (i + 0.5), INSIDE_Y, 0.2)
+			cr.scale = Vector3.ONE * minf(INSIDE_SCALE, gap * 0.95)
 			_crates.add_child(cr)
-			if Kitchen.is_dish(boxes[i]):   # the load alone, not a whole counter body
-				BuildStations.dish_load(cr, boxes[i], int(loads.get(boxes[i], 0)))
-			else:
-				BuildStations.station(cr, str(boxes[i]), 1)
-				if cold_lost.has(boxes[i]):
-					Build.danger_ink(cr)
+			BuildStations.station(cr, str(boxes[i]), 1)
 		return
 	_tags = Node3D.new()
 	_tags.name = "box_tags"
 	add_child(_tags)
-	BuildClean.box_tags(_tags, boxes, y, cold_lost)
+	BuildClean.box_tags(_tags, boxes, y)
 
 
 const INSIDE_Y := 0.16       # the floor of a counter's hollow
-const INSIDE_SCALE := 0.5    # a crate inside a counter, still readable at 20 px
-const CRATE_SCALE := 0.72    # a crate set down on the floor
+const INSIDE_SCALE := 0.5    # a box inside a counter, still readable at 20 px
 
 
-## Whether its stock is drawn inside it, in the base layer: a counter (double or long,
-## with or without a tool on top) loses its doors, a fridge shows it behind glass.
-## A tall plain fridge and a wall cabinet keep a tag card over them.
+## Whether its stock is drawn inside it, in the base layer: a counter (with or without a
+## tool on top) loses its doors. A wall cabinet keeps a tag card over it.
 func stocks_inside() -> bool:
 	if high or not (type == "counter" or stands_on_counter()):
 		return false
-	return base in ["counter", "double_counter", "long_counter", "fridge", "glass_fridge"]
+	return base == "counter"
 
 
 ## A little show when the chef uses the station: a door swings open.
 func used() -> void:
 	var door := _vis.get_node_or_null("door") as Node3D
-	if door == null and _under:   # a fridge under a tool: its own door
-		door = _under.get_node_or_null("door") as Node3D
 	if door:
 		var tw := door.create_tween()
 		tw.tween_property(door, "rotation:y", -1.9, 0.16).set_ease(Tween.EASE_OUT)

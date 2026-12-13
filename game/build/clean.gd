@@ -184,19 +184,11 @@ static func robot(n: Node3D) -> void:
 		Build.box(brush, Vector3(cos(a) * 0.08, 0, sin(a) * 0.08), Vector3(0.14, 0.012, 0.02), Build.TRIM).rotation.y = -a
 
 
-## The plate (a ringed disc) or cup (a mug with a handle) drawn on a tag, in the dish colours.
-static func _dish_mark(id: String) -> Array:
-	if id == "dish_rack":
-		return [[Icons.ell(0, 0, 0.62), Icons.INK], [Icons.ell(0, 0, 0.52), "#8fc3cf"], [Icons.ell(0, 0, 0.3), "#fbf6ea"]]
-	return [[Icons.ell(0.38, 0.0, 0.28), Icons.INK], [Icons.ell(0.38, 0.0, 0.14), "#fbf6ea"],
-		[Icons.rect(-0.08, 0.0, 0.84, 0.84), Icons.INK], [Icons.rect(-0.08, 0.0, 0.7, 0.7), Build.CORAL]]
-
-
 ## The row of tags over a storage cell naming the kinds it holds (PRD 8.4): a cream
 ## card per box with the raw ingredient in front of it, readable at 20 px. A box kept
 ## cold has a square, frost-blue card (by shape as well as colour); a ready-made one
 ## shows the food prepped, with a green corner.
-static func box_tags(n: Node3D, boxes: Array, y := 1.6, cold_lost := []) -> void:
+static func box_tags(n: Node3D, boxes: Array, y := 1.6) -> void:
 	var gap := 0.5
 	for i in boxes.size():
 		var at := Build.CAM_BASIS.x * (i - (boxes.size() - 1) / 2.0) * gap + Vector3(0, y, 0)
@@ -208,16 +200,11 @@ static func box_tags(n: Node3D, boxes: Array, y := 1.6, cold_lost := []) -> void
 			tag.position = at
 			n.add_child(tag)
 			continue
-		if Kitchen.is_dish(boxes[i]):   # a rack or cup stack: a plate or a cup on a cream card
-			var dish := Fx.card([[Icons.ell(0, 0, 1.0), Icons.INK], [Icons.ell(0, 0, 0.86), "#fbf6ea"]] + _dish_mark(boxes[i]), 0.23)
-			dish.position = at
-			n.add_child(dish)
-			continue
 		var s := Pantry.station_ingredient(boxes[i])
 		if s.is_empty():
 			continue
 		var layers: Array = []
-		var rim: String = Build.DANGER if cold_lost.has(boxes[i]) else Icons.INK
+		var rim: String = Icons.INK
 		if Kitchen.is_chilled(boxes[i]):
 			layers.append([Icons.rect(0, 0, 2.0, 2.0), rim])
 			layers.append([Icons.rect(0, 0, 1.76, 1.76), "#8fc3cf"])

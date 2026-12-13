@@ -11,11 +11,7 @@ const TAKEN := "Something's already there"
 const KEEP_CLEAR := "Keep that clear for the queue"
 const CLEAR_COUNTER := "Clear the counter first"
 const NEEDS_COUNTER := "Tools go on a counter"
-const NEEDS_FRIDGE := "That box needs a fridge"
 const NO_SEATS: Array[Vector2i] = []   # the extra cells a piece needs beside its own: none now
-const NEEDS_FREEZER := "That box needs a freezer"
-const BOX_NEEDS_COUNTER := "That box needs a counter"
-const TALL_NEEDS_WALL := "A tall fridge needs the wall above clear. Take down what hangs there first."
 const NO_WALL := "Nothing to hang it on here"
 
 
@@ -43,7 +39,7 @@ func buy(bp: Dictionary) -> bool:
 
 
 ## Picks a piece from the catalog to place. Nothing is paid until it is placed.
-## `base` is a tree node the shop sells outright (a counter already a fridge).
+## `base` is a tree node the shop sells outright.
 func pick_catalog(id: String, tier := 1, ch: Player = null, base := "") -> bool:
 	ch = game._me(ch)
 	var bp := Catalog.node_blueprint(base) if base != "" else {"id": id, "tier": tier}
@@ -131,18 +127,9 @@ func pick_up(p: Vector3, ch: Player = null, whole := false, layer := "") -> bool
 		return false   # hands full: a bag, a plate, a mop (PRD 9.4)
 	var c := Grid.to_cell(p)
 	var edge := snap_edge(p)
-	if game.kitchen.floor_boxes.has(c):   # a box set down on the floor comes up first
-		var box := game.kitchen.take_floor_box(c)
-		game.world.show_floor_box(c)
-		ch.hand = {"id": box, "tier": 1, "price": 0, "facing": 0, "moving": true,
-			"from": Vector3i(c.x, c.y, 0), "from_facing": 0}
-		game.audio.sfx("pickup")
-		game.menu_stock.menu_changed()
-		return true
 	if layer == "":
 		layer = game.card._lift_layer(c, ch)
 	var carried: Array = []
-	var carried_dishes := {}   # the clean plates or cups of the racks and cup stacks among them
 	if layer == "till" and game.stations.has(c) and game.stations[c].has_node("till"):
 		var till: Node3D = game.stations[c].get_node("till")
 		till.reparent(game, false)   # off its counter: while carried, there is no till
@@ -160,25 +147,18 @@ func pick_up(p: Vector3, ch: Player = null, whole := false, layer := "") -> bool
 		return false
 	if game.stations.has(c) or game.highs.has(c):
 		var st: Station = game.stations.get(c)
-		if st != null and Kitchen.is_top(st.type) and not Kitchen.grows_from_counter(st.node):
+		if st != null and Kitchen.is_top(st.type):
 			game.world._off_counter(st)   # the tool comes off first; its counter stays
 		elif not whole and lift_box(c, layer) != "":
 			# The boxes of the piece being lifted come first, last in first; the piece
-			# only once it is empty (PRD 8.4).
+			# only once it is empty (PRD 8.4). A supply block is its boxes: the last one
+			# lifted takes the block with it.
 			var box := lift_box(c, layer)
-			var clean := game.kitchen.dishes_at(c, box, layer)
 			game.kitchen.unstore(c, box, layer)
 			game.world._show_boxes(c)
+			game.world.drop_empty_crate(c)
 			ch.hand = {"id": box, "tier": 1, "price": 0, "facing": 0, "moving": true,
 				"from": Vector3i(c.x, c.y, 0), "from_facing": 0}
-			if Kitchen.is_dish(box):   # a rack or cup stack comes off as the piece it is, with its count
-				var piece := Station.new()
-				game.add_child(piece)
-				piece.setup(box, c, 1, 0)
-				piece.count = clean
-				piece.visible = false
-				ch.hand.node = piece
-				ch.hand.stored = true   # it was kept in a slot: it goes back to one
 			game.audio.sfx("pickup")
 			game.menu_stock.menu_changed()
 			return true
@@ -188,32 +168,16 @@ func pick_up(p: Vector3, ch: Player = null, whole := false, layer := "") -> bool
 			game.highs.erase(c)
 			var off := game.kitchen.remove(c, "high")
 			carried = off.get("stock", [])
-			carried_dishes = off.get("dishes", {})
 			game.world._show_boxes(c)
-		elif Kitchen.unstacked(st.base) != "" and st.stacked:
-			# One counter comes off a double counter; the other stays with what is on it.
-			st.set_base(Kitchen.unstacked(st.base))
-			st.stacked = false
-			game.kitchen.set_cell(c, st.base)
-			var moved := mini(spent_tonight(game.stations[c]), Kitchen.price_of("counter"))   # tonight's counter comes off first
-			if moved > 0:
-				game.stations[c].set_meta("fresh", spent_tonight(game.stations[c]) - moved)
-			st = Station.new()
-			game.add_child(st)
-			st.setup("counter", c, 1, game.stations[c].facing)
-			_bought_tonight(st, moved)
 		else:
 			if whole and st.base != "":
 				carried = (game.kitchen.take_stock(c).get("base", []) as Array).duplicate()
-				for id: String in carried.filter(func(b: String) -> bool: return Kitchen.is_dish(b)):
-					carried_dishes[id] = game.kitchen.dishes_at(c, id, "base")
 			game.world._unregister(st)
 		st.visible = false
 		ch.hand = {"id": st.type, "tier": st.tier, "price": 0, "facing": st.facing, "moving": true,
 			"node": st, "from": Vector3i(c.x, c.y, 0), "from_facing": st.facing, "layer": "high" if st.high else ""}
 		if not carried.is_empty():
 			ch.hand.stock = carried
-			ch.hand.dishes = carried_dishes
 			game.menu_stock.menu_changed()
 	elif game.wall_nodes.has(edge):
 		var n: Node3D = game.wall_nodes[edge]
@@ -248,19 +212,11 @@ func _warn_shut_in() -> void:
 ## Stands the carried piece on a spot. No checks: callers have made them.
 func _put_down(h: Dictionary, spot: Vector3i, facing: int) -> void:
 	if Catalog.is_box(h.id):
-		var at := Vector2i(spot.x, spot.y)
-		if not _store_box(at, h.id, true) and game.kitchen.put_floor_box(at, h.id):
-			game.world.show_floor_box(at)
-			game.menu_stock.menu_changed()
+		_store_box(Vector2i(spot.x, spot.y), h.id)
 		return
 	var n: Node3D = h.node
 	n.visible = true
 	var cell := Vector2i(spot.x, spot.y)
-	var back_standing: bool = h.get("from", Vector3i(0, 0, -1)) == spot and not h.get("stored", false)
-	if Kitchen.is_dish(h.id) and not back_standing and game.kitchen.can_store(cell, h.id):   # into a free slot, with its count
-		_store_dish(cell, h.id, (n as Station).count)
-		n.queue_free()
-		return
 	if h.id == "till":
 		n.reparent(game.paying._till_host(cell), false)
 		BuildStations.face_till(n, facing)
@@ -282,9 +238,6 @@ func _put_down(h: Dictionary, spot: Vector3i, facing: int) -> void:
 		_lay_rug(n, Vector2i(spot.x, spot.y), facing)
 	elif game.world._bare_counter(Vector2i(spot.x, spot.y)) != null and Kitchen.is_top(h.id):
 		game.world._onto_counter(n, Vector2i(spot.x, spot.y), facing)
-	elif game.world._bare_counter(Vector2i(spot.x, spot.y)) != null and Kitchen.is_counter(h.id):
-		_restack(Vector2i(spot.x, spot.y))   # only the own spot of a lifted hand-stacked counter gets here
-		n.queue_free()
 	else:
 		(n as Station).place_at(Vector2i(spot.x, spot.y), facing)
 		game.world._register(n)
@@ -298,11 +251,8 @@ func _restock(h: Dictionary, cell: Vector2i) -> void:
 	if boxes.is_empty():
 		return
 	var left: Array[String] = []
-	var clean: Dictionary = h.get("dishes", {})
 	for box: String in boxes:
-		var stored := game.kitchen.store_dish(cell, box, int(clean.get(box, 0))) if Kitchen.is_dish(box) \
-			else game.kitchen.store(cell, box)
-		if not stored:
+		if not game.kitchen.store(cell, box):
 			left.append(Catalog.label({"id": box, "tier": 1}))
 	game.world._show_boxes(cell)
 	game.menu_stock.menu_changed()
@@ -310,31 +260,16 @@ func _restock(h: Dictionary, cell: Vector2i) -> void:
 		game.hud.day_ui.say("No room here for %s: left out." % ", ".join(left))
 
 
-## Puts a box of stock in a cell's storage: that kind is stocked from tonight (PRD 8.4).
-func _store_box(cell: Vector2i, box: String, loose := false) -> bool:
-	if not game.kitchen.store(cell, box, loose):
+## Puts a box of stock in the room: that kind is stocked from tonight (PRD 8.4). Food is
+## set down as a supply block of its own (or stacked on one); chemicals go in a slot.
+func _store_box(cell: Vector2i, box: String) -> bool:
+	if Kitchen.is_food(box):
+		return game.world.set_down_box(cell, box)
+	if not game.kitchen.store(cell, box):
 		return false
 	game.world._show_boxes(cell)
 	game.menu_stock.menu_changed()
 	return true
-
-
-## Puts a dish rack or cup stack in a cell's storage with `n` clean in it.
-func _store_dish(cell: Vector2i, id: String, n: int) -> bool:
-	if not game.kitchen.store_dish(cell, id, n):
-		return false
-	game.world._show_boxes(cell)
-	game.menu_stock.menu_changed()
-	return true
-
-
-## A counter put back on the spot it was lifted from, where the other half still stands:
-## the old hand-stacked double counter is whole again.
-func _restack(cell: Vector2i) -> void:
-	var under := game.world._bare_counter(cell)
-	under.set_base("double_counter")
-	game.kitchen.set_cell(cell, under.base)
-	under.stacked = true
 
 
 ## Turns the piece in hand a quarter turn. Partitions turn by where you point.
@@ -362,9 +297,6 @@ func sell_value(ch: Player = null) -> int:
 		return 0
 	var key := game.upgrades.hand_key(ch)
 	var whole := Upgrades.price(key) if key != "" else Catalog.price_of(ch.hand.id, int(ch.hand.tier))   # upgrades and all
-	var hs: Variant = ch.hand.get("node")
-	if hs is Station and Kitchen.grows_from_counter((hs as Station).node):
-		whole += Kitchen.price_of((hs as Station).base)   # a stove sells with the counter it grew from
 	var fresh := mini(spent_tonight(ch.hand.get("node")), whole)
 	return (whole - fresh) / 2 + fresh   # half back, but what was bought tonight comes back whole
 
@@ -538,40 +470,16 @@ func can_place(spot: Vector3i, ch: Player = null) -> bool:
 	return place_refusal(spot, ch) == ""
 
 
-## A lifted box that should be kept cold: while the build phase lasts it may be set down out
-## of the cold (a plain slot, the floor); the door will not open until it is back.
-static func is_loose(h: Dictionary) -> bool:
-	return h.get("moving", false) and (Kitchen.is_chilled(h.id) or Kitchen.is_frozen(h.id))
-
-
-## Whether a box may stand on this floor cell: indoor floor with nothing on it, not a seat
-## cell, the doorway, the queue line or the pavement.
-func floor_box_ok(cell: Vector2i) -> bool:
-	return game.lot.has_point(cell) and game.plan.has_floor(cell) and not game.kitchen.floor_boxes.has(cell) \
-		and not game.stations.has(cell) and not game.highs.has(cell) and not game.grid.blocked.has(cell) \
-		and not game.grid.reserved.has(cell) and cell != Game.DOOR and cell != Game.BOARD_CELL \
-		and not _on_queue_line(cell)
-
-
-## The line for a box put down where nothing stores: names what that box really needs.
-static func _no_storage_refusal(box: String) -> String:
-	if Kitchen.is_frozen(box):
-		return NEEDS_FREEZER
-	return NEEDS_FRIDGE if Kitchen.is_chilled(box) else BOX_NEEDS_COUNTER
-
-
-## The fridge standing at `cell` that the carried fridge would stack onto, or null. Only a bare
-## under-counter fridge lifted from the room stacks (not one new from the shop), and not on
-## the cell it came from.
-func stack_target(cell: Vector2i, ch: Player) -> Station:
-	var h := ch.hand
-	if not h.get("moving", false) or not (h.get("node") is Station) or Vector2i(h.from.x, h.from.y) == cell:
-		return null
-	var carried: Station = h.node
-	if carried.type != "counter" or carried.base != "fridge" or h.get("layer", "") == "high":
-		return null
-	var st: Station = game.stations.get(cell)
-	return st if st != null and st.base == "fridge" and not st.high else null
+## Why a box cannot be put down here, or "" when it can. Food stands as a supply block on
+## a free floor cell (one any piece could stand on) or stacks on the block there; chemicals
+## go in a free slot of a counter, shelf or cabinet.
+func _box_refusal(cell: Vector2i, box: String) -> String:
+	var why := game.kitchen.store_refusal(cell, box)
+	if why != Kitchen.OWN_BLOCK or game.stations.has(cell):
+		return why   # fits, or refused for good; a food box over bare floor sets down a new block
+	if not game.lot.has_point(cell):
+		return "That's off the lot"
+	return _grid_words(game.grid.block_refusal(cell, NO_SEATS, game.lot, Game.DOOR, _reach(), _touch()))
 
 
 ## "" when no hung piece needs these wall edges, else the line naming the one to take down.
@@ -589,16 +497,8 @@ func place_refusal(spot: Vector3i, ch: Player = null, strict := false) -> String
 	if not strict and _is_own_spot(spot, ch):
 		return ""
 	var cell := Vector2i(spot.x, spot.y)
-	if Catalog.is_box(ch.hand.id):   # a box goes into a free storage slot that takes it
-		var loose := is_loose(ch.hand)
-		var why := game.kitchen.store_refusal(cell, ch.hand.id, loose)
-		if why == "":
-			return ""
-		if game.kitchen.slots(cell) > 0:
-			return why
-		return "" if loose and floor_box_ok(cell) else _no_storage_refusal(ch.hand.id)
-	if Kitchen.is_dish(ch.hand.id) and game.kitchen.slots(cell) > 0:   # a rack or cup stack goes in a slot, or stands on a bare cell
-		return game.kitchen.store_refusal(cell, ch.hand.id)
+	if Catalog.is_box(ch.hand.id):   # food stands as a block of its own; chemicals go in a slot
+		return _box_refusal(cell, ch.hand.id)
 	var reach := _reach()
 	var touch := _touch()
 	match tool_kind(ch.hand.id):
@@ -630,21 +530,10 @@ func place_refusal(spot: Vector3i, ch: Player = null, strict := false) -> String
 		var host: Station = game.stations.get(cell)
 		return CLEAR_COUNTER if host != null and host.item != "" and not host.has_node("till") else NEEDS_COUNTER
 	var hn := GameWorld.hand_node(ch.hand)
-	var under := stack_target(cell, ch)
-	if under != null:   # an existing fridge on a bare one: the two become a tall fridge
-		if under.type != "counter":
-			return TAKEN
-		return TALL_NEEDS_WALL if game.kitchen.get_piece(cell, "high") != "" else ""
 	if Kitchen.can_go_high(hn):   # the wall layer (PRD 8.5): it hangs on a wall or not at all
 		return "" if game.world.layer_for(cell, hn) == "high" else NO_WALL
-	elif Kitchen.is_tall(hn) and game.kitchen.get_piece(cell, "high") != "":
-		return TAKEN   # a tall piece fills both wall layers
-	if game.kitchen.floor_boxes.has(cell):
-		return TAKEN   # a box stands there: lift it first
-	if Kitchen.grows_from_counter(hn):   # a stove is its counter upgraded: the floor only
-		if game.stations.has(cell) or game.kitchen.layer_for(cell, "counter") != "base":
-			return "A stove stands on the floor"
-		return _grid_words(game.grid.block_refusal(cell, NO_SEATS, game.lot, Game.DOOR, reach, touch))
+	elif Kitchen.is_crate(hn) and game.kitchen.get_piece(cell, "high") != "" and (ch.hand.get("stock", []) as Array).size() >= 2:
+		return "No room for a stack of two under the %s" % str(Kitchen.NODES[game.kitchen.get_piece(cell, "high")].name).to_lower()
 	if game.stations.has(cell) or Kitchen.is_top(ch.hand.id):
 		if game.world._stacks_on(cell, ch.hand):   # a tool needs a counter under it
 			return ""
@@ -737,9 +626,6 @@ func place(spot: Vector3i, ch: Player = null) -> bool:
 		_after_building(ch)
 		return true
 	var cell := Vector2i(spot.x, spot.y)
-	if ch.hand.get("moving", false) and stack_target(cell, ch) != null:
-		_merge_fridges(ch, cell)
-		return true
 	if ch.hand.get("moving", false):
 		var back: bool = spot == ch.hand.from and place_refusal(spot, ch, true) != ""
 		var facing := int(ch.hand.from_facing) if back else _seat_facing(ch.hand.id, cell, int(ch.hand.facing))
@@ -751,12 +637,6 @@ func place(spot: Vector3i, ch: Player = null) -> bool:
 		return true
 	if not game.ledger.spend(int(ch.hand.price)):
 		return false
-	if Kitchen.is_dish(ch.hand.id) and game.kitchen.slots(cell) > 0:
-		_store_dish(cell, ch.hand.id, Kitchen.DISH_CAPACITY[ch.hand.id])
-		game.undo.clear()   # a stored piece has no node to take back
-		game.audio.sfx("putdown")
-		_after_building(ch)
-		return true
 	if Catalog.is_box(ch.hand.id):
 		_store_box(cell, ch.hand.id)
 		game.undo.record_placed(spot, ch.hand.id, null, int(ch.hand.price), ch.hand)
@@ -794,26 +674,6 @@ func place(spot: Vector3i, ch: Player = null) -> bool:
 	game.audio.sfx("putdown")
 	_after_building(ch)
 	return true
-
-
-## The carried fridge becomes one with the fridge standing at `cell`: a tall fridge in place,
-## which cannot come apart. Nothing is charged; what was spent tonight on both carries over.
-func _merge_fridges(ch: Player, cell: Vector2i) -> void:
-	var h := ch.hand
-	var st: Station = game.stations[cell]
-	var spent := spent_tonight(h.node)
-	st.set_base(Kitchen.stacks_into(st.base))
-	game.kitchen.set_cell(cell, st.base)
-	(h.node as Node).queue_free()
-	_restock(h, cell)
-	_bought_tonight(st, spent)
-	game.world._show_boxes(cell)
-	game.undo.clear()   # earlier steps name the freed fridge
-	ch.hand = {}
-	game.audio.burst(Grid.center(cell) + Vector3(0, 1.0, 0), "stars", 0.4)
-	game.audio.sfx("putdown")
-	game.hud.day_ui.say("The fridges are a tall fridge now. It won't come apart: sell it to be rid of it.")
-	game.hud.hints_ui.show_build()
 
 
 ## A seat set down beside a Table tile turns to face it (unless it already does); any other

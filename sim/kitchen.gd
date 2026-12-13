@@ -1,8 +1,8 @@
 class_name Kitchen
 extends RefCounted
-## The kitchen as cells (PRD 8): each cell holds a base (counter, shelf or tall piece),
+## The kitchen as cells (PRD 8): each cell holds a base (counter, shelf or supply block),
 ## a top (one tool, on a counter only) and, against a wall, a high piece (cabinet, shelf,
-## hood). Storage slots, the chilled rule and the upgrade trees live here. Pure logic:
+## hood). Storage slots, supply blocks and the upgrade trees live here. Pure logic:
 ## no scene dependencies.
 
 ## Tool quality: the minigame's difficulty. All tunable.
@@ -18,13 +18,14 @@ const SPECIALIST_STEP := "specialist"
 ## "top": a tool, on a counter-type base only.
 ## "counter": a base with a top (and storage below).
 ## "shelf": storage, no top; a high piece on a wall cell only (a low open box is a counter).
-## "tall": a base that also fills the high layer; no top.
+## "crate": a supply block, a box of food standing in a cell of its own; a second box
+## stacks on it, unless something hangs on the wall above. No tool goes on top.
 ## "cabinet", "hood": high layer only, on a wall cell.
 ## "hand": a small cleaning tool the chef carries (the sponge and its tree, PRD 9.4); no cell.
 ## "floor": stands on the floor outside the kitchen's cells (the mop bucket, the robot's
 ## dock, PRD 9.5); in the trees only.
 const FITS := {
-	"top": ["top"], "counter": ["base"], "shelf": ["high"], "tall": ["base"],
+	"top": ["top"], "counter": ["base"], "shelf": ["high"], "crate": ["base"],
 	"cabinet": ["high"], "hood": ["high"], "hand": [], "floor": [],
 }
 
@@ -83,21 +84,11 @@ const NODES := {
 		"step": EFFICIENT, "drinks": ["wine", "red_wine"]},
 	"beer_tap": {"name": "Beer tap", "fit": "top", "price": 90, "parent": "wine_barrel",
 		"step": SPECIALIST_STEP, "jobs": {"pour": SPECIALIST}, "drinks": ["ale"]},
-	# Storage: the counter is the base; fridges are its specialist line.
-	"counter": {"name": "Counter", "fit": "counter", "price": 15, "slots": 1},
-	"double_counter": {"name": "Double counter", "fit": "counter", "price": 25, "parent": "counter",
-		"step": EFFICIENT, "slots": 2},
-	"long_counter": {"name": "Long counter", "fit": "counter", "price": 45, "parent": "double_counter",
-		"step": EFFICIENT, "slots": 3},
-	"fridge": {"name": "Under-counter fridge", "fit": "counter", "price": 50, "parent": "counter",
-		"step": SPECIALIST_STEP, "slots": 1, "chilled": true},
-	"tall_fridge": {"name": "Tall fridge", "fit": "tall", "price": 110, "parent": "fridge",
-		"step": SPECIALIST_STEP, "slots": 2, "chilled": true},
-	"glass_fridge": {"name": "Tall fridge, glass door", "fit": "tall", "price": 160, "parent": "tall_fridge",
-		"step": EFFICIENT, "slots": 3, "chilled": true},
-	# A freezer also takes frozen kinds (ice cream, 8.6).
-	"freezer": {"name": "Freezer", "fit": "tall", "price": 150, "parent": "tall_fridge",
-		"step": SPECIALIST_STEP, "slots": 2, "chilled": true, "frozen": true},
+	# Storage. A counter keeps chemicals under its worktop; food comes in its own supply
+	# block (a sack, a crate, a cold box), which keeps it cold itself. A block is never
+	# bought: it is the box, set down. A second box stacks on the first.
+	"counter": {"name": "Counter", "fit": "counter", "price": 15, "slots": 2},
+	"crate": {"name": "Supply block", "fit": "crate", "price": 0, "slots": 2, "chilled": true, "frozen": true},
 	"shelf": {"name": "Wall shelf", "fit": "shelf", "price": 10, "slots": 1},
 	"wide_shelf": {"name": "Wide shelf", "fit": "shelf", "price": 20, "parent": "shelf", "step": EFFICIENT,
 		"slots": 2},
@@ -142,28 +133,15 @@ const NODES := {
 
 ## Catalog pieces that are kitchen nodes under another id (none since the crates went, 8.4).
 const CATALOG_IDS := {}
-## A double counter comes only from the counter's upgrade tree; a counter cannot go on a
-## counter. Old saves may hold one made by hand: it still comes apart one counter at a time.
-const UNSTACKS := {"double_counter": "counter"}
-## An existing fridge put on another one becomes this, for good: it only sells, never splits.
-const STACKS := {"fridge": "tall_fridge"}
-## Tools not sold in the shop: each grows from a bare counter, a branch of the counter's
-## tree, and is a tree of its own after that. Buying one stands it on the counter, which
-## stays under it, so its step costs the tool's whole price.
-const TOP_LINKS := {"stove": "counter"}
-
 ## Cells against a wall, which have a high layer: Vector2i -> true.
 var wall_cells := {}
 ## Vector2i -> {"base": id, "top": id, "high": id, "stock": {"base": [boxes], "high": [boxes]}}.
 ## A box is a kind ("patty") or a box id ("box_patty", "ready_cheese"); one of a kind a cell.
+## A supply block's boxes are its base stock, the lower first.
 ## Empty layers are "".
 var cells := {}
 ## The small cleaning tool kept in a cell's wall shelf or cabinet: Vector2i -> tool id (PRD 9.5).
 var tools := {}
-## Boxes set down on a bare floor cell while a fridge is moved: Vector2i -> box id. They
-## are in no slot, so `stocked()` leaves them out; `out_of_cold()` lists the chilled ones.
-var floor_boxes := {}
-
 
 # ---------- Tree data ----------
 
@@ -257,14 +235,14 @@ static func is_high_only(id: String) -> bool:
 	return NODES.has(id) and FITS[fit_of(id)] == ["high"]
 
 
-## A piece that may go in the high layer (a wall shelf, a wall cabinet, a hood, or a tall piece's top).
+## A piece that may go in the high layer (a wall shelf, a wall cabinet, a hood).
 static func can_go_high(id: String) -> bool:
 	return NODES.has(id) and (FITS[fit_of(id)] as Array).has("high")
 
 
-## A piece that fills both wall layers (tall fridge, glass fridge, freezer).
-static func is_tall(id: String) -> bool:
-	return NODES.has(id) and fit_of(id) == "tall"
+## A supply block: a box of food in a cell of its own.
+static func is_crate(id: String) -> bool:
+	return NODES.has(id) and fit_of(id) == "crate"
 
 
 ## Where a node fits in the room ("" if it is not a node, e.g. a table or a seat).
@@ -280,8 +258,8 @@ static func node_of(catalog_id: String) -> String:
 
 
 ## The catalog piece whose behaviour a node has in the room: a sharp knife works as a
-## board, a range as a stove, a two-tap fountain as the soda fountain, a fridge as a
-## counter. Pieces with their own catalog entry (slicer, fryer, pot) are their own.
+## board, a range as a stove, a two-tap fountain as the soda fountain. Pieces with
+## their own catalog entry (slicer, fryer, pot) are their own.
 static func family_of(id: String) -> String:
 	while true:
 		var c: Variant = CATALOG_IDS.find_key(id)
@@ -291,14 +269,6 @@ static func family_of(id: String) -> String:
 			return id
 		id = parent_of(id)
 	return id
-
-
-## A piece in a tree that grows from a counter (TOP_LINKS: the stove and its line): an
-## upgrade of the counter, not a tool on it. It lifts, moves and sells with its counter
-## as one piece, and never stands on another counter. Takes a node or a catalog id.
-static func grows_from_counter(id: String) -> bool:
-	var n := id if NODES.has(id) else node_of(id)
-	return n != "" and TOP_LINKS.has(root_of(n))
 
 
 ## A piece that plays its minigame itself (the auto slicer).
@@ -328,24 +298,14 @@ static func is_counter(catalog_id: String) -> bool:
 	return n != "" and fit_of(n) == "counter"
 
 
-## What two of this base make when one is put on the other ("" if they do not stack).
-static func stacks_into(base: String) -> String:
-	return str(STACKS.get(base, ""))
-
-
-## What a stacked base leaves behind when one piece comes off it ("" if it is not stacked).
-static func unstacked(base: String) -> String:
-	return str(UNSTACKS.get(base, ""))
-
-
-## Whether an ingredient (a kind, or a box id: "box_patty", "ready_cheese") must be
-## kept in a fridge slot. A ready-made box keeps the chill of its ingredient.
+## Whether an ingredient (a kind, or a box id: "box_patty", "ready_cheese") is kept
+## chilled. Its supply block keeps it cold; a ready-made box keeps the chill of its ingredient.
 static func is_chilled(kind: String) -> bool:
 	var k := Pantry.kind_of(kind)
 	return k != "" and Pantry.ITEMS[k].get("chilled", false)
 
 
-## Whether an ingredient must be kept in a freezer slot (ice cream, PRD 8.6).
+## Whether an ingredient is kept frozen (ice cream, PRD 8.6). Its supply block keeps it so.
 static func is_frozen(kind: String) -> bool:
 	var k := Pantry.kind_of(kind)
 	return k != "" and Pantry.ITEMS[k].get("frozen", false)
@@ -406,8 +366,6 @@ func layer_for(cell: Vector2i, id: String) -> String:
 				if base != "" and fit_of(base) == "counter":
 					return layer
 			"base":
-				if fit == "tall" and get_piece(cell, "high") != "":
-					continue
 				return layer
 			"high":
 				if can_hang(cell, id):
@@ -415,12 +373,12 @@ func layer_for(cell: Vector2i, id: String) -> String:
 	return ""
 
 
-## Whether a piece can hang in this cell's high layer: a wall cell, the layer free, and
-## no tall piece below filling it. Whatever else stands below does not matter (a sink,
+## Whether a piece can hang in this cell's high layer: a wall cell, the layer free, and no
+## stack of two supply blocks below. Whatever else stands below does not matter (a sink,
 ## a stove, bare floor), so the game asks this for cells the kitchen holds no base for.
 func can_hang(cell: Vector2i, id: String) -> bool:
 	return can_go_high(id) and is_wall(cell) and get_piece(cell, "high") == "" \
-		and not is_tall(get_piece(cell, "base"))
+		and not (is_crate(get_piece(cell, "base")) and cells[cell].stock.base.size() >= 2)
 
 
 ## Hangs a piece in the high layer. Returns whether it went up.
@@ -455,20 +413,12 @@ func remove(cell: Vector2i, layer: String) -> Dictionary:
 	if layer == "high":
 		tools.erase(cell)
 	var held: Array = []
-	var dishes := {}
 	if c.stock.has(layer):
 		held = c.stock[layer]
 		c.stock[layer] = []
-		for b: String in held:
-			if is_dish(b):
-				dishes[b] = dishes_at(cell, b, layer)
-				_set_dishes(cell, b, layer, -1)
 	if c.base == "" and c.high == "":
 		cells.erase(cell)
-	var out := {"id": id, "stock": held}
-	if not dishes.is_empty():
-		out["dishes"] = dishes   # clean plates or cups of a stored rack or cup stack
-	return out
+	return {"id": id, "stock": held}
 
 
 ## Whether a hood hangs over this cell (PRD 9 reads it: a hood cuts a stove's grease).
@@ -501,19 +451,9 @@ func high_cells() -> Dictionary:
 
 # ---------- Storage ----------
 
-## How many kinds the cell can hold in all, both layers.
+## How many boxes the cell can hold in all, both layers.
 func slots(cell: Vector2i) -> int:
 	return slots_of(get_piece(cell, "base")) + slots_of(get_piece(cell, "high"))
-
-
-## How many of those are fridge slots.
-func chilled_slots(cell: Vector2i) -> int:
-	var n := 0
-	for layer: String in ["base", "high"]:
-		var id := get_piece(cell, layer)
-		if chills(id):
-			n += slots_of(id)
-	return n
 
 
 func stock(cell: Vector2i) -> Array:
@@ -522,9 +462,19 @@ func stock(cell: Vector2i) -> Array:
 	return cells[cell].stock.base + cells[cell].stock.high
 
 
-## A cleaning kind (PRD 9.5): a treatment box. Never with food, never in a fridge.
+## Whether a supply block stands on the cell.
+func has_crate(cell: Vector2i) -> bool:
+	return is_crate(get_piece(cell, "base"))
+
+
+## A cleaning kind (PRD 9.5): a treatment box. Never with food.
 static func is_cleaning(box: String) -> bool:
 	return Treatments.is_box(box)
+
+
+## A box of food: it stands in a supply block of its own, never in a counter or on a shelf.
+static func is_food(box: String) -> bool:
+	return box != "" and not is_cleaning(box) and Pantry.kind_of(box) != ""
 
 
 ## Whether a cell holds chemicals: a treatment box in any of its slots, or a cleaning
@@ -579,98 +529,87 @@ func holds_food(cell: Vector2i) -> bool:
 	return false
 
 
-## Why a box cannot go in this cell, or "" if it can: the no-chemicals-with-food rule
-## (PRD 9.5) and the fridge rules, worded for the player.
-func store_refusal(cell: Vector2i, kind: String, loose := false) -> String:
-	if can_store(cell, kind, loose):
+## Why a box cannot go in this cell, or "" if it can, worded for the player. Food goes
+## only in a supply block (on bare floor, or stacked on one); chemicals only in a
+## counter, shelf or cabinet, never with food (PRD 9.5).
+## Why food is refused where no supply block stands: it is set down on the floor as one.
+const OWN_BLOCK := "Food stands in its own block. Set it on the floor"
+
+
+func store_refusal(cell: Vector2i, kind: String) -> String:
+	if can_store(cell, kind):
 		return ""
-	if slots(cell) == 0:
-		return "Nowhere to store it here"
 	if is_cleaning(kind):
-		if holds_food(cell):
+		if has_crate(cell) or holds_food(cell):
 			return "No chemicals with food"
+		if slots(cell) == 0:
+			return "Nowhere to store it here"
 		if stock(cell).has(kind):
 			return "One of each a cell"
-		var plain := false
-		for layer: String in ["base", "high"]:
-			plain = plain or (get_piece(cell, layer) != "" and slots_of(get_piece(cell, layer)) > 0 \
-				and not chills(get_piece(cell, layer)))
-		return "No chemicals in a fridge" if not plain else "No free slot"
+		return "No free slot"
+	if not has_crate(cell) and get_piece(cell, "base") != "":
+		return OWN_BLOCK
 	if holds_cleaning(cell):
 		return "No food with chemicals"
+	if not has_crate(cell):
+		return OWN_BLOCK
 	if holds_kind(cell, kind_key(kind)):
-		return "One of each a cell"
-	if loose:
-		return "No free slot"
-	if is_frozen(kind) and not _has_slots(cell, "frozen"):
-		return "Needs a freezer"
-	if is_chilled(kind) and not _has_slots(cell, "chilled"):
-		return "Needs a fridge"
-	if is_frozen(kind):
-		return "The freezer is full. Take a box out first"
-	if is_chilled(kind):
-		return "The fridge is full. Take a box out first"
-	return "No free slot"
+		return "One of each a stack"
+	if get_piece(cell, "high") != "":
+		return "No room to stack under the %s" % str(NODES[get_piece(cell, "high")].name).to_lower()
+	return "Two to a stack"
 
 
-## Whether a piece on the cell has slots of this sort at all, full or not.
-func _has_slots(cell: Vector2i, sort: String) -> bool:
-	for layer: String in ["base", "high"]:
-		var id := get_piece(cell, layer)
-		if slots_of(id) > 0 and (freezes(id) if sort == "frozen" else chills(id)):
-			return true
-	return false
-
-
-## The layer a kind would be stored in, or "" if there is no free slot that takes it.
-## Unchilled kinds prefer unchilled slots, to leave fridge room free. Chemicals and food
-## never share a cell, and chemicals never go in a fridge (PRD 9.5).
-## `loose`: a chilled or frozen kind may also take a plain slot (set down out of the cold),
-## but a slot that keeps it cold is still used first.
-func store_layer(cell: Vector2i, kind: String, loose := false) -> String:
+## The layer a box would be stored in, or "" if nothing there takes it. Food stacks on a
+## supply block; chemicals go in a free slot of a counter, shelf or cabinet.
+func store_layer(cell: Vector2i, kind: String) -> String:
 	if not cells.has(cell):
 		return ""
-	var cleaning := is_cleaning(kind)
-	if cleaning:
-		if holds_food(cell) or stock(cell).has(kind):
+	if not is_cleaning(kind):
+		if not has_crate(cell) or holds_cleaning(cell) or holds_kind(cell, kind_key(kind)) \
+				or cells[cell].stock.base.size() >= crate_room(cell):
 			return ""
-	elif holds_cleaning(cell) or holds_kind(cell, kind_key(kind)):
+		return "base"
+	if holds_food(cell) or has_crate(cell) or stock(cell).has(kind):
 		return ""
-	var chilled := is_chilled(kind) or is_frozen(kind)
-	var best := ""
-	var plain := ""
 	for layer: String in ["base", "high"]:
 		var id := get_piece(cell, layer)
 		if id == "" or cells[cell].stock[layer].size() + (1 if layer == "high" and tools.has(cell) else 0) >= slots_of(id):
 			continue
-		if cleaning and chills(id):
-			continue
-		if (is_frozen(kind) and not freezes(id)) or (chilled and not chills(id)):
-			if loose and not chills(id) and plain == "":
-				plain = layer
-			continue
-		if not chilled and not chills(id):
-			return layer
-		if best == "":
-			best = layer
-	return best if best != "" else plain
+		return layer
+	return ""
 
 
-func can_store(cell: Vector2i, kind: String, loose := false) -> bool:
-	return store_layer(cell, kind, loose) != ""
-
-
-## Whether a box stored on this cell would go in a slot that keeps it cold (or needs none).
-func keeps_cold(cell: Vector2i, kind: String) -> bool:
+func can_store(cell: Vector2i, kind: String) -> bool:
 	return store_layer(cell, kind) != ""
 
 
-func store(cell: Vector2i, kind: String, loose := false) -> bool:
-	var layer := store_layer(cell, kind, loose)
+func store(cell: Vector2i, kind: String) -> bool:
+	var layer := store_layer(cell, kind)
 	if layer == "":
 		return false
 	cells[cell].stock[layer].append(kind)
 	return true
+
+
+## How many boxes the supply block on a cell may hold: two, or one under a hung piece.
+func crate_room(cell: Vector2i) -> int:
+	return slots_of("crate") if get_piece(cell, "high") == "" else 1
+
+
+## Sets down a box of food as a supply block of its own on a free cell, or stacks it on
+## the block there. Returns whether it went.
+func set_down(cell: Vector2i, box: String) -> bool:
+	if not is_food(box):
+		return false
+	var made := get_piece(cell, "base") == ""
+	if made:
+		_cell(cell).base = "crate"
+	if store(cell, box):
+		return true
+	if made:
+		set_cell(cell, "")
+	return false
 
 
 func unstore(cell: Vector2i, kind: String, only := "") -> bool:
@@ -681,157 +620,18 @@ func unstore(cell: Vector2i, kind: String, only := "") -> bool:
 			continue
 		if cells[cell].stock[layer].has(kind):
 			cells[cell].stock[layer].erase(kind)
-			_set_dishes(cell, kind, layer, -1)
 			return true
 	return false
 
 
-## Sets a box on a floor cell. Returns whether it went (the cell must hold none already).
-func put_floor_box(cell: Vector2i, box: String) -> bool:
-	if floor_boxes.has(cell):
-		return false
-	floor_boxes[cell] = box
-	return true
+## Clean plates in a new dish rack and cups in a new cup stack (Station.PLATES, Station.CUPS).
+## They stand as pieces of their own; no counter or shelf keeps them.
+const DISH_CAPACITY := {"dish_rack": 8, "cups": 6}
 
 
-## Takes the box off a floor cell ("" if none).
-func take_floor_box(cell: Vector2i) -> String:
-	var box := str(floor_boxes.get(cell, ""))
-	floor_boxes.erase(cell)
-	return box
-
-
-## Whether a box kept in a slot holding this piece is out of the cold: a frozen box needs
-## a freezer, a chilled one a fridge or freezer. The door's rule and the red outline's.
-func _warm_for(box: String, piece: String) -> bool:
-	return (is_frozen(box) and not freezes(piece)) or (is_chilled(box) and not chills(piece))
-
-
-## The boxes at one cell that are out of the cold, each once: those in a slot that does not
-## keep them cold, and the one set down on the floor there.
-func out_of_cold_at(cell: Vector2i) -> Array[String]:
-	var out: Array[String] = []
-	if cells.has(cell):
-		for layer: String in ["base", "high"]:
-			var id := get_piece(cell, layer)
-			for box: String in cells[cell].stock[layer]:
-				if _warm_for(box, id) and not out.has(box):
-					out.append(box)
-	var loose := str(floor_boxes.get(cell, ""))
-	if (is_chilled(loose) or is_frozen(loose)) and not out.has(loose):
-		out.append(loose)
-	return out
-
-
-## Every chilled box not in a chilled slot and every frozen box not in a freezer slot,
-## floor boxes included, each once.
-func out_of_cold() -> Array[String]:
-	var out: Array[String] = []
-	var seen := {}
-	for cell: Vector2i in cells:
-		seen[cell] = true
-	for cell: Vector2i in floor_boxes:
-		seen[cell] = true
-	for cell: Vector2i in seen:
-		for box in out_of_cold_at(cell):
-			if not out.has(box):
-				out.append(box)
-	return out
-
-
-# ---------------------------------------------------------------- dishes in storage
-
-## A dish rack or cup stack kept in a slot like a box. It counts as food for the cell's
-## rules and is never chilled. Its clean plates or cups are counted per cell, layer and
-## piece in the stock itself, so they travel with take_stock / give_stock.
-const DISH_CAPACITY := {"dish_rack": 8, "cups": 6}   # Station.PLATES and Station.CUPS
-
-
-static func is_dish(id: String) -> bool:
-	return DISH_CAPACITY.has(id)
-
-
-## What a stocked id counts as for "one of each a cell": the ingredient, or the dish itself.
+## What a stocked id counts as for "one of each a cell": its ingredient.
 static func kind_key(box: String) -> String:
-	return box if is_dish(box) else Pantry.kind_of(box)
-
-
-func _dish_key(id: String, layer: String) -> String:
-	return "%s/%s" % [layer, id]
-
-
-## Writes a stored piece's count; a negative count forgets it.
-func _set_dishes(cell: Vector2i, id: String, layer: String, n: int) -> void:
-	if not is_dish(id) or not cells.has(cell):
-		return
-	var held: Dictionary = cells[cell].stock.get("dishes", {})
-	if n < 0:
-		held.erase(_dish_key(id, layer))
-	else:
-		held[_dish_key(id, layer)] = n
-	if held.is_empty():
-		cells[cell].stock.erase("dishes")
-	else:
-		cells[cell].stock["dishes"] = held
-
-
-## The layer holding this dish rack or cup stack, "" if the cell has none.
-func dish_layer(cell: Vector2i, id: String) -> String:
-	if cells.has(cell):
-		for layer: String in ["base", "high"]:
-			if cells[cell].stock[layer].has(id):
-				return layer
-	return ""
-
-
-## Clean plates or cups in the stored piece (0 when none is stored).
-func dishes_at(cell: Vector2i, id: String, layer := "") -> int:
-	if layer == "":
-		layer = dish_layer(cell, id)
-	if layer == "" or not cells.has(cell):
-		return 0
-	return int((cells[cell].stock.get("dishes", {}) as Dictionary).get(_dish_key(id, layer), 0))
-
-
-## Stores a rack or cup stack with `n` clean in it; false when no slot takes it.
-func store_dish(cell: Vector2i, id: String, n: int) -> bool:
-	var layer := store_layer(cell, id)
-	if layer == "" or not store(cell, id):
-		return false
-	_set_dishes(cell, id, layer, clampi(n, 0, DISH_CAPACITY[id]))
-	return true
-
-
-## Sets the count of a stored piece (clamped to what it holds).
-func set_dishes(cell: Vector2i, id: String, n: int) -> void:
-	var layer := dish_layer(cell, id)
-	if layer != "":
-		_set_dishes(cell, id, layer, clampi(n, 0, DISH_CAPACITY[id]))
-
-
-## Takes one clean dish out of the stored piece.
-func take_dish(cell: Vector2i, id: String) -> bool:
-	var layer := dish_layer(cell, id)
-	var n := dishes_at(cell, id, layer)
-	if n <= 0:
-		return false
-	_set_dishes(cell, id, layer, n - 1)
-	return true
-
-
-## Puts one clean dish back; false when there is none stored there or it is full.
-func return_dish(cell: Vector2i, id: String) -> bool:
-	var layer := dish_layer(cell, id)
-	var n := dishes_at(cell, id, layer)
-	if layer == "" or n >= DISH_CAPACITY[id]:
-		return false
-	_set_dishes(cell, id, layer, n + 1)
-	return true
-
-
-## The cells keeping a stored rack (or cup stack).
-func cells_with_dishes(id: String) -> Array[Vector2i]:
-	return cells_with(id)
+	return Pantry.kind_of(box)
 
 
 ## Whether a cell holds a box of this ingredient kind, ready-made or not.
@@ -849,14 +649,6 @@ func cells_with(box: String) -> Array[Vector2i]:
 		if stock(cell).has(box):
 			out.append(cell)
 	return out
-
-
-## Whether any piece in the kitchen has fridge slots.
-func has_fridge() -> bool:
-	for cell: Vector2i in cells:
-		if chilled_slots(cell) > 0:
-			return true
-	return false
 
 
 ## The stock of a cell, to carry over while its pieces are swapped in the room.
@@ -877,7 +669,7 @@ func stocked() -> Array[String]:
 	var out: Array[String] = []
 	for cell: Vector2i in cells:
 		for kind: String in stock(cell):
-			if not out.has(kind) and not is_dish(kind):   # racks and cup stacks stock no food
+			if not out.has(kind):
 				out.append(kind)
 	return out
 

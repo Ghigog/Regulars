@@ -60,11 +60,11 @@ func test_touch_shows_words_without_caps() -> void:
 	assert_eq(_tags()[0], ["", "TURN"])
 
 
-func test_box_shows_put_in_and_its_fee() -> void:
+func test_box_shows_put_down_and_its_fee() -> void:
 	var ch := _hold("box_patty")
 	_draw(ch)
 	var d: Dictionary = game.hud._prompts[0]
-	assert_true(d.label.text.begins_with("PUT IN"), d.label.text)
+	assert_true(d.label.text.begins_with("PUT DOWN $"), d.label.text)
 	assert_true("A NIGHT" in d.label.text, d.label.text)
 	assert_eq(_tags(), [])
 
