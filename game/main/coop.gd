@@ -244,7 +244,7 @@ func act(p: int, action: String, echo := false) -> void:
 			elif action == "back" and ch.held == "bill":
 				ch.set_held("")   # the slip is thrown away (PRD 11)
 				game.audio.sfx("putdown")
-			elif action == "back" and game.inspected == null:   # a cup or plate in hand stays there
+			elif action == "back" and game.inspected == null and back_pauses(p):   # a cup or plate in hand stays there
 				game.hud.options_ui.toggle_pause()
 			elif action == "turn":
 				game.serving.turn_tap(game.stations.get(ch.target_cell()))
@@ -289,6 +289,12 @@ func act(p: int, action: String, echo := false) -> void:
 				_build_act(action, ch)
 
 
+## Esc and the touch Back button pause the game; a controller's B does not,
+## so a stray B in the kitchen never stops play. Start pauses on a controller.
+func back_pauses(p: int) -> bool:
+	return not (game.controls and p >= 0 and p < game.controls.players.size() and game.controls.players[p].mode == "pad")
+
+
 func _build_act(action: String, ch: Player = null) -> void:
 	ch = game._me(ch)
 	match action:
@@ -296,7 +302,8 @@ func _build_act(action: String, ch: Player = null) -> void:
 			game.room_edit.build_interact(ch)
 		"back":
 			if ch.hand.is_empty():
-				game.hud.options_ui.toggle_pause()
+				if back_pauses(game.chefs.find(ch)):
+					game.hud.options_ui.toggle_pause()
 			else:
 				game.placing.cancel_hand(ch)
 		"turn":
