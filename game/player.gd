@@ -304,12 +304,15 @@ func cell() -> Vector2i:
 	return Grid.to_cell(position)
 
 
-## The cell the chef would use right now, chosen by nearness: any station within
-## REACH that has something to do, the closest winning, with a small nudge toward
-## the one the chef faces. A table also counts as near when one of its seated
-## guests is, so walking up to the guest is enough to serve them. With nothing
+## The cell the chef would use right now. While Aim is held, exactly the one of the 8
+## cells around the chef that they face (see `aimed_cell`). Otherwise chosen by nearness:
+## any station within REACH that has something to do, the closest winning, with a small
+## nudge toward the one the chef faces. A table also counts as near when one of its
+## seated guests is, so walking up to the guest is enough to serve them. With nothing
 ## useful in reach, the cell straight ahead.
 func target_cell() -> Vector2i:
+	if aiming:
+		return aimed_cell()
 	var here := cell()
 	var best := here + facing
 	var best_score := -INF
@@ -330,13 +333,32 @@ func target_cell() -> Vector2i:
 			var action: String = game.cooking.prompt_for(st, self)
 			if dist > REACH or action == "":
 				continue
-			var score := -dist + (2.0 if aiming else 0.4) * to.normalized().dot(aim)   # aimed: the one looked at wins
+			var score := -dist + 0.4 * to.normalized().dot(aim)
 			if action.begins_with("Serve"):
 				score += 0.5   # a waiting guest beats a counter to put the plate on
 			if score > best_score:
 				best_score = score
 				best = n
 	return best
+
+
+## The neighbour cell the chef faces, diagonals included: the cell they stand on plus
+## `aim_dir(aim)`, never one further and never by distance, so where in their own cell
+## they stand does not matter. Facing a seated guest's chair points at that guest's
+## table. A piece behind a wall or partition is never aimed at; the cell itself still is.
+func aimed_cell() -> Vector2i:
+	var here := cell()
+	var n := here + aim_dir(aim)
+	if game.seat_taken.has(n):
+		for dx in range(-1, 2):
+			for dy in range(-1, 2):
+				var t := n + Vector2i(dx, dy)
+				var st: Station = game.world.station_at(t, self)
+				if st != null and st.seats.has(n):
+					return t
+	if game.world.station_at(n, self) != null and not game.grid.reach_open(here, n):
+		return here
+	return n
 
 
 ## The grid direction, diagonals included, nearest a look direction: each of the 8 ways

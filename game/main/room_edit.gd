@@ -249,7 +249,8 @@ func _has_worktop(cell: Vector2i) -> bool:
 
 
 ## A point on the piece the chef would pick up: the nearest within reach, the one they
-## face winning a near tie (as in `Player.target_cell` by day). Candidates are a piece in
+## face winning a near tie (as in `Player.target_cell` by day); while aiming, the piece in
+## the faced cell (any of the 8 around) always wins. Candidates are a piece in
 ## a cell (the cell's middle) and a partition on a nearby edge (the edge's middle). The
 ## last pick is kept unless another beats it by a little, so the highlight does not flick
 ## between two pieces. Vector3.INF when there is nothing.
@@ -258,6 +259,7 @@ func _piece_in_front(ch: Player = null) -> Vector3:
 	var here := ch.cell()
 	var spots: Array[Vector3] = []
 	var scores: Array[float] = []
+	var faced := -1   # aiming: the piece in the faced cell, which wins outright
 	for dx in range(-2, 3):
 		for dy in range(-2, 3):
 			var n := here + Vector2i(dx, dy)
@@ -275,6 +277,8 @@ func _piece_in_front(ch: Player = null) -> Vector3:
 			var dist := to.length()
 			if dist > Player.REACH and not faced_aim:
 				continue   # aiming picks the faced cell exactly, a diagonal one too
+			if faced_aim:
+				faced = spots.size()
 			spots.append(spot)
 			scores.append(_pick_score(to, dist, ch))
 	for e: Vector3i in game.wall_nodes:
@@ -299,6 +303,8 @@ func _piece_in_front(ch: Player = null) -> Vector3:
 		return Vector3.INF
 	if kept != -1 and scores[best] - scores[kept] < PICK_STICK:
 		best = kept
+	if faced != -1:
+		best = faced
 	ch.set_meta("pick_last", spots[best])
 	return spots[best]
 
