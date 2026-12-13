@@ -710,8 +710,11 @@ Win by earning five stars from the critic, then choose to stop (Play again) or k
   bill screen, a small paper slip at the top right that leaves the room undimmed (the other chef keeps playing), with a read-only line of the waiting tables by number and party
   size (at the till marked; there is no table to pick, the slip is for the table it is
   handed to), then tonight's menu by course with a count beside each (E or click adds, Backspace, X
-  or right click takes off), then Print. It never shows what the table had: the player
-  remembers, or reads "Orders" on the guest card. The slip is held like a plate; Esc (B)
+  or right click takes off), then Print. The slip itself never shows what the table had;
+  the order column does: once a guest's whole order is served their ticket leaves the open
+  rail and their table's order is kept on the side, below the open tickets, as one card
+  per table ("Table N", Served, the faces of who sat there, then "2 x Burger" per item)
+  until the party leaves (`GamePaying.served_at`). `REGULARS_DEMO=served`. The slip is held like a plate; Esc (B)
   or the bin throws it away, and a slip is thrown away once nobody is waiting to pay. At the
   till a slip goes to the first queued guest whose order it matches, else the front one. At the
   table (or at the till, for the guest queued there) the chef holds E for 1 s
