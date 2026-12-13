@@ -281,6 +281,10 @@ func _apply_demo(demo: String) -> void:
 					g.mood.think("Nobody has cleared that table")
 					game.day.inspect(g)
 					return)
+	elif demo == "served":  # tables served, their orders kept on the side for the bill, one still open; shoot at 12
+		for a in game.arrivals:
+			a.time = 0.2
+		game.get_tree().create_timer(10.0).timeout.connect(game.demo_scenes._demo_served)
 	elif demo == "orders_long":  # more order notes than fit in the left column; shoot at 10
 		for a in game.arrivals:
 			a.time = 0.2

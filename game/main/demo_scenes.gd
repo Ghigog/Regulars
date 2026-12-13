@@ -575,6 +575,20 @@ func _demo_comp(offer: bool) -> void:
 			return
 
 
+## Every seated guest's order taken; all but the last served, so their tables' orders
+## sit on the side of the column under the one ticket still open.
+func _demo_served() -> void:
+	var seated: Array[Guest] = []
+	for g in game.guests:
+		if g.state == "reading" or g.state == "ordering":
+			g.state = "ordering"
+			seated.append(g)
+	for g in seated:
+		game.serving.take_orders(g.table)
+	for i in seated.size() - 1:
+		game.serving.serve(seated[i], game.serving.full_tray_for(seated[i]))
+
+
 func _demo_mood() -> void:
 	var seated: Array[Guest] = []
 	for g in game.guests:

@@ -80,6 +80,12 @@ func payers(table: Station) -> Array[Guest]:
 	return party_at(table).filter(func(g: Guest) -> bool: return not g.ordered_items().is_empty())
 
 
+## The payers at this table whose order has all been served: what their bill is written
+## from. Kept on the side of the order column until the party leaves.
+func served_at(table: Station) -> Array[Guest]:
+	return payers(table).filter(func(g: Guest) -> bool: return not g.seated_waiting())
+
+
 ## Every guest at the table who ordered has eaten and chatted: one bill for the table.
 func ready_to_pay(table: Station) -> bool:
 	if table == null:
@@ -475,6 +481,7 @@ func _leave(g: Guest) -> void:
 	game.serving.tear_ticket(g)
 	game.seat_taken.erase(g.seat)
 	g.stand_up()
+	game.hud.day_ui.refresh_tickets()   # their served order comes off the side
 	g.walk_to(game.exit_cell())
 	if game.queue.has(g):
 		game.queue.erase(g)

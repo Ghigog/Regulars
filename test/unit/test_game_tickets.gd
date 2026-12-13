@@ -340,3 +340,29 @@ func test_a_potato_is_chopped_on_the_board_then_fried_into_fries():
 	_run(Prep.FRY_REST + 0.1)
 	game.cooking.use_station(fryer)
 	assert_eq(game.player.held, "prep:fries")
+
+
+
+func test_a_served_order_stays_on_the_side_until_the_party_pays():
+	var g := _ordered_guest()
+	game.serving.serve(g, game.serving.full_tray_for(g))
+	assert_true(game.tickets.is_empty(), "the ticket is off the open rail")
+	assert_eq(game.paying.served_at(g.table), [g] as Array[Guest])
+	await wait_process_frames(1)   # the old ticket card is freed
+	assert_eq(game.hud.ticket_rail.get_child_count(), 1, "the table's served order is on the side")
+	var card: Control = game.hud.ticket_rail.get_child(0)
+	var words := _texts(card)
+	assert_has(words, "Table %d" % game.paying.table_number(g.table))
+	assert_has(words, "1 x %s" % g.order.main.name)
+	_eat_and_pay(g)
+	await wait_process_frames(1)
+	assert_eq(game.hud.ticket_rail.get_child_count(), 0, "gone once they have paid")
+
+
+func _texts(n: Node) -> Array:
+	var out := []
+	if n is Label:
+		out.append(n.text)
+	for c in n.get_children():
+		out.append_array(_texts(c))
+	return out

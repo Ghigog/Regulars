@@ -237,11 +237,11 @@ func serve(g: Guest, t: Tray) -> void:
 	g.bill_base = t.price(game.price_mult)
 	game.tickets.erase(find_ticket(t.ticket))
 	t.ticket = -1
-	game.hud.day_ui.refresh_tickets()
 	g.liked_meal = Menu.liked_count(t.ingredients(), g.info.likes) > 0
 	if g.liked_meal:
 		g.mood.think(Menu.LIKED_THOUGHT)
 	var settled := g.start_eating(q, t)
+	game.hud.day_ui.refresh_tickets()   # the ticket moves to the table's served order
 	if settled != "":
 		g.mood.think(settled)
 	game.audio.sfx("serve")
