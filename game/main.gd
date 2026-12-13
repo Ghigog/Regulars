@@ -75,8 +75,8 @@ const MUSIC_DB := -14.0
 const MUSIC_FADE := 1.2   # seconds to cross-fade between tracks
 ## Track per moment. "Intro" is in assets/music too, waiting for a title screen.
 const MUSIC := {"day": "Daytime", "night": "Nighttime", "closed": "Closed", "title": "Intro"}
-# The camera sits wide to show the whole diorama between days, and moves in on
-# the room and the queue while guests are being served.
+# The camera sits wide to show the whole diorama between days; while the chefs
+# play it follows them (GameCamera, game/main/camera.gd).
 const CAM_OFFSET := Vector3(14, 15, 14)
 const WIDE_SIZE := 12.2
 # The sun rises on the right of the screen and sets on the left, whatever the
@@ -234,6 +234,7 @@ var paying := GamePaying.new(self)   # bills, the till line and guests leaving
 var cooking := GameCooking.new(self)   # using stations: cooking, carrying, storage, washing
 var prep_games := GamePrepGames.new(self)   # the prep minigames and stove loops
 var aim_mark := GameAimMark.new(self)   # the faint mark where a chef points while Aim or Reach is held
+var camera := GameCamera.new(self)   # the camera: follows the chefs while they play
 var coop := GameCoop.new(self)   # co-op: joining, leaving, readiness and act()
 var _sfx := {}
 var music_id := ""               # which MUSIC track is playing
@@ -525,11 +526,7 @@ func _process(delta: float) -> void:
 
 
 func _update_camera(delta: float) -> void:
-	var close := phase == Phase.SERVICE
-	var k := 1.0 - exp(-2.5 * delta)
-	cam.size = lerpf(cam.size, _frame[3] if close else _frame[1], k)
-	cam.position = cam.position.lerp((_frame[2] if close else _frame[0]) + CAM_OFFSET, k)
-	audio.update_lens()
+	camera.update(delta)
 
 
 func _update_cursor(ch: Player = null) -> void:

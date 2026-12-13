@@ -29,7 +29,6 @@ var aim := Vector3(0, 0, 1)       # the way the chef is really looking (any of 8
 var _velocity := Vector3.ZERO
 var _held_node: Node3D
 var _held_size := 1.0   # the carried item's pop factor, 0.4 to 1.0
-const HELD_TILT := 25.0   # degrees a carried item tips its top to the front of the chef
 var _held_fit := 1.0    # the carried item's scale (BuildFood.item_fit); dish groups carry their own
 var _body: Peg
 var _stride := 0.0
@@ -504,10 +503,11 @@ func move(input: Vector2, delta: float, hold := false) -> void:
 	if floori(_stride / PI) != before and pace > 0.3:
 		game.audio.sfx("step", 0.15)
 	_body.position.y = absf(sin(_stride)) * 0.07 * pace
-	# Lean into a run (or back while reaching up), and tip whatever is carried so its top faces the camera.
+	# Lean into a run (or back while reaching up).
 	var lean := REACH_LEAN if game.card.reaching(self) else 0.3 * pace
 	_body.rotation.x = lerpf(_body.rotation.x, lean, 1.0 - exp(-10.0 * delta))
 	if _held_node:
-		# In the body's own frame, so the item turns with the chef and never swings off the hands.
-		_held_node.basis = Basis(Vector3.RIGHT, deg_to_rad(HELD_TILT)).scaled(Vector3.ONE * _held_size * _held_fit)
+		# In the body's own frame, so the item turns with the chef and never swings off the hands,
+		# but undoing the lean, so whatever is carried stays level and never looks like it will slide off.
+		_held_node.basis = Basis(Vector3.RIGHT, -_body.rotation.x).scaled(Vector3.ONE * _held_size * _held_fit)
 	_body.rotation.y = lerp_angle(_body.rotation.y, atan2(aim.x, aim.z), 1.0 - exp(-18.0 * delta))
