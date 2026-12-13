@@ -232,7 +232,7 @@ func test_dirt_straight_ahead_beats_putting_the_mop_back():
 
 
 func _fridge_ahead(game, c: Vector2i) -> Station:
-	var f: Station = game.world.add_station("fridge", c + Vector2i(0, 1))
+	var f: Station = game.world.add_station("sink", c + Vector2i(0, 1))
 	game.step(0.01)
 	_stand(game, c)
 	return f

@@ -40,116 +40,103 @@ func test_ready_boxes_keep_the_chill_of_their_ingredient():
 	assert_true(Kitchen.is_chilled("ready_cheese"))
 	assert_false(Kitchen.is_chilled("ready_lettuce"))
 	var k := _kitchen()
-	k.place(C, "counter")
-	assert_false(k.can_store(C, "ready_cheese"), "ready cheese still needs a fridge")
-	assert_true(k.can_store(C, "ready_lettuce"))
-	k.place(W, "fridge")
-	assert_true(k.store(W, "ready_cheese"))
-	assert_true(k.has_fridge())
+	assert_true(k.set_down(C, "ready_cheese"), "its own block keeps it cold")
+	assert_true(k.set_down(W, "ready_lettuce"))
 
 
 
 func test_a_cell_holds_one_box_of_a_kind_ready_or_not():
 	var k := _kitchen()
-	k.place(C, "double_counter")
-	assert_true(k.store(C, "box_lettuce"))
-	assert_false(k.store(C, "ready_lettuce"), "one lettuce a cell")
+	assert_true(k.set_down(C, "box_lettuce"))
+	assert_false(k.store(C, "ready_lettuce"), "one lettuce a stack")
 	assert_true(k.store(C, "box_bun"))
-	assert_false(k.store(C, "box_onion"), "a double counter holds two kinds")
+	assert_false(k.store(C, "box_onion"), "two to a stack")
 	assert_eq(k.cells_with("box_bun"), [C])
 	var held := k.take_stock(C)
 	k.set_cell(C, "")
-	k.set_cell(C, "double_counter", "board")
+	k.set_cell(C, "crate")
 	k.give_stock(C, held)
 	assert_eq(k.stock(C), ["box_lettuce", "box_bun"], "stock carried over a swap of pieces")
 
 
 
-func test_a_fridge_is_needed_for_a_chilled_box_and_is_reached_through_the_counters_tree():
+func test_a_bought_box_is_set_down_as_a_block_of_its_own_and_its_fee_starts():
 	_game()
 	assert_true(game.placing.pick_catalog("box_fish" if Scenery.theme_id == "seaside" else "box_patty"))
 	var box: String = game.hand.id
-	game.world.add_station("counter", Vector2i(2, 6))
-	assert_false(game.placing.can_place(Vector3i(2, 6, 0)), "a chilled box does not go in a plain counter")
-	game.placing.cancel_hand()
-	game.player.position = _at(2, 5)
-	assert_true(game.placing.pick_up(_at(2, 6)))
-	assert_true(game.upgrades.strip_choices().any(func(c: Dictionary) -> bool: return c.get("key", "") == "fridge"))
-	assert_true(game.upgrades.buy_upgrade("fridge"))
-	assert_true(game.placing.place(Vector3i(2, 6, 0)))
-	assert_eq(game.stations[Vector2i(2, 6)].base, "fridge")
-	game.kitchen.unstore(Vector2i(0, 2), box)   # the test kitchen's own box goes, so the fee shows
+	assert_eq(game.stations[Vector2i(4, 4)].type, "counter")
+	assert_false(game.placing.can_place(Vector3i(4, 4, 0)), "food does not go in a counter")
+	assert_eq(game.placing.place_refusal(Vector3i(4, 4, 0)), "Food stands in its own block. Set it on the floor")
+	var own: Station = game.menu_stock.storage_of(box)   # the test kitchen's own box goes, so the fee shows
+	game.world._unregister(own)
+	own.queue_free()
 	var cost: int = game.menu_stock.night_cost()
-	assert_true(game.placing.pick_catalog(box))
+	assert_eq(game.placing.place_refusal(Vector3i(2, 6, 0)), "", "a free floor cell")
 	assert_true(game.placing.place(Vector3i(2, 6, 0)))
 	assert_true(game.hand.is_empty(), "one box a kind: hands are free again")
 	assert_eq(game.menu_stock.night_cost(), cost + Pantry.fee_of(Pantry.kind_of(box)), "its fee starts")
-	assert_eq(game.stations[Vector2i(2, 6)].boxes, [box], "a tag over the cell names it")
+	var block: Station = game.stations[Vector2i(2, 6)]
+	assert_eq(block.type, "crate", "a supply block stands there")
+	assert_eq(block.boxes, [box])
+	assert_true(game.grid.blocked.has(Vector2i(2, 6)), "it takes the whole cell")
 
 
 
-func test_the_box_comes_out_before_the_counter_and_a_tool_keeps_the_boxes_below():
+func test_a_stack_comes_apart_top_box_first_and_the_last_takes_the_block():
 	_game()
 	game.menu_stock.stock_box("lettuce", Vector2i(2, 6))
+	game.menu_stock.stock_box("bun", Vector2i(2, 6))
 	game.player.position = _at(2, 5)
 	assert_true(game.placing.pick_catalog("board"))
-	assert_true(game.placing.place(Vector3i(2, 6, 0)), "a tool goes on top of a counter with a box in it")
+	assert_false(game.placing.can_place(Vector3i(2, 6, 0)), "no tool on a supply block")
 	game.placing.cancel_hand()
-	assert_eq(game.kitchen.stock(Vector2i(2, 6)), ["box_lettuce"])
+	assert_eq(game.kitchen.stock(Vector2i(2, 6)), ["box_lettuce", "box_bun"])
+	assert_true(game.placing.pick_up(_at(2, 6)))
+	assert_eq(game.hand.id, "box_bun", "the top box comes off first")
+	assert_true(game.placing.sell_hand())
 	assert_eq(game.stations[Vector2i(2, 6)].boxes, ["box_lettuce"])
 	assert_true(game.placing.pick_up(_at(2, 6)))
-	assert_eq(game.hand.id, "board", "the tool comes off first")
+	assert_eq(game.hand.id, "box_lettuce", "then the one below")
+	assert_false(game.stations.has(Vector2i(2, 6)), "the block went with its last box")
+	assert_false(game.grid.blocked.has(Vector2i(2, 6)))
 	game.placing.cancel_hand()
-	game.placing.sell_hand()
-	assert_true(game.placing.pick_up(_at(2, 6)))
-	assert_eq(game.hand.id, "board")
-	assert_true(game.placing.sell_hand())
-	assert_eq(game.kitchen.stock(Vector2i(2, 6)), ["box_lettuce"], "the box stays when the tool goes")
-	assert_true(game.placing.pick_up(_at(2, 6)))
-	assert_eq(game.hand.id, "box_lettuce", "then the box")
-	assert_true(game.placing.sell_hand())
-	assert_true(game.placing.pick_up(_at(2, 6)))
-	assert_eq(game.hand.id, "counter", "and last the counter")
+	assert_eq(game.stations[Vector2i(2, 6)].type, "crate", "put back, it stands again")
 
 
 
-func test_e_takes_the_top_first_then_storage_and_swaps_through_the_kinds():
+func test_e_on_a_stack_takes_the_lower_kind_and_reach_the_upper():
 	_game(false)
 	var cell := Vector2i(2, 6)
-	game.world.add_station("counter", cell)
-	game.stations[cell].set_base("double_counter")   # a double counter: two kinds
-	game.kitchen.set_cell(cell, "double_counter")
 	game.menu_stock.stock_box("bun", cell)
 	game.menu_stock.stock_box("lettuce", cell)
 	var st: Station = game.stations[cell]
-	st.set_item("prep:tomato", Prep.PLAIN)
-	assert_eq(game.cooking.use_station(st), "Pick up", "what is on the top first")
-	game.player.set_held("")
 	assert_eq(game.cooking.prompt_for(st), "Take bun")
 	game.cooking.use_station(st)
 	assert_eq(game.player.held, "prep:bun")
-	assert_eq(game.cooking.use_station(st), "Swap for lettuce")
+	assert_eq(game.cooking.use_station(st), "Put back")
+	game.player.set_meta("reach", true)
+	assert_eq(game.cooking.use_station(game.world.station_at(cell, game.player)), "Take lettuce", "Reach looks up to the top box")
 	assert_eq(game.player.held, "raw:lettuce")
-	assert_eq(game.cooking.use_station(st), "Swap for bun", "round again")
-	assert_eq(game.player.held, "prep:bun")
+	game.player.set_meta("reach", false)
 	game.kitchen.unstore(cell, "box_lettuce")
+	game.player.set_held("prep:bun", GameCooking._box_quality("box_bun"))
 	assert_eq(game.cooking.use_station(st), "Put back", "one kind: it goes back")
 	assert_eq(game.player.held, "")
 
 
 
-func test_a_stove_on_a_fridge_cooks_first_then_hands_out_the_box():
-	_game(false)
-	var fm: Dictionary = game.world.fixed_main()
-	var cell := Vector2i(2, 6)
-	game.menu_stock.stock_box(fm.grill, cell)
-	var stove: Station = game.world.add_station("stove", cell)
-	assert_eq(stove.boxes, [Pantry.box_id(fm.grill)], "the box stays under the stove")
-	assert_eq(game.cooking.use_station(stove), "Take %s" % Pantry.name_of(fm.grill).to_lower())
-	assert_eq(game.cooking.use_station(stove), "Grill", "the tool wins for what it can cook")
-	assert_eq(game.cooking.prompt_for(stove), "Take off the heat", "empty hands: what is on the top first")
-	game.player.set_held(Tray.kind("raw", fm.grill))
-	assert_eq(game.cooking.prompt_for(stove), "Put back", "the stove is busy, so a second one goes back")
+func test_the_hob_is_sold_in_the_shop_and_goes_on_a_counter():
+	_game()
+	var found: Array = Catalog.search("", "Kitchen", Scenery.theme_id, 99).map(func(bp: Dictionary) -> String: return str(bp.id))
+	assert_has(found, "stove", "the hob is a shop piece of its own")
+	assert_does_not_have(found, "crate", "a supply block is never sold")
+	assert_true(game.placing.pick_catalog("stove"))
+	assert_eq(game.placing.place_refusal(Vector3i(3, 6, 0)), GamePlacing.NEEDS_COUNTER)
+	game.world.add_station("counter", Vector2i(3, 6))
+	assert_true(game.placing.place(Vector3i(3, 6, 0)))
+	assert_eq(game.stations[Vector2i(3, 6)].type, "stove")
+	assert_true(Upgrades.has_tree("stove"), "and it upgrades from there")
+	assert_false(Upgrades.has_tree("counter"), "a counter does not")
 
 
 
@@ -169,28 +156,25 @@ func test_a_dispenser_is_its_own_storage_and_a_kind_is_charged_once():
 
 
 
-func test_the_menu_says_a_chilled_kind_needs_a_fridge():
+func test_the_menu_says_a_kind_needs_a_box():
 	_game()
 	var grill: String = game.world.fixed_main().grill
-	game.kitchen.unstore(Vector2i(0, 2), Pantry.box_id(grill))
+	var block: Station = game.stations[Vector2i(0, 2)]
+	game.world._unregister(block)
+	block.queue_free()
 	game.menu_stock.menu_changed()
-	assert_eq(game.menu_stock.item_off_reason(game.menu.items[0]), "%s: needs a box" % Pantry.name_of(grill), "a fridge stands empty")
-	var fridge: Station = game.stations[Vector2i(0, 2)]
-	game.world._unregister(fridge)
-	fridge.queue_free()
-	assert_eq(game.menu_stock.item_off_reason(game.menu.items[0]), "%s: needs a fridge" % Pantry.name_of(grill))
-	assert_false(game.kitchen.has_fridge())
+	assert_eq(game.menu_stock.item_off_reason(game.menu.items[0]), "%s: needs a box" % Pantry.name_of(grill), "no fridge is ever asked for")
 
 
 
-func test_night_zero_starts_with_a_stove_a_fridge_and_the_starting_mains_boxes():
+func test_night_zero_starts_with_a_stove_and_the_starting_mains_boxes():
 	for theme in Pantry.THEMES:
 		_night_zero(theme)
 		assert_eq(game.phase, game.Phase.BUILD, theme)
 		assert_eq(game.ledger.money, 150)
 		var fm: Dictionary = game.world.fixed_main()
 		assert_eq(game.stations[Vector2i(0, 3)].type, "stove", theme + ": a stove on the cooking line")
-		assert_eq(game.stations[Vector2i(0, 2)].base, "fridge", theme + ": a fridge in the corner")
+		assert_eq(game.stations[Vector2i(0, 2)].type, "crate", theme + ": the chilled kind's own block in the corner")
 		for kind: String in [fm.grill, fm.bread]:
 			assert_not_null(game.menu_stock.storage_of(kind), theme + ": " + kind + " is stocked")
 		assert_not_null(game.world.find_station("cups"), theme + ": a cup stack by the plates")
@@ -205,35 +189,16 @@ func test_night_zero_starts_with_a_stove_a_fridge_and_the_starting_mains_boxes()
 
 
 
-# ---------- The wall layer (PRD 8.5) ----------
-
-func test_freezer_is_the_tall_fridges_specialist():
-	assert_eq(Kitchen.parent_of("freezer"), "tall_fridge")
-	assert_eq(Kitchen.step_of("freezer"), Kitchen.SPECIALIST_STEP)
-	assert_eq(Kitchen.slots_of("freezer"), 2)
-	assert_true(Kitchen.freezes("freezer"))
-	assert_false(Kitchen.freezes("tall_fridge"))
-	assert_true(Kitchen.is_tall("freezer"))
-	assert_eq(Kitchen.children_of("tall_fridge"), ["glass_fridge", "freezer"] as Array[String])
-
-
-
-func test_ice_cream_is_the_one_frozen_kind_and_a_freezer_also_stores_like_a_fridge():
+func test_ice_cream_is_the_one_frozen_kind_and_its_block_keeps_it():
 	for kind: String in Pantry.ITEMS:
 		assert_eq(Kitchen.is_frozen(kind), kind == "ice_cream", kind)
-	var f := _kitchen()
-	f.place(W, "tall_fridge")
-	assert_false(f.can_store(W, "box_ice_cream"), "a fridge does not keep ice cream")
 	var k := _kitchen()
-	k.place(W, "freezer")
-	assert_true(k.store(W, "box_ice_cream"), "a freezer does")
-	assert_true(k.store(W, "patty"), "chilled kinds keep in a freezer")
-	assert_false(k.store(W, "bun"), "two kinds and it is full")
-	assert_false(k.can_place(W, "cabinet"), "a freezer fills both wall layers")
+	assert_true(k.set_down(W, "box_ice_cream"), "no freezer needed")
+	assert_true(k.store(W, "patty"), "a chilled kind stacks on it")
 
 
 
-func test_wall_pieces_hang_over_anything_but_a_tall_piece():
+func test_wall_pieces_hang_over_anything_but_a_stack_of_two():
 	var k := _kitchen()
 	assert_true(k.can_hang(W, "cabinet"), "over bare floor")
 	assert_true(k.can_hang(W, "shelf"))
@@ -243,8 +208,9 @@ func test_wall_pieces_hang_over_anything_but_a_tall_piece():
 	assert_false(k.can_hang(W, "cabinet"), "one high piece a cell")
 	assert_eq(k.high_cells(), {W: "hood"})
 	var t := _kitchen()
-	t.place(W, "tall_fridge")
-	assert_false(t.can_hang(W, "cabinet"))
+	t.set_down(W, "patty")
+	t.set_down(W, "bun")
+	assert_false(t.can_hang(W, "cabinet"), "not over a stack of two")
 	assert_true(Kitchen.is_high_only("cabinet") and Kitchen.is_high_only("hood"))
 	assert_true(Kitchen.is_high_only("shelf") and Kitchen.is_high_only("wide_shelf"), "a shelf only hangs")
 
@@ -254,13 +220,14 @@ func test_lifting_the_base_leaves_the_wall_piece_and_its_stock():
 	var k := _kitchen()
 	k.set_cell(W, "counter")
 	k.hang(W, "cabinet")
-	assert_true(k.store(W, "bun"))
-	assert_true(k.store(W, "lettuce"))
-	assert_eq(k.cells[W].stock, {"base": ["bun"], "high": ["lettuce"]})
+	assert_true(k.store(W, "box_cleaner"))
+	assert_true(k.store(W, "box_primer"))
+	assert_true(k.store(W, "box_finish"))
+	assert_eq(k.cells[W].stock, {"base": ["box_cleaner", "box_primer"], "high": ["box_finish"]})
 	k.set_cell(W, "")
 	assert_eq(k.get_piece(W, "high"), "cabinet")
-	assert_eq(k.stock(W), ["lettuce"], "the cabinet's box stays")
-	assert_eq(k.remove(W, "high"), {"id": "cabinet", "stock": ["lettuce"]})
+	assert_eq(k.stock(W), ["box_finish"], "the cabinet's box stays")
+	assert_eq(k.remove(W, "high"), {"id": "cabinet", "stock": ["box_finish"]})
 	assert_false(k.cells.has(W), "an empty cell is forgotten")
 
 
@@ -368,53 +335,24 @@ func test_a_shelf_in_hand_only_hangs_on_a_wall():
 
 
 
-func test_a_tall_fridge_will_not_go_under_a_wall_piece():
-	_game()
-	game.world.add_station("counter", Vector2i(2, 5))
-	assert_true(game.placing.pick_up(_at(2, 5)))
-	game.session.open_shop()
-	assert_true(game.upgrades.buy_upgrade("fridge"))
-	assert_true(game.upgrades.buy_upgrade("tall_fridge"))
-	game.session.close_shop()
-	assert_false(game.placing.can_place(Vector3i(0, 5, 0)), "a cabinet hangs there")
-	assert_true(game.placing.place(Vector3i(2, 5, 0)))
-	assert_eq(game.kitchen.get_piece(Vector2i(2, 5), "base"), "tall_fridge")
-	assert_true(game.placing.pick_up(_at(2, 2)), "the tray stack, off the back wall")
-	assert_true(game.placing.place(Vector3i(3, 5, 0)))
-	assert_true(game.placing.pick_up(_at(2, 5)))
-	assert_true(game.placing.place(Vector3i(2, 2, 0)), "a tall fridge against the wall")
-	assert_true(game.placing.pick_catalog("cabinet"))
-	assert_false(game.placing.can_place(Vector3i(2, 2, 0)), "nothing above a tall fridge")
-
-
-
-func test_tall_fridge_tree_reaches_the_freezer_and_glass_door():
-	_game()
-	game.world.add_station("counter", Vector2i(2, 5))
-	assert_true(game.placing.pick_up(_at(2, 5)))
-	game.session.open_shop()
-	assert_true(game.upgrades.buy_upgrade("fridge"))
-	assert_true(game.upgrades.buy_upgrade("tall_fridge"))
-	assert_true(game.upgrades.buy_upgrade("freezer"))
-	assert_eq(game.upgrades.hand_key(), "freezer")
-	game.session.close_shop()
-	assert_true(game.placing.place(Vector3i(2, 5, 0)))
-	assert_true(game.kitchen.chilled_slots(Vector2i(2, 5)) == 2)
-
-
-
-func test_boxes_go_into_a_cabinet_and_come_out_from_below():
+func test_a_block_stands_under_a_cabinet_and_chemicals_go_in_it():
 	_game()
 	var c := Vector2i(1, 2)
 	assert_true(game.placing.pick_catalog("cabinet"))
 	assert_true(game.placing.place(Vector3i(1, 2, 0)))
 	game.placing.cancel_hand()
-	assert_true(game.placing.pick_catalog("box_lettuce" if Scenery.theme_id != "seaside" else "box_courgette"))
-	assert_true(game.placing.can_place(Vector3i(1, 2, 0)), "a hung cabinet is a storage slot like any other")
+	assert_true(game.placing.pick_catalog("box_cleaner"))
+	assert_true(game.placing.can_place(Vector3i(1, 2, 0)), "a hung cabinet keeps chemicals")
 	assert_true(game.placing.place(Vector3i(1, 2, 0)))
-	assert_eq(game.kitchen.cells[c].stock.high.size(), 1)
-	assert_eq(game.world.station_at(c), game.highs[c], "reached over bare floor")
-	assert_true(game.menu_stock.kitchen_stock().size() > 0)
+	assert_eq(game.kitchen.cells[c].stock.high, ["box_cleaner"])
+	assert_true(game.placing.pick_catalog("box_lettuce" if Scenery.theme_id != "seaside" else "box_courgette"))
+	assert_eq(game.placing.place_refusal(Vector3i(1, 2, 0)), "No food with chemicals")
+	game.placing.cancel_hand()
+	game.kitchen.unstore(c, "box_cleaner")
+	game.world._show_boxes(c)
+	assert_true(game.placing.pick_catalog("box_lettuce" if Scenery.theme_id != "seaside" else "box_courgette"))
+	assert_true(game.placing.place(Vector3i(1, 2, 0)), "one box stands under the cabinet")
+	assert_eq(game.stations[c].type, "crate")
 	game.day.start_day()
 	game.player.position = _at(1, 3)
 	game.player.look(Vector2i(0, -1))
@@ -617,10 +555,10 @@ func test_a_lemon_juices_into_lemonade_and_back_gives_the_lemon_back():
 
 
 
-func test_ice_cream_from_the_freezer_blends_into_a_milkshake():
+func test_ice_cream_from_its_block_blends_into_a_milkshake():
 	_game(false)
-	assert_not_null(game.menu_stock.stock_box("ice_cream", Vector2i(3, 6)), "ice cream goes in a freezer")
-	assert_eq(game.kitchen.get_piece(Vector2i(3, 6), "base"), "freezer")
+	assert_not_null(game.menu_stock.stock_box("ice_cream", Vector2i(3, 6)), "ice cream stands in its own cold block")
+	assert_eq(game.kitchen.get_piece(Vector2i(3, 6), "base"), "crate")
 	var blender := _tool_on("blender", Vector2i(2, 5))
 	assert_has(game.menu_stock.kitchen_tools(), "juice", "a blender juices at a pinch")
 	game.cooking.use_station(game.menu_stock.storage_of("ice_cream"))
@@ -699,53 +637,22 @@ func test_a_two_tap_fountain_pours_what_the_rail_wants_and_turns_with_empty_hand
 
 
 
-func test_turned_fridge_keeps_its_turn_when_put_down():
-	_game()
-	game.session.open_build()
-	game.ledger.money = 500
-	var f: Station = game.world.add_station("fridge", Vector2i(2, 5), 1, 0, "fridge")
-	assert_true(game.placing.pick_up(_at(2, 5), null, true))
-	game.placing.rotate_hand()
-	assert_true(game.placing.place(Vector3i(2, 5, 0)))
-	assert_eq(f.facing, 1, "picked up whole, turned, put back")
-
-
-
-func test_turned_fridge_lifted_with_its_card_keeps_its_turn():
-	_game()
-	game.session.open_build()
-	var f: Station = game.world.add_station("fridge", Vector2i(2, 5), 1, 0, "fridge")
-	var ch: Player = game.player
-	ch.hand = {"id": f.type, "tier": f.tier, "price": 0, "facing": f.facing, "moving": true, "node": f,
-		"in_place": true, "carry": true, "layer": "base", "y": f.position.y,
-		"from": Vector3i(2, 5, 0), "from_facing": f.facing}
-	assert_true(game.card.open_storage(Vector2i(2, 5)))
-	game.session.close_shop()
-	assert_false(ch.hand.is_empty(), "kept in hand")
-	game.placing.rotate_hand()
-	assert_true(game.placing.place(Vector3i(2, 5, 0)))
-	assert_eq(f.facing, 1)
-
-
-# ---------- a tool kept on a shelf or in a cabinet (PRD 9.5) ----------
-
 func test_a_kept_tool_makes_the_cell_hold_chemicals_and_food_is_refused():
 	var k := _kitchen()
-	k.set_cell(W, "counter")
 	k.hang(W, "shelf")
 	assert_false(k.holds_cleaning(W))
 	assert_true(k.keep_tool(W, "sponge"))
 	assert_true(k.holds_cleaning(W))
 	assert_eq(k.tool_at(W), "sponge")
 	assert_eq(k.store_refusal(W, "bun"), "No food with chemicals")
-	assert_false(k.store(W, "bun"))
+	assert_false(k.set_down(W, "bun"))
+	assert_false(k.has_crate(W), "no block is left behind")
 
 
 func test_a_tool_is_refused_in_a_cell_that_stores_food():
 	var k := _kitchen()
-	k.set_cell(W, "counter")
 	k.hang(W, "shelf")
-	assert_true(k.store(W, "bun"), "food on the counter below")
+	assert_true(k.set_down(W, "bun"), "a supply block below")
 	assert_eq(k.tool_refusal(W), "No chemicals with food")
 	assert_false(k.keep_tool(W, "sponge"))
 
@@ -762,17 +669,18 @@ func test_a_tool_takes_one_slot_so_a_wide_shelf_keeps_it_and_one_treatment_box()
 	assert_false(one.store(W, Treatments.box_id("cleaner")), "a one-slot shelf is full with its tool")
 
 
-func test_a_cabinet_keeps_a_tool_and_a_fridge_or_counter_never_does():
+func test_a_cabinet_keeps_a_tool_and_a_counter_never_does():
 	var k := _kitchen()
-	k.set_cell(W, "fridge")
+	k.set_cell(W, "counter")
 	k.hang(W, "cabinet")
 	assert_true(k.keep_tool(W, "scourer"))
 	assert_eq(k.tool_refusal(W), "No free slot", "one tool a cell")
 	var bare := _kitchen()
-	bare.set_cell(W, "fridge")
-	assert_ne(bare.tool_refusal(W), "", "a fridge takes no tool")
+	bare.set_cell(W, "counter")
+	assert_ne(bare.tool_refusal(W), "", "a counter takes no tool")
 	assert_eq(k.take_tool(W), "scourer")
 	assert_false(k.holds_cleaning(W))
+
 
 
 func test_lifting_the_shelf_forgets_its_tool():
@@ -781,101 +689,3 @@ func test_lifting_the_shelf_forgets_its_tool():
 	k.keep_tool(W, "sponge")
 	k.remove(W, "high")
 	assert_eq(k.tool_at(W), "")
-
-
-# ---------- dish racks and cup stacks in storage ----------
-
-func test_a_rack_and_a_cup_stack_go_in_slots_and_keep_their_counts():
-	var k := Kitchen.new()
-	k.set_cell(Vector2i(2, 2), "double_counter")
-	assert_true(k.store_dish(Vector2i(2, 2), "dish_rack", 5))
-	assert_true(k.store_dish(Vector2i(2, 2), "cups", 6))
-	assert_eq(k.dishes_at(Vector2i(2, 2), "dish_rack"), 5)
-	assert_true(k.take_dish(Vector2i(2, 2), "dish_rack"))
-	assert_eq(k.dishes_at(Vector2i(2, 2), "dish_rack"), 4)
-	assert_false(k.return_dish(Vector2i(2, 2), "cups"), "a full stack takes no more")
-	assert_eq(k.cells_with_dishes("cups"), [Vector2i(2, 2)] as Array[Vector2i])
-
-
-func test_dishes_follow_the_food_rules():
-	var k := Kitchen.new()
-	k.set_cell(Vector2i(1, 1), "double_counter")
-	k.store_dish(Vector2i(1, 1), "dish_rack", 8)
-	assert_eq(k.store_refusal(Vector2i(1, 1), "dish_rack"), "One of each a cell")
-	assert_eq(k.store_refusal(Vector2i(1, 1), Treatments.box_id("cleaner")), "No chemicals with food")
-	var j := Kitchen.new()
-	j.set_cell(Vector2i(1, 1), "counter")
-	assert_true(j.store(Vector2i(1, 1), Treatments.box_id("cleaner")))
-	assert_eq(j.store_refusal(Vector2i(1, 1), "cups"), "No food with chemicals")
-
-
-func test_dishes_prefer_a_plain_slot_and_are_not_chilled():
-	var k := Kitchen.new()
-	k.set_cell(Vector2i(1, 1), "fridge")
-	assert_eq(k.store_layer(Vector2i(1, 1), "cups"), "base", "a fridge slot is fine when it is all there is")
-	assert_false(Kitchen.is_chilled("cups"))
-
-
-func test_counts_survive_take_stock_and_remove_carries_them():
-	var k := Kitchen.new()
-	k.set_cell(Vector2i(1, 1), "counter")
-	k.store_dish(Vector2i(1, 1), "cups", 3)
-	var held := k.take_stock(Vector2i(1, 1))
-	k.set_cell(Vector2i(1, 1), "double_counter")
-	k.give_stock(Vector2i(1, 1), held)
-	assert_eq(k.dishes_at(Vector2i(1, 1), "cups"), 3)
-	var off := k.remove(Vector2i(1, 1), "base")
-	assert_eq(off.dishes, {"cups": 3})
-
-
-# ---------- Boxes set down out of the cold ----------
-
-func test_loose_store_takes_a_plain_slot_for_a_chilled_kind_but_strict_does_not():
-	var k := _kitchen()
-	k.set_cell(C, "counter")
-	assert_false(k.store(C, "box_patty"), "strict: needs a fridge")
-	assert_true(k.store(C, "box_patty", true))
-	assert_eq(k.out_of_cold(), ["box_patty"])
-
-
-func test_loose_store_still_prefers_a_fridge_slot_and_keeps_the_other_rules():
-	var k := _kitchen()
-	k.set_cell(C, "fridge")
-	k.place(C, "cabinet")
-	assert_true(k.store(C, "box_patty", true))
-	assert_eq(k.cells[C].stock.base, ["box_patty"], "the fridge slot first")
-	assert_eq(k.out_of_cold(), [])
-	assert_false(k.store(C, "box_patty", true), "one of each a cell")
-	assert_eq(k.store_refusal(C, "box_patty", true), "One of each a cell")
-	k.keep_tool(C, "sponge")
-	assert_false(k.store(C, "box_cheese", true), "no food with chemicals")
-
-
-func test_frozen_kinds_are_out_of_the_cold_in_a_fridge_and_on_the_floor():
-	var k := _kitchen()
-	k.set_cell(C, "fridge")
-	k.cells[C].stock.base.append("box_ice_cream")
-	k.put_floor_box(Vector2i(3, 3), "box_cheese")
-	assert_eq(k.out_of_cold(), ["box_ice_cream", "box_cheese"])
-	assert_eq(k.take_floor_box(Vector2i(3, 3)), "box_cheese")
-	assert_eq(k.take_floor_box(Vector2i(3, 3)), "")
-
-
-func test_floor_boxes_are_not_stocked_and_a_cell_holds_one():
-	var k := _kitchen()
-	assert_true(k.put_floor_box(C, "box_patty"))
-	assert_false(k.put_floor_box(C, "box_cheese"))
-	assert_eq(k.stocked(), [])
-
-
-func test_out_of_cold_at_names_the_boxes_warm_at_one_cell():
-	var k := _kitchen()
-	k.set_cell(C, "fridge")
-	k.cells[C].stock.base.append("box_ice_cream")
-	k.cells[C].stock.base.append("box_cheese")
-	assert_eq(k.out_of_cold_at(C), ["box_ice_cream"], "frozen in a fridge only")
-	k.put_floor_box(C, "box_patty")
-	assert_eq(k.out_of_cold_at(C), ["box_ice_cream", "box_patty"])
-	k.set_cell(Vector2i(2, 1), "counter")
-	assert_true(k.store(Vector2i(2, 1), "box_bun", true))
-	assert_eq(k.out_of_cold_at(Vector2i(2, 1)), [], "a plain box is never warm")

@@ -35,8 +35,8 @@ func test_chef_on_ground_the_door_cannot_reach_does_not_strand_the_piece():
 func test_station_already_closed_in_does_not_strand_the_piece():
 	_to_build()
 	game.ledger.money = 500
-	var fridge: Station = game.world.add_station("fridge", Vector2i(2, 2))
-	_shut_in(fridge.cell)
+	var sink: Station = game.world.add_station("sink", Vector2i(2, 2))
+	_shut_in(sink.cell)
 	assert_false(game.grid.layout_ok(Game.DOOR, game.placing._reach(), game.placing._touch()), "the room is broken")
 	_lift_table()
 	assert_false(_accepted().is_empty(), "somewhere takes the piece")
@@ -84,43 +84,38 @@ func test_a_tool_over_bare_floor_goes_on_a_counter():
 func test_lifting_in_a_broken_room_names_what_is_shut_in():
 	_to_build()
 	game.ledger.money = 500
-	var fridge: Station = game.world.add_station("fridge", Vector2i(2, 2))
-	_shut_in(fridge.cell)
+	var sink: Station = game.world.add_station("sink", Vector2i(2, 2))
+	_shut_in(sink.cell)
 	_lift_table()
-	assert_eq(game.hud.toast.text, "The under-counter fridge can't be reached")
+	assert_eq(game.hud.toast.text, "The sink can't be reached")
 
 
 func _refusal_holding(box: String) -> String:
 	game.player.hand.id = box
-	return game.placing.place_refusal(Vector3i(2, 3, 0))
+	return game.placing.place_refusal(Vector3i(9, 5, 0))   # open floor, clear of every seat
 
 
-func test_unchilled_box_over_bare_floor_goes_on_a_counter_not_a_fridge():
+func test_any_food_box_over_bare_floor_stands_as_a_block():
 	_to_build()
-	assert_eq(game.kitchen.slots(Vector2i(2, 3)), 0, "bare floor")
-	assert_eq(_refusal_holding("box_bun"), "That box needs a counter")
-	assert_eq(_refusal_holding("box_lettuce"), "That box needs a counter")
+	assert_eq(game.kitchen.slots(Vector2i(9, 5)), 0, "bare floor")
+	for box: String in ["box_bun", "box_lettuce", "box_patty", "box_cheese", "box_ice_cream"]:
+		assert_eq(_refusal_holding(box), "", box + ": stands as a block of its own")
 
 
-func test_chilled_box_over_bare_floor_needs_a_fridge():
+
+func test_a_chemical_box_over_bare_floor_has_nowhere_to_go():
 	_to_build()
-	assert_eq(_refusal_holding("box_patty"), "That box needs a fridge")
-	assert_eq(_refusal_holding("box_cheese"), "That box needs a fridge")
+	assert_eq(_refusal_holding("box_cleaner"), "Nowhere to store it here")
 
 
-func test_frozen_box_over_bare_floor_needs_a_freezer():
-	_to_build()
-	assert_eq(_refusal_holding("box_ice_cream"), "That box needs a freezer")
 
-
-## A station stays usable across a corner (T-84): the last orthogonal side may be filled.
 func test_piece_on_the_last_orthogonal_side_is_fine_when_the_diagonal_stays_open():
 	_to_build()
 	game.ledger.money = 500
 	var at := Vector2i(9, 5)   # open floor by the pavement wall, clear of every seat
-	game.world.add_station("fridge", at)
+	game.world.add_station("sink", at)
 	game.world.add_station("tray_stack", at + Vector2i(0, -1))
 	game.world.add_station("till", at + Vector2i(0, 1))
 	var cups: Station = game.world.add_station("cups", Vector2i(3, 6))
 	assert_true(game.placing.pick_up(Grid.center(cups.cell)), "the cup stack comes up")
-	assert_eq(game.placing.place_refusal(Vector3i(at.x - 1, at.y, 0)), "", "the corners still reach the fridge")
+	assert_eq(game.placing.place_refusal(Vector3i(at.x - 1, at.y, 0)), "", "the corners still reach the sink")

@@ -68,35 +68,36 @@ func test_the_last_sink_is_sold_and_sold_again_at_any_level():
 	assert_true(game.placing.pick_catalog("sink"), "a missing essential is sold at any level")
 
 
-func test_a_box_from_the_shop_goes_into_a_counter():
-	var c := Vector2i(4, 3)
-	_face(Vector2i(5, 3), Vector2i(-1, 0))
+func test_a_box_from_the_shop_is_set_down_as_a_block_of_its_own():
+	var c := Vector2i(2, 5)
+	_face(Vector2i(3, 5), Vector2i(-1, 0))
 	game.session.open_shop()
 	assert_true(game.session.shop_items("", "Ingredients").any(func(bp: Dictionary) -> bool: return bp.id == "box_bun"))
 	assert_true(game.placing.buy({"id": "box_bun", "tier": 1}))
 	assert_eq(game.player.hand.id, "box_bun", "the box is in hand")
 	game.room_edit.build_interact()
-	assert_true(game.kitchen.stock(c).has("box_bun"), "E puts it in")
+	assert_eq(game.stations[c].type, "crate", "E sets it down on the floor as a block")
+	assert_true(game.kitchen.stock(c).has("box_bun"))
 	assert_true(game.player.hand.is_empty())
 
 
 func test_e_lifts_a_box_before_its_counter_and_esc_puts_it_back():
 	var c := Vector2i(4, 3)
-	game.kitchen.store(c, "box_bun")
+	game.kitchen.store(c, "box_cleaner")
 	_face(Vector2i(5, 3), Vector2i(-1, 0))
-	assert_eq(game.card.lift_name(game.player), game.placing.piece_name({"id": "box_bun", "tier": 1}).to_lower())
+	assert_eq(game.card.lift_name(game.player), game.placing.piece_name({"id": "box_cleaner", "tier": 1}).to_lower())
 	game.room_edit.build_interact()
-	assert_eq(game.player.hand.id, "box_bun", "the box comes up first")
+	assert_eq(game.player.hand.id, "box_cleaner", "the box comes up first")
 	assert_true(game.stations.has(c), "the counter stays")
-	assert_false(game.kitchen.stock(c).has("box_bun"))
+	assert_false(game.kitchen.stock(c).has("box_cleaner"))
 	game.placing.cancel_hand(game.player)   # Esc
-	assert_true(game.kitchen.stock(c).has("box_bun"), "back in its counter")
+	assert_true(game.kitchen.stock(c).has("box_cleaner"), "back in its counter")
 	game.room_edit.build_interact()   # E again lifts it; E on the same counter puts it back
-	assert_eq(game.player.hand.id, "box_bun")
+	assert_eq(game.player.hand.id, "box_cleaner")
 	game.room_edit.build_interact()
 	assert_true(game.player.hand.is_empty())
-	assert_true(game.kitchen.stock(c).has("box_bun"))
-	game.kitchen.unstore(c, "box_bun")   # empty now: the counter itself
+	assert_true(game.kitchen.stock(c).has("box_cleaner"))
+	game.kitchen.unstore(c, "box_cleaner")   # empty now: the counter itself
 	game.room_edit.build_interact()
 	assert_eq(game.player.hand.id, "counter")
 	assert_false(game.stations.has(c))
@@ -104,21 +105,25 @@ func test_e_lifts_a_box_before_its_counter_and_esc_puts_it_back():
 
 func test_a_click_lifts_the_box_too():
 	var c := Vector2i(4, 3)
-	game.kitchen.store(c, "box_bun")
+	game.kitchen.store(c, "box_cleaner")
 	game.placing.pick_up(Grid.center(c), game.player)
-	assert_eq(game.player.hand.id, "box_bun")
+	assert_eq(game.player.hand.id, "box_cleaner")
 	assert_true(game.stations.has(c))
 
 
 func test_a_wall_piece_gives_up_its_boxes_then_itself_then_the_counters_boxes_then_the_counter():
 	var c := Vector2i(0, 6)   # the starter cabinet hangs here
+	var old: Station = game.stations.get(c)
+	if old != null and old.type != "counter":
+		game.world._unregister(old)
+		old.free()
 	if not game.stations.has(c):
 		game.world.add_station("counter", c)
 	if not game.highs.has(c):
 		game.world.add_high("shelf", c)
 	var cells: Dictionary = game.kitchen.cells[c]
-	cells.stock.high.assign(["box_bun"])
-	cells.stock.base.assign(["box_cheese"])
+	cells.stock.high.assign(["box_cleaner"])
+	cells.stock.base.assign(["box_finish"])
 	_face(Vector2i(1, 6), Vector2i(-1, 0))
 	var order: Array[String] = []
 	for reach in [true, false]:   # Reach empties the wall piece, plain E the counter
@@ -129,7 +134,7 @@ func test_a_wall_piece_gives_up_its_boxes_then_itself_then_the_counters_boxes_th
 				break
 			order.append(game.player.hand.id)
 			game.player.hand = {}   # set it aside: this test follows the order only
-	assert_eq(order, ["box_bun", "cabinet", "box_cheese", "counter"])
+	assert_eq(order, ["box_cleaner", "cabinet", "box_finish", "counter"])
 
 
 func test_a_counter_lifted_whole_keeps_its_boxes_and_the_strip_takes_one_out():
@@ -137,15 +142,15 @@ func test_a_counter_lifted_whole_keeps_its_boxes_and_the_strip_takes_one_out():
 	_face(Vector2i(5, 3), Vector2i(-1, 0))
 	game.room_edit.build_interact()
 	assert_eq(game.player.hand.id, "counter")
-	game.player.hand.stock = ["box_bun"]
+	game.player.hand.stock = ["box_cleaner"]
 	var last: Dictionary = game.upgrades.strip_choices()[-1]
-	assert_eq(last, {"kind": "box", "id": "box_bun"}, "its boxes are on the strip after its upgrades")
+	assert_eq(last, {"kind": "box", "id": "box_cleaner"}, "its boxes are on the strip after its upgrades")
 	game.player.strip_pick = game.upgrades.strip_choices().size() - 1
 	game.coop.act(0, "buy")
 	assert_eq(game.player.hand.get("stock", []), [], "Space took it out")
-	game.player.hand.stock = ["box_bun"]
+	game.player.hand.stock = ["box_cleaner"]
 	assert_true(game.placing.place(Vector3i(2, 5, 0)))
-	assert_true(game.kitchen.stock(Vector2i(2, 5)).has("box_bun"), "the boxes moved with it")
+	assert_true(game.kitchen.stock(Vector2i(2, 5)).has("box_cleaner"), "the boxes moved with it")
 
 
 func test_r_turns_a_lifted_counter():

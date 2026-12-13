@@ -12,7 +12,7 @@ func _helper() -> Helper:
 
 
 func _station_at(at: Vector2i, shut: Array[Vector2i]) -> void:
-	game.world.add_station("fridge", at)
+	game.world.add_station("sink", at)
 	for d: Vector2i in shut:
 		game.grid.blocked[at + d] = true
 

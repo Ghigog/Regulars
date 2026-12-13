@@ -103,36 +103,61 @@ func _demo_slip(h: Helper, c: Vector2i) -> void:
 
 # ---------------------------------------------------------------- the all-staff run (PRD 10.7)
 
-## A late-game kitchen with every tool, per theme: [cell, top ("" for none), base, boxes].
+## A late-game kitchen with every tool, per theme: [cell, top ("" for none), base ("" for
+## none)]. Its boxes are STAFF_BLOCKS below.
 ## The kitchen is grown back to the dining room's back wall, so (0..3, 0..1) is kitchen
 ## too and its back row opens round the top of the pass. The theme's fixed line (the
-## grilled kind's fridge, a stove, the bread's box) is `Main.test_kitchen`'s; its second
-## stove makes way for the slicer. Drinks (and the diner's freezer) are a bar by the door.
+## grilled kind's block, a stove, the bread's block) is `Main.test_kitchen`'s; its second
+## stove makes way for the slicer. Drinks (and the diner's ice cream) are a bar by the door.
+## Two plain counters in the middle are worktops for plating; the board's blocks stand past the pass.
 const STAFF_ROOM := {
 	"diner": [
-		[Vector2i(0, 1), "board", "long_counter", ["box_lettuce", "box_tomato", "ready_onion"]],
-		[Vector2i(1, 0), "pot", "counter", []],
-		[Vector2i(2, 0), "steamer", "counter", []],
-		[Vector2i(3, 0), "fryer", "double_counter", ["box_potato", "box_corn"]],
-		[Vector2i(0, 4), "slicer", "fridge", ["box_cheese"]],
-		[Vector2i(2, 6), "grater", "fridge", ["box_cheese"]],
-		[Vector2i(3, 6), "bread_knife", "double_counter", ["box_sourdough", "box_orange_juice"]],
-		[Vector2i(4, 4), "juicer", "", []],
-		[Vector2i(4, 5), "blender", "", []],
-		[Vector2i(9, 1), "two_tap_fountain", "counter", []],
-		[Vector2i(9, 2), "", "freezer", ["box_ice_cream"]],
+		[Vector2i(0, 1), "board", "counter"],
+		[Vector2i(1, 0), "pot", "counter"],
+		[Vector2i(2, 0), "steamer", "counter"],
+		[Vector2i(3, 0), "fryer", "counter"],
+		[Vector2i(0, 4), "slicer", "counter"],
+		[Vector2i(2, 6), "grater", "counter"],
+		[Vector2i(3, 6), "bread_knife", "counter"],
+		[Vector2i(4, 4), "juicer", ""],
+		[Vector2i(4, 5), "blender", ""],
+		[Vector2i(9, 1), "two_tap_fountain", "counter"],
+		[Vector2i(2, 3), "", "counter"],
+		[Vector2i(2, 4), "", "counter"],
 	],
 	"seaside": [
-		[Vector2i(0, 1), "board", "double_counter", ["box_courgette", "ready_pepper"]],
-		[Vector2i(1, 0), "pot", "double_counter", ["box_new_potato", "box_beans"]],
-		[Vector2i(2, 0), "steamer", "fridge", ["box_mussels"]],
-		[Vector2i(3, 0), "fryer", "fridge", ["box_calamari"]],
-		[Vector2i(0, 4), "slicer", "counter", ["box_lemon"]],
-		[Vector2i(2, 6), "grater", "double_counter", ["box_breadcrumbs"]],
-		[Vector2i(3, 6), "bread_knife", "double_counter", ["box_crusty_loaf"]],
-		[Vector2i(4, 4), "juicer", "", []],
-		[Vector2i(4, 5), "blender", "", []],
-		[Vector2i(9, 1), "wine_rack", "double_counter", ["box_fruit_smoothie"]],
+		[Vector2i(0, 1), "board", "counter"],
+		[Vector2i(1, 0), "pot", "counter"],
+		[Vector2i(2, 0), "steamer", "counter"],
+		[Vector2i(3, 0), "fryer", "counter"],
+		[Vector2i(0, 4), "slicer", "counter"],
+		[Vector2i(2, 6), "grater", "counter"],
+		[Vector2i(3, 6), "bread_knife", "counter"],
+		[Vector2i(4, 4), "juicer", ""],
+		[Vector2i(4, 5), "blender", ""],
+		[Vector2i(9, 1), "wine_rack", "counter"],
+		[Vector2i(2, 3), "", "counter"],
+		[Vector2i(2, 4), "", "counter"],
+	],
+}
+## The room's supply blocks, two to a stack: on the test kitchen's grilled and bread kinds
+## at (0, 2) and (0, 6), in the back corner, and past the pass by the board's way out.
+const STAFF_BLOCKS := {
+	"diner": [
+		[Vector2i(0, 2), ["box_cheese"]],
+		[Vector2i(0, 6), ["box_sourdough"]],
+		[Vector2i(5, 2), ["box_lettuce", "box_tomato"]],
+		[Vector2i(5, 3), ["ready_onion", "box_orange_juice"]],
+		[Vector2i(4, 0), ["box_potato", "box_corn"]],
+		[Vector2i(9, 2), ["box_ice_cream"]],
+	],
+	"seaside": [
+		[Vector2i(0, 2), ["box_lemon"]],
+		[Vector2i(0, 6), ["box_crusty_loaf"]],
+		[Vector2i(5, 2), ["box_courgette", "ready_pepper"]],
+		[Vector2i(5, 3), ["box_new_potato", "box_beans"]],
+		[Vector2i(4, 0), ["box_mussels", "box_calamari"]],
+		[Vector2i(9, 2), ["box_breadcrumbs", "box_fruit_smoothie"]],
 	],
 }
 
@@ -225,19 +250,20 @@ func staff_only() -> void:
 		stove.queue_free()
 	for row: Array in STAFF_ROOM[theme]:
 		var c: Vector2i = row[0]
-		if not crew.game.stations.has(c):
-			crew.game.world.add_station("counter", c, 1, 0, row[2])
+		if not crew.game.stations.has(c) and row[2] != "":
+			crew.game.world.add_station(row[2], c)
 		if row[1] != "":
 			crew.game.world.add_station(row[1], c)
-		for b: String in row[3]:
-			crew.game.placing._store_box(c, b)
+	for row: Array in STAFF_BLOCKS[theme]:
+		for b: String in row[1]:
+			crew.game.world.set_down_box(row[0], b)
 	for spot: Array in [["hood", Vector2i(0, 3)], ["extractor", Vector2i(1, 0)], ["hood", Vector2i(2, 0)],
 			["hood", Vector2i(3, 0)], ["cabinet", Vector2i(0, 5)]]:
 		if crew.game.kitchen.can_hang(spot[1], spot[0]):
 			crew.game.world.add_high(spot[0], spot[1])
 	# Chemicals apart from food: the cleaner over the bin, primer and finish by the door.
 	crew.game.placing._store_box(Vector2i(0, 5), "box_cleaner")
-	crew.game.world.add_station("counter", Vector2i(9, 6), 1, 0, "double_counter")
+	crew.game.world.add_station("counter", Vector2i(9, 6))
 	crew.game.placing._store_box(Vector2i(9, 6), "box_primer")
 	crew.game.placing._store_box(Vector2i(9, 6), "box_finish")
 	for k: String in STAFF_TREAT:

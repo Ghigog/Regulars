@@ -56,91 +56,33 @@ func test_the_critic_orders_even_when_nothing_suits_them():
 
 
 
-func test_a_storage_card_shows_boxes_first_and_dims_what_needs_a_fridge():
+func test_a_counters_card_lists_chemicals_and_a_blocks_card_lists_food():
 	_to_build()
 	var c := _plain_counter()
 	assert_ne(c, game.NO_CELL, "the start has a bare counter")
 	assert_true(game.card.open_storage(c))
 	assert_true(game.card.storing())
-	assert_eq(game.hud._category, "Ingredients", "ingredients come first")
-	assert_eq(game.hud.shop_tabs(), ["Ingredients", "Upgrades"])
+	assert_eq(game.hud._category, "Ingredients", "its contents come first")
+	assert_eq(game.hud.shop_tabs(), ["Ingredients"], "a counter has no upgrades")
 	var acts: int = game.card.card_actions().size()
-	assert_gt(acts, 0, "the card's Upgrades, Move, Turn and Sell come before the boxes")
+	assert_gt(acts, 0, "the card's Move, Turn and Sell come before the boxes")
 	var items: Array[Dictionary] = game.session.shop_items("", "Ingredients").slice(acts)
-	var patty := items.filter(func(bp: Dictionary) -> bool: return bp.id == "box_patty")
-	assert_eq(patty.size(), 1, "a fridge-only kind is still listed, so the player learns of fridges")
-	assert_eq(game.hud.shop_ui._storage_info(patty[0]).price, "Fridge $%d" % Upgrades.step_price("fridge"),
-		"a fridge-only kind offers to make the counter a fridge in one press")
-	assert_string_contains(game.hud.shop_ui._storage_info(patty[0]).blurb, "Needs a fridge")
-	assert_true(game.kitchen.store_refusal(c, items[0].id) == "", "what fits comes first")
-	assert_true(game.placing.buy({"id": "box_bun", "tier": 1}))
-	assert_true(game.kitchen.stock(c).has("box_bun"), "put straight in, the card still open")
+	assert_true(items.all(func(bp: Dictionary) -> bool: return Treatments.is_box(bp.id)), "only chemicals go in a counter")
+	game.session.close_shop()
+	var b := Vector2i(3, 5)
+	game.menu_stock.stock_box("bun", b)
+	assert_true(game.card.open_storage(b))
+	acts = game.card.card_actions().size()
+	items = game.session.shop_items("", "Ingredients").slice(acts)
+	assert_true(items[0].get("stored", false), "what is stored is listed first")
+	assert_true(items.slice(1).all(func(bp: Dictionary) -> bool: return Kitchen.is_food(bp.id)), "then the food that may stack on it")
+	assert_true(game.placing.buy({"id": "box_lettuce", "tier": 1}))
+	assert_eq(game.kitchen.stock(b), ["box_bun", "box_lettuce"], "stacked straight on, the card still open")
 	assert_true(game.card.storing())
-	acts = game.card.card_actions().size()   # a stored food box adds its tree to the actions
-	assert_true(game.session.shop_items("", "Ingredients")[acts].get("stored", false), "what is stored is listed first")
+	assert_true(game.placing.buy({"id": "box_lettuce", "tier": 1, "stored": true}))
 	assert_true(game.placing.buy({"id": "box_bun", "tier": 1, "stored": true}))
-	assert_false(game.kitchen.stock(c).has("box_bun"), "and taken out again")
-	game.session.close_shop()
-	assert_false(game.card.storing())
-
-
-
-func test_the_upgrades_tab_upgrades_a_counter_where_it_stands():
-	_to_build()
-	game.ledger.money = 200
-	var c := _plain_counter()
-	game.card.open_storage(c)
-	game.card.storage_upgrades()
-	assert_true(game.upgrading)
-	assert_true(game.upgrades.buy_upgrade("fridge"))
-	assert_eq(game.stations[c].base, "fridge", "the counter is a fridge, still standing there")
-	assert_eq(game.kitchen.get_piece(c, "base"), "fridge")
-	assert_eq(game.ledger.money, 200 - Upgrades.step_price("fridge"))
-	game.card.storage_ingredients()
-	assert_false(game.upgrading)
-	assert_true(game.card.storing(), "back on the card's ingredients")
-	assert_true(game.placing.buy({"id": "box_patty", "tier": 1}), "a fridge takes patties")
-	game.session.close_shop()
-	assert_true(game.player.hand.is_empty(), "nothing was lifted")
-	assert_eq(game.stations[c].cell, c)
-
-
-
-func test_e_lifts_a_counter_and_its_strip_makes_it_a_fridge():
-	_to_build()
-	game.ledger.money = 200
-	var c := _pass_counter_faced()
-	assert_ne(c, game.NO_CELL, "the start has a bare length of pass")
-	assert_eq(game.room_edit.build_action(), "Pick up")
-	game.coop.act(0, "use")
-	var st: Station = game.player.hand.get("node")
-	assert_not_null(st, "E lifts the counter, no card")
-	var keys: Array = game.upgrades.strip_choices().map(func(ch: Dictionary) -> String: return str(ch.get("key", "")))
-	assert_has(keys, "fridge", "the strip along the bottom offers its upgrades")
-	while str(game.upgrades.strip_chosen().get("key", "")) != "fridge":
-		game.coop.act(0, "next")   # X
-	assert_true(game.upgrades.strip_open(0))
-	game.coop.act(0, "buy")   # Space
-	assert_eq(game.ledger.money, 200 - Upgrades.step_price("fridge"))
-	assert_eq(st.base, "fridge", "still in hand, a fridge now")
-	game.coop.act(0, "turn")
-	game.coop.act(0, "use")   # E: put down where it was
-	assert_true(game.player.hand.is_empty())
-	assert_eq(game.stations[c], st)
-	assert_not_null(st._vis.get_node_or_null("door"), "drawn a fridge")
-
-
-
-func test_a_fridge_on_the_pass_shows_its_door_in_front_of_the_pass():
-	var plain := Node3D.new()
-	var on_pass := Node3D.new()
-	BuildStations.station(plain, "counter", 1, "fridge")
-	BuildStations.station(on_pass, "counter", 1, "fridge", true)
-	var front := func(n: Node3D) -> float: return (n.get_node("door") as Node3D).position.z
-	assert_gt(front.call(on_pass), 0.54, "past the pass's front, so it is not hidden inside it")
-	assert_lt(front.call(plain), 0.5, "a plain counter's door is where it was")
-	plain.free()
-	on_pass.free()
+	assert_false(game.stations.has(b), "the last box out takes the block with it")
+	assert_false(game.card.storing(), "and its card shuts")
 
 
 
@@ -148,37 +90,33 @@ func test_the_shop_sells_roots_only():
 	_to_build()
 	var items: Array[Dictionary] = game.session.shop_items("", "Furniture") + game.session.shop_items("", "Tools")
 	var ids: Array = items.map(func(bp: Dictionary) -> String: return str(bp.get("base", bp.id)))
-	assert_does_not_have(ids, "fridge", "a fridge is a counter upgraded, lifted")
-	assert_does_not_have(ids, "stove")
+	assert_does_not_have(ids, "fridge", "fridges are gone")
+	assert_does_not_have(ids, "range", "a range is the hob upgraded")
+	assert_has(ids, "stove", "the hob is sold on its own")
 	assert_has(ids, "counter")
 	assert_eq(items.filter(func(bp: Dictionary) -> bool: return bp.has("tree")).size(), 0, "no tree steps")
 
 
 
-func test_a_counter_on_its_card_grows_a_stove_where_it_stands():
+func test_a_counter_has_no_upgrades_on_its_card():
 	_to_build()
-	game.ledger.money = 200
+	game.ledger.money = 999
 	var c := _plain_counter()
 	game.card.open_storage(c)
-	game.card.storage_upgrades()
-	assert_true(game.upgrades.buy_upgrade("stove"))
-	assert_false(game.shopping, "the card shuts")
-	assert_eq(game.stations[c].type, "stove", "a stove stands on the counter")
-	assert_eq(game.stations[c].base, "counter", "the counter is still under it")
-	assert_eq(game.kitchen.get_piece(c, "top"), "stove")
-	assert_eq(game.ledger.money, 200 - Kitchen.price_of("stove"), "the tool's whole price")
-	assert_true(game.player.hand.is_empty())
+	assert_eq(game.card.storage_tree(), "", "nothing grows from a counter")
+	assert_false(game.upgrades.buy_upgrade("stove"))
+	assert_eq(game.stations[c].type, "counter")
+	assert_eq(game.ledger.money, 999)
+	game.session.close_shop()
 
 
 
-func test_a_stove_opens_like_a_counter_and_upgrades_where_it_stands():
+func test_a_stove_set_on_a_counter_opens_its_tree_and_upgrades_where_it_stands():
 	_to_build()
 	game.ledger.money = 300
 	var c := _plain_counter()
-	game.card.open_storage(c)
-	game.card.storage_upgrades()
-	assert_true(game.upgrades.buy_upgrade("stove"))
-	game.kitchen.store(c, "box_bun")
+	game.world.add_station("stove", c)
+	game.kitchen.store(c, "box_cleaner")
 	assert_true(game.card.open_storage(c), "a stove keeps its counter's storage card")
 	assert_eq(game.card.storage_tree(), "stove", "with the stove's tree on it")
 	game.card.storage_upgrades()
@@ -186,28 +124,11 @@ func test_a_stove_opens_like_a_counter_and_upgrades_where_it_stands():
 	var st: Station = game.stations[c]
 	assert_eq(st.type, "fryer", "made a fryer where it stands")
 	assert_eq(st.base, "counter")
-	assert_true(game.kitchen.stock(c).has("box_bun"), "its boxes stay")
-	assert_eq(game.ledger.money, 300 - Kitchen.price_of("fryer"))
+	assert_true(game.kitchen.stock(c).has("box_cleaner"), "what is kept below stays")
+	assert_eq(game.ledger.money, 300 - Upgrades.step_price("fryer"))
 	game.session.close_shop()
 	assert_true(game.player.hand.is_empty())
 	assert_eq(game.stations[c], st)
-
-
-
-func test_a_lifted_counter_grows_a_stove_in_hand_and_is_put_down_as_one():
-	_to_build()
-	game.ledger.money = 400
-	var c := Vector2i(3, 4)
-	game.world.add_station("counter", c)
-	assert_true(game.placing.pick_up(Grid.center(c), game.player, true))
-	assert_true(game.upgrades.buy_upgrade("stove"))
-	assert_eq(game.player.hand.id, "stove", "a stove in hand, on its counter")
-	assert_eq(game.ledger.money, 400 - Upgrades.step_price("stove"))
-	assert_true(game.placing.place(Vector3i(c.x, c.y, 0)))
-	var st: Station = game.stations[c]
-	assert_eq(st.type, "stove")
-	assert_eq(st.base, "counter")
-	assert_eq(game.kitchen.get_piece(c, "top"), "stove")
 
 
 
@@ -234,31 +155,23 @@ func _crate_tops(st: Station) -> float:
 	return top
 
 
-func test_stock_sits_inside_a_doorless_counter_and_a_fridge_shows_it_through_glass():
+func test_chemicals_sit_inside_a_doorless_counter():
 	_to_build()
 	var c := _plain_counter()
 	var st: Station = game.stations[c]
 	var doors_before := st._vis.get_child_count()
-	game.placing._store_box(c, "box_bun")
+	game.placing._store_box(c, "box_cleaner")
 	assert_true(st.stocks_inside())
-	assert_not_null(st.get_node_or_null("crates"), "the crate stands inside the counter")
+	assert_not_null(st.get_node_or_null("crates"), "the box stands inside the counter")
 	assert_null(st.get_node_or_null("box_tags"))
 	assert_lt(st.get_node("crates").get_child(0).position.y, 0.5, "below the worktop")
 	assert_lt(_crate_tops(st), 0.9 + st.global_position.y, "nothing pokes above the worktop")
 	assert_ne(st._vis.get_child_count(), doors_before, "the doors are off while it holds stock")
 	st.set_item("raw_patty")
-	assert_gt(st._item_node.position.y, st.get_node("crates").get_child(0).position.y + 0.5, "an item sits above every crate")
-	game.kitchen.unstore(c, "box_bun")
+	assert_gt(st._item_node.position.y, st.get_node("crates").get_child(0).position.y + 0.5, "an item sits above every box")
+	game.kitchen.unstore(c, "box_cleaner")
 	game.world._show_boxes(c)
 	assert_eq(st._vis.get_child_count(), doors_before, "the doors are back once it is empty")
-	game.placing._store_box(c, "box_bun")
-	st.set_base("fridge")
-	game.kitchen.set_cell(c, "fridge")
-	game.world._show_boxes(c)
-	assert_true(st.stocks_inside())
-	assert_not_null(st.get_node_or_null("crates"), "a fridge shows its stock behind glass")
-	assert_null(st.get_node_or_null("box_tags"))
-	assert_not_null(st._vis.get_node_or_null("door"), "with a door that swings open when used")
 
 
 
@@ -293,15 +206,16 @@ func test_a_piece_sold_the_night_it_was_bought_comes_back_at_full_price():
 func test_an_older_piece_sells_for_half_and_tonights_upgrade_comes_back_whole():
 	_to_build()
 	game.ledger.money = 200
-	assert_true(game.placing.pick_catalog("counter"))
+	game.world.add_station("counter", Vector2i(3, 4))
+	assert_true(game.placing.pick_catalog("board"))
 	assert_true(game.placing.place(Vector3i(3, 4, 0)))
 	game.placing.cancel_hand()
-	game.ledger.day += 1   # a night later: last night's counter is second-hand now
+	game.ledger.day += 1   # a night later: last night's board is second-hand now
 	var c := Vector2i(3, 4)
 	game.card.open_storage(c)
 	game.card.storage_upgrades()
-	assert_true(game.upgrades.buy_upgrade("fridge"))
+	assert_true(game.upgrades.buy_upgrade("sharp_knife"))
 	game.session.close_shop()
 	assert_true(game.placing.pick_up(Grid.center(c)))
-	assert_eq(game.placing.sell_value(), Kitchen.price_of("counter") / 2 + Upgrades.step_price("fridge"),
-		"half for the counter, all of tonight's fridge step")
+	assert_eq(game.placing.sell_value(), Kitchen.price_of("board") / 2 + Upgrades.step_price("sharp_knife"),
+		"half for the board, all of tonight's step")

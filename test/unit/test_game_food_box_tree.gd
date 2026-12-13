@@ -9,9 +9,8 @@ func _stocked(box := "box_lettuce") -> void:
 	_to_build()
 	game.ledger.money = 900
 	game.ledger.xp = 100000
-	game.world.add_station("counter", CELL, 1, 0, "fridge")
 	if box != "":
-		assert_true(game.kitchen.store(CELL, box))
+		assert_true(game.world.set_down_box(CELL, box))
 
 
 func _lift() -> void:

@@ -37,6 +37,19 @@ Win by earning five stars from the critic, then choose to stop (Play again) or k
   then of what stands below (a tool on a counter before the counter). High slots are storage like any other; a cabinet hung over bare
   floor is reached from below or beside it. Floor laid behind a wall, or a door or
   archway through it, is refused while a piece hangs on it alone.
+- **Supply blocks (owner's request, Dec 2026; supersedes the fridge, counter-upgrade and
+  dish-storage parts of the two bullets below and of 8.3).** A food box bought in the shop
+  is set down on a free floor cell as a block of its own (`Kitchen` node "crate", drawn by
+  its boxes: `BuildStations.supply_block`); it keeps itself cold or frozen, so there are no
+  fridges or freezers. A second kind stacks on it (two to a stack, one kind each): E takes
+  the lower kind, Reach (RT) looks up and takes the upper, as the tall fridge did. A block
+  under a hung piece holds one box, and nothing hangs over a stack of two. Lifting a block
+  takes its top box; the last box takes the block with it. Counters, shelves and cabinets
+  keep only chemicals and cleaning tools, never food, and the counter has no tree (two
+  slots). The dish rack and cup stack only stand on the floor. The stove is sold in the
+  shop's Kitchen tab and stands on a counter like any tool; its tree (range, fryer, ...)
+  grows from there, and it has one burner. Old saves: fridges and counter upgrades load as
+  plain counters, and food or dishes kept in them are set out on the nearest free cell.
 - **Storage (PRD 8.4) and lifting a piece.** Ingredients live in storage the player
   builds. At night (owner's review of night zero, which replaced review item 4's card),
   E (or a click) **lifts** a piece: the till off its counter first, a tool off its

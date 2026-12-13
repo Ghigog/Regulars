@@ -14,7 +14,7 @@ const STAFF := ["posts", "cvs", "employees", "extra_duties", "_next_post", "_nex
 const CRITIC := ["critic_idx", "next_visit", "known", "last_review", "_boost", "_boost_from", "_boost_to", "reviews"]
 const TOWN := ["people", "taste_seed"]
 ## What a station keeps from night to night, beside its place and look.
-const PIECE := ["tier", "facing", "base_facing", "base", "pass_look", "node", "stacked", "count", "dirty", "dirty_cups", "dirty_age", "tap", "kit_tool", "kit_used"]
+const PIECE := ["tier", "facing", "base_facing", "base", "pass_look", "node", "count", "dirty", "dirty_cups", "dirty_age", "tap", "kit_tool", "kit_used"]
 
 
 static func exists(path := PATH) -> bool:
@@ -101,7 +101,7 @@ static func _v2_duties(duties: Array, pour: String) -> Array:
 
 
 ## What a piece keeps when it is new: a seat made from an old set starts from this.
-const _BLANK := {"tier": 1, "facing": 0, "base_facing": -1, "base": "", "pass_look": false, "node": "", "stacked": false, "count": 0,
+const _BLANK := {"tier": 1, "facing": 0, "base_facing": -1, "base": "", "pass_look": false, "node": "", "count": 0,
 	"dirty": 0, "dirty_cups": 0, "dirty_age": 0.0, "tap": 0, "kit_tool": "", "kit_used": 0, "counter_tool": "", "counter_used": 0, "counter_dish": "", "high": false, "till": false}
 
 
@@ -217,7 +217,6 @@ static func capture(g: Node3D) -> Dictionary:
 		"plan": _take(g.plan, ["floors", "built", "openings", "finishes", "windows"]),
 		"pieces": pieces,
 		"stock": stock,
-		"floor_boxes": g.kitchen.floor_boxes.duplicate(),
 		"screens": screens,
 		"rugs": rugs,
 		"treat_laid": g.treat_laid.duplicate(true),
@@ -343,13 +342,16 @@ static func restore_world(g: Node3D, d: Dictionary) -> void:
 			var host: Station = g.paying._till_host(p.cell)
 			if host != null:
 				BuildStations.register(host, int(p.get("till_facing", 0)))
+	var out_boxes: Array[Array] = []   # [cell, box or rack, clean count]: what an old save kept in a counter or fridge
 	for c: Vector2i in d.stock:
 		var held: Dictionary = (d.stock[c] as Dictionary).duplicate(true)
+		var counts: Dictionary = held.get("dishes", {})
+		held.erase("dishes")   # the clean counts of racks and cup stacks an old save kept in a slot
 		# Before there was one cheese box, grated cheese had its own: it is the cheese box now,
 		# or dropped when the cell already has one (a cell holds one box of a kind).
 		for layer: String in held:
 			if not held[layer] is Array:
-				continue   # the clean counts of stored racks and cup stacks
+				continue
 			var boxes: Array = (held[layer] as Array).duplicate()
 			var at := boxes.find("box_shredded_cheese")
 			if at >= 0:
@@ -357,15 +359,18 @@ static func restore_world(g: Node3D, d: Dictionary) -> void:
 					boxes.remove_at(at)
 				else:
 					boxes[at] = "box_cheese"
-				held[layer] = boxes
+			if not g.kitchen.has_crate(c):   # food and dishes have blocks of their own now
+				for b: String in boxes.duplicate():
+					if Kitchen.is_food(b) or Kitchen.DISH_CAPACITY.has(b):
+						boxes.erase(b)
+						out_boxes.append([c, b, int(counts.get("%s/%s" % [layer, b], Kitchen.DISH_CAPACITY.get(b, 0)))])
+			held[layer] = boxes
 		g.kitchen.give_stock(c, held)
 		g.world._show_boxes(c)
-	for c: Vector2i in g.world.floor_crates.keys():
-		g.kitchen.floor_boxes.erase(c)
-		g.world.show_floor_box(c)
-	for c: Vector2i in d.get("floor_boxes", {}):
-		g.kitchen.floor_boxes[c] = d.floor_boxes[c]
-		g.world.show_floor_box(c)
+	for c: Vector2i in d.get("floor_boxes", {}):   # an old save's box set down on the floor
+		out_boxes.append([c, str(d.floor_boxes[c]), 0])
+	for o: Array in out_boxes:
+		_set_out(g, o[0], o[1], o[2])
 	g.treat_laid = d.treat_laid.duplicate(true)
 	g.treat_off = d.treat_off.duplicate(true)
 	g.flyers_out = bool(d.flyers_out)
@@ -412,9 +417,47 @@ static func _split_sets(pieces: Array) -> Array:
 	return out
 
 
+## Counter upgrades and fridges an old save may hold: each comes back a plain counter.
+const RETIRED_BASES := ["double_counter", "long_counter", "fridge", "tall_fridge", "glass_fridge", "freezer"]
+
+
+## A box of food or a dish rack an old save kept in a counter or fridge (or a box set down
+## on the floor) stands on its own: on the free floor cell nearest where it was, a box as a
+## supply block, a rack or cup stack with its clean count. With no room, it is left out.
+static func _set_out(g: Node3D, from: Vector2i, id: String, clean: int) -> void:
+	var cell := _free_cell_near(g, from)
+	if cell == Game.NO_CELL:
+		return
+	if Kitchen.is_food(id):
+		g.world.set_down_box(cell, id)
+	elif Kitchen.DISH_CAPACITY.has(id):
+		var st: Station = g.world.add_station(id, cell)
+		st.count = clean
+		st.refresh()
+
+
+## The free floor cell nearest `c` (itself first) where a piece may stand, or Game.NO_CELL.
+static func _free_cell_near(g: Node3D, c: Vector2i) -> Vector2i:
+	for r in range(0, 8):
+		for dx in range(-r, r + 1):
+			for dy in range(-r, r + 1):
+				if maxi(absi(dx), absi(dy)) != r:
+					continue
+				var n := c + Vector2i(dx, dy)
+				if g.plan.has_floor(n) and g.lot.has_point(n) and not g.stations.has(n) and not g.highs.has(n) \
+						and not g.grid.blocked.has(n) and not g.grid.reserved.has(n) and n != Game.DOOR and n != Game.BOARD_CELL \
+						and g.grid.block_refusal(n, GamePlacing.NO_SEATS, g.lot, Game.DOOR, g.placing._reach(), g.placing._touch()) == "":
+					return n
+	return Game.NO_CELL
+
+
 ## Puts one saved piece back and returns how many cups it held that have no place there now.
 static func _place(g: Node3D, p: Dictionary) -> int:
 	var st: Station
+	if str(p.base) in RETIRED_BASES:
+		p.base = "counter"   # counter upgrades and fridges are gone: each is a plain counter now
+		if p.type == "counter":
+			p.node = ""
 	if p.type == "hook" or str(p.node) == "hook":
 		p.type = "shelf"   # the wall hook is gone: its tool and wear stay, on a wall shelf at the same cell
 		p.node = "shelf"
@@ -427,7 +470,6 @@ static func _place(g: Node3D, p: Dictionary) -> int:
 	if int(p.get("base_facing", -1)) >= 0:   # an old save: the counter turned as its tool did
 		st.base_facing = int(p.base_facing)
 		st.set_base(st.base, st.pass_look)
-	st.stacked = bool(p.stacked)
 	st.count = int(p.count)
 	st.dirty = int(p.dirty)
 	st.dirty_cups = int(p.get("dirty_cups", 0))

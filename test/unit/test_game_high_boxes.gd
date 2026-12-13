@@ -1,5 +1,5 @@
 extends "res://test/helpers/game_case.gd"
-## Box tags belong to a cell's own storage: a piece lifted from under a wall cupboard
+## Box tags (chemicals) belong to a cell's own storage: a piece lifted from under a wall cupboard
 ## takes none of that cupboard's tags with it.
 
 var A := Vector2i(-99, -99)
@@ -23,7 +23,7 @@ func before_each():
 	game.world.add_high("cabinet", B)
 	game.kitchen.hang(A, "cabinet")
 	game.kitchen.hang(B, "cabinet")
-	game.kitchen.store(A, "box_roll")
+	game.kitchen.store(A, "box_cleaner")
 	game.world.add_station("bin", A)
 	game.world._show_boxes(A)
 	game.world._show_boxes(B)
@@ -46,20 +46,20 @@ func _lift_bin() -> void:
 	assert_true(game.placing.pick_up(Grid.center(A), game.player, false, "base"))
 
 
-func test_the_bin_moved_to_the_next_cupboard_takes_no_bread_basket_tag():
+func test_the_bin_moved_to_the_next_cupboard_takes_no_cleaner_tag():
 	_lift_bin()
 	assert_true(game.placing.place(Vector3i(B.x, B.y, 0)))
-	assert_eq(_tags(A), ["box_roll"], "only the first cupboard shows it")
+	assert_eq(_tags(A), ["box_cleaner"], "only the first cupboard shows it")
 	assert_eq(_tags(B), [])
 	assert_eq(_bin_at(B).boxes, [])
-	assert_true(game.kitchen.stock(A).has("box_roll"))
-	assert_false(game.kitchen.stock(B).has("box_roll"))
+	assert_true(game.kitchen.stock(A).has("box_cleaner"))
+	assert_false(game.kitchen.stock(B).has("box_cleaner"))
 
 
 func test_put_back_shows_exactly_one_tag():
 	_lift_bin()
 	assert_true(game.placing.place(Vector3i(A.x, A.y, 0)))
-	assert_eq(_tags(A), ["box_roll"])
+	assert_eq(_tags(A), ["box_cleaner"])
 
 
 func test_undo_of_the_move_leaves_the_tag_only_over_the_first_cell():
@@ -67,14 +67,14 @@ func test_undo_of_the_move_leaves_the_tag_only_over_the_first_cell():
 	assert_true(game.placing.place(Vector3i(B.x, B.y, 0)))
 	assert_true(game.undo.undo())
 	assert_true(game.stations.has(A))
-	assert_eq(_tags(A), ["box_roll"])
+	assert_eq(_tags(A), ["box_cleaner"])
 	assert_eq(_tags(B), [])
 
 
 func test_the_bin_under_a_cupboard_with_its_own_box_names_that_box():
-	game.kitchen.store(B, "box_bun")
+	game.kitchen.store(B, "box_finish")
 	_lift_bin()
 	assert_true(game.placing.place(Vector3i(B.x, B.y, 0)))
 	assert_eq(_bin_at(B).boxes, game.kitchen.stock(B))
-	assert_false(_bin_at(B).boxes.has("box_roll"))
-	assert_eq(_tags(A), ["box_roll"])
+	assert_false(_bin_at(B).boxes.has("box_cleaner"))
+	assert_eq(_tags(A), ["box_cleaner"])

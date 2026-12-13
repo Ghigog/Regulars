@@ -187,7 +187,7 @@ func _shop_info(bp: Dictionary) -> Dictionary:
 
 
 ## A box on the storage card: one stored here is taken out; one that may go in shows
-## its nightly fee; one that may not is dimmed with why ("Needs a fridge").
+## its nightly fee; one that may not is dimmed with why ("Two to a stack").
 func _storage_info(bp: Dictionary) -> Dictionary:
 	if bp.has("act"):
 		return _card_act_info(bp)
@@ -198,12 +198,8 @@ func _storage_info(bp: Dictionary) -> Dictionary:
 		return {"name": Catalog.label(bp), "blurb": "Stored here. Take it out", "locked": false,
 			"price": "Take out", "can": true}
 	var why: String = hud.game.kitchen.store_refusal(hud.game.storing_cell, bp.id)
-	var fridge: int = hud.game.card.fridge_offer(bp.id)
-	if fridge > 0:   # review, item 11: one press makes this counter the fridge it needs
-		return {"name": Catalog.label(bp), "blurb": "%s: E makes this counter one ($%d), with the box in" % [why, fridge],
-			"locked": false, "price": "Fridge $%d" % fridge, "can": hud.game.ledger.money >= fridge}
 	var plenty := "Unlimited tonight, %s" % fee.trim_suffix(" a night") if fee != "Free" else Catalog.bp_blurb(bp)
-	return {"name": Catalog.label(bp), "blurb": plenty if why == "" else why + (": upgrade the counter (Upgrades)" if why.begins_with("Needs a") else ""),
+	return {"name": Catalog.label(bp), "blurb": plenty if why == "" else why,
 		"locked": why != "", "price": fee if why == "" else why, "can": why == ""}
 
 
@@ -217,7 +213,7 @@ func _card_act_info(bp: Dictionary) -> Dictionary:
 			return {"name": "Upgrades", "blurb": "Its upgrade tree: upgrade the %s where it stands" % what,
 				"price": "Upgrade", "can": true, "locked": false}
 		"box_tree":
-			return {"name": "Upgrade the %s" % Catalog.label(bp).to_lower(), "blurb": "Its tree: %s, kept in its slot" % ("Prepared or Marinated" if Upgrades.is_food_box(bp.box) else "a better treatment"),
+			return {"name": "Upgrade the %s" % Catalog.label(bp).to_lower(), "blurb": "Its tree: %s, kept where it stands" % ("Prepared or Marinated" if Upgrades.is_food_box(bp.box) else "a better treatment"),
 				"price": "Upgrade", "can": true, "locked": false}
 		"move":
 			return {"name": "Move", "blurb": "Pick the %s up to carry it somewhere else (or hold E)" % what,
