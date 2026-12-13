@@ -5,12 +5,17 @@ extends RefCounted
 
 
 ## The one scale every loose item in play is drawn at: food, plates, cups and hand tools on a
-## station, in a chef's hands, on a table, in a sink or in flight. It is chosen so a serving
-## plate (modelled 0.37 wide) is PLATE_WIDTH of a cell, the main plate of a table setting; every
-## other item keeps its modelled size relative to the plate, so nothing rescales on a plate.
-## Stations, furniture, pegs, stacks and racks keep their modelled size.
-const PLATE_WIDTH := 0.46
-const ITEM_SCALE := PLATE_WIDTH / 0.37
+## station, in a chef's hands, on a table, in a sink or in flight. Every item keeps its modelled
+## size relative to the others, so nothing rescales on a plate. A serving plate is modelled
+## PLATE_MODEL wide, a little wider than the food it holds so it reads at a glance, which makes
+## it PLATE_WIDTH of a cell. Stations, furniture, pegs, stacks and racks keep their modelled size.
+const ITEM_SCALE := 0.46 / 0.37
+const PLATE_MODEL := 0.40
+const PLATE_WIDTH := PLATE_MODEL * ITEM_SCALE
+## Drinks in their glasses are drawn this much over their modelled size, so a cup reads beside a plate.
+const DRINK_SIZE := 1.2
+## The band round a plate's rim: a diner teal that stands out on cream worktops and wooden tables.
+const PLATE_BAND := "#2b7f89"
 ## The width a meal's piece is fitted to before its course's width applies (meal(), menu screen).
 const SPAN := 0.75
 ## A held mop is not scaled like a carried item (its pole would shrink it): it is grown by this
@@ -154,6 +159,12 @@ static func _tray_board(n: Node3D, size := Vector2(0.66, 0.46)) -> void:
 static func ingredient(n: Node3D, id: String, state: String, look := "", y := 0.0) -> void:
 	var info: Dictionary = Pantry.ITEMS[id]
 	var col: String = info.colour if state == "raw" else (BURNT if state == "burnt" else info.prepped)
+	if info.get("drink", false) and state != "raw":
+		var glass := Node3D.new()
+		glass.scale = Vector3.ONE * DRINK_SIZE
+		n.add_child(glass)
+		n = glass
+		y /= DRINK_SIZE
 	match str(info.shape):
 		"bun":
 			Build._puck(n, y, 0.14, 0.05, col)
@@ -507,15 +518,20 @@ static func menu_items() -> Array:
 	return menu
 
 
-## An empty plate as served on: white, a low rim. Its top is at 0.015.
+## An empty plate as served on: cream, a raised rim with a teal band (PLATE_MODEL wide), so
+## it reads against a cream worktop or a wooden table. Its well is at 0.015.
 static func _serving_plate(n: Node3D, pos := Vector3.ZERO) -> void:
-	Build.lathe(n, pos, [[0.0, 0.0], [0.11, 0.0], [0.18, 0.025], [0.185, 0.035], [0.165, 0.035], [0.11, 0.015], [0.0, 0.015]], "#f6efe0", 0.0, Build.R_GLOSS)
+	var r := PLATE_MODEL / 2.0
+	Build.lathe(n, pos, [[0.0, 0.0], [0.12, 0.0], [r - 0.01, 0.032], [r, 0.046], [r - 0.02, 0.046], [0.12, 0.015], [0.0, 0.015]], "#f6efe0", 0.0, Build.R_GLOSS)
+	# The band lies just over the rim's top and the outer part of its inner slope, leaving a
+	# cream lip outside it (drawn from the outside in, so its faces point up).
+	Build.lathe(n, pos, [[r - 0.008, 0.049], [r - 0.02, 0.049], [0.15, 0.0335]], PLATE_BAND, 0.0, Build.R_GLOSS)
 
 
-## An empty cup: a pale tumbler, wider at the top.
+## An empty cup: a pale tumbler, wider at the top, with a deep coral band under the rim.
 static func _empty_cup(n: Node3D, pos := Vector3.ZERO) -> void:
-	Build._add(n, Build.lathe_mesh([[0.0, 0.0], [0.05, 0.0], [0.065, 0.17], [0.058, 0.17], [0.045, 0.012], [0.0, 0.012]], 16), pos, Color("#dfeef0"), 0.0, Build.R_GLOSS)
-	Build.cyl(n, pos + Vector3(0, 0.165, 0), 0.066, 0.01, Build.CORAL)
+	Build._add(n, Build.lathe_mesh([[0.0, 0.0], [0.062, 0.0], [0.08, 0.21], [0.072, 0.21], [0.056, 0.012], [0.0, 0.012]], 16), pos, Color("#d6ecef"), 0.0, Build.R_GLOSS)
+	Build.cyl(n, pos + Vector3(0, 0.17, 0), 0.08, 0.035, Build.CORAL)
 
 
 ## Food stacked in the order `ids` lists it, skipping any whose `have` is below 0. One
@@ -606,7 +622,7 @@ static func carried(dishes: Array, on_tray: bool) -> Node3D:
 const MEAL_WIDTH := 1.0
 const MEAL_DEPTH := 0.5
 ## Where each course sits across the strip and how wide it is drawn, in cells.
-const MEAL_SPOTS := {"main": [-0.25, 0.46], "side": [0.12, 0.27], "drink": [0.38, 0.22]}
+const MEAL_SPOTS := {"main": [-0.25, 0.49], "side": [0.13, 0.27], "drink": [0.38, 0.22]}
 static func meal(t: Tray, bitten := false) -> Node3D:
 	var n := Node3D.new()
 	if t == null:
@@ -653,7 +669,7 @@ static func stack_load(n: Node3D, type: String, count: int) -> void:
 				t = Node3D.new()
 				_empty_cup(t)
 				t.rotation.x = PI
-				t.position = Vector3(-0.2 + (i % 3) * 0.2, 0.916 + 0.18 + (i / 3) * 0.0, -0.12 + (i / 3) * 0.24)
+				t.position = Vector3(-0.2 + (i % 3) * 0.2, 0.916 + 0.21 + (i / 3) * 0.0, -0.12 + (i / 3) * 0.24)
 			_:
 				t = item("tray")
 				t.position = Vector3(0, 0.916 + i * 0.04, 0)
@@ -711,8 +727,8 @@ static func item(kind: String, quality := 1.0, look := "", marinated := false) -
 				Build.box(n, c, Vector3(0.035, 0.02, 0.03), "#e0a850").rotation.y = c.x * 20.0
 		"dirty_cup":
 			_empty_cup(n)
-			Build.cyl(n, Vector3(0, 0.012, 0), 0.046, 0.025, "#8a5a3a")   # a last drop in the bottom
-			Build.box(n, Vector3(0.02, 0.2, 0), Vector3(0.014, 0.14, 0.014), Build.PAPER).rotation.z = 0.35
+			Build.cyl(n, Vector3(0, 0.012, 0), 0.057, 0.025, "#8a5a3a")   # a last drop in the bottom
+			Build.box(n, Vector3(0.025, 0.25, 0), Vector3(0.016, 0.16, 0.016), Build.PAPER).rotation.z = 0.35
 		"tool:mop", "tool:sponge_mop", "tool:flat_mop", "tool:wringer_mop", "tool:scrubber", "tool:cleaner_mop", "tool:strong_mop":
 			# Held out at the side, head on the floor, the pole leaning out (PRD 9.4). Held
 			# items are tipped 25 degrees to the front (Player.HELD_TILT); a pole stands back

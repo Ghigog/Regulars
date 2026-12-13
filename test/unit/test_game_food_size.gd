@@ -1,5 +1,5 @@
 extends "res://test/helpers/game_case.gd"
-## Every loose item is drawn at BuildFood.ITEM_SCALE, so a plate is 0.46 of a cell wherever it sits
+## Every loose item is drawn at BuildFood.ITEM_SCALE, so a plate is PLATE_WIDTH (0.5) of a cell wherever it sits
 ## and nothing rescales when it is plated or picked up.
 
 const TOL := 0.08
@@ -29,14 +29,14 @@ func _plated(top: String) -> Dish:
 	return d
 
 
-func test_a_plate_is_46_hundredths_wide_on_a_counter_in_hands_and_on_a_table() -> void:
+func test_a_plate_is_plate_width_on_a_counter_in_hands_and_on_a_table() -> void:
 	var st := _counter()
 	st.set_dish(Dish.make(Dish.PLATE))
 	_step_tweens(0.4)
-	assert_almost_eq(_span(st._item_node), 0.46, 0.01, "counter")
+	assert_almost_eq(_span(st._item_node), BuildFood.PLATE_WIDTH, 0.01, "counter")
 	var held := BuildFood.carried([Dish.make(Dish.PLATE)], false)
 	add_child_autofree(held)
-	assert_almost_eq(_span(held.get_child(0)), 0.46, 0.01 * 2.0 + 0.04, "hands (tipped)")
+	assert_almost_eq(_span(held.get_child(0)), BuildFood.PLATE_WIDTH, 0.01 * 2.0 + 0.04, "hands (tipped)")
 	var t := Tray.new()
 	t.assign(-1, [{"course": "main", "ingredients": ["patty", "bun"]}])
 	t.lines[0].have[0] = 1.0
@@ -46,7 +46,7 @@ func test_a_plate_is_46_hundredths_wide_on_a_counter_in_hands_and_on_a_table() -
 	var plate: Node3D = m.get_child(0)
 	var plate_mesh := plate.get_child(0) as MeshInstance3D
 	var bb := plate_mesh.mesh.get_aabb()
-	assert_almost_eq(bb.size.x * plate_mesh.global_transform.basis.get_scale().x, 0.46, 0.01, "table")
+	assert_almost_eq(bb.size.x * plate_mesh.global_transform.basis.get_scale().x, BuildFood.MEAL_SPOTS.main[1], 0.01, "table")
 
 
 func test_a_loose_patty_matches_the_patty_on_a_plate() -> void:
