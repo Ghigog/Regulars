@@ -393,6 +393,7 @@ func _apply_demo(demo: String) -> void:
 		two.look(Vector2i(0, 1))
 		two.set_held(CleanKit.PREFIX + "sponge", CleanTools.cleanness("sponge", CleanTools.dirty_after("sponge")))
 		game._frame = [Vector3(3.0, 0, 3.0), 6.8, Vector3(3.0, 0, 3.0), 6.8]
+		game.camera.follow = false
 		for a in game.arrivals:
 			a.time = 60.0
 	elif demo.begins_with("coop"):  # PRD 4: coop (service), coop_build (two ghosts at night), coop_ready (the receipt, one ready)
@@ -687,6 +688,7 @@ func _demo_tree(demo: String) -> void:
 		game.player.position = Grid.center(Vector2i(4, 6))   # off the row, so no prompt hides a tool
 		game.player.look(Vector2i(0, 1))
 		game._frame = [Vector3(5.0, 0, 3.2), 6.8, Vector3(5.0, 0, 3.2), 6.8]   # close up, held
+		game.camera.follow = false
 		return
 	if demo == "upgraded":
 		var row := [["counter", "long_counter", Vector2i(1, 5)], ["butcher_block", "counter", Vector2i(2, 5)],
