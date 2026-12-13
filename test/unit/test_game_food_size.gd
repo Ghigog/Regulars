@@ -95,18 +95,17 @@ func test_every_hand_tool_fits_the_chefs_shoulders() -> void:
 		assert_lt(b.size.x, 0.58, kind + " fits across the shoulders")
 
 
-func test_a_held_item_keeps_its_basis_relative_to_the_body_whatever_way_the_chef_faces() -> void:
+func test_a_held_item_turns_with_the_chef_and_stays_level_whatever_way_they_face() -> void:
 	game.player.set_held("tool:sponge")
 	_step_tweens(0.4)
-	var seen := []
 	for dir in [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]:
 		for i in 60:
-			game.player.move(dir, 0.016)
-		game.player.move(Vector2.ZERO, 0.016)
-		var rel: Basis = game.player._body.global_basis.inverse() * game.player._held_node.global_basis
-		seen.append(rel)
-	for i in range(1, 4):
-		assert_true(seen[i].is_equal_approx(seen[0]), "direction %d" % i)
+			game.player.move(dir, 0.016)   # running, so the body leans forward
+		var body: Basis = game.player._body.global_basis.orthonormalized()
+		var held: Basis = game.player._held_node.global_basis.orthonormalized()
+		assert_almost_eq(held.y.dot(Vector3.UP), 1.0, 0.001, "level while running %s" % dir)
+		var facing := Vector3(body.z.x, 0, body.z.z).normalized()
+		assert_almost_eq(Vector3(held.z.x, 0, held.z.z).normalized().dot(facing), 1.0, 0.001, "faces with the chef %s" % dir)
 
 
 func test_the_pop_starts_at_four_tenths_of_full_size() -> void:
