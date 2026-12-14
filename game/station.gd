@@ -148,9 +148,15 @@ func _boils() -> bool:
 	return mode() == "pot" or (type == "stove" and heat == "boil")
 
 
+## Frying here: a fryer always, a hob while it has a fryer's food. Either plays the fry
+## minigame: lift it off the heat in the window, then it drains on the rack before pick-up.
+func _fries() -> bool:
+	return mode() == "fryer" or (type == "stove" and heat == "fry")
+
+
 ## Shows the gauge the current heat job uses (a fryer's rack, a pot's ring), hidden.
 func _heat_widget() -> void:
-	var want: String = "boil" if _boils() else {"fryer": "rack"}.get(mode(), "")
+	var want: String = "boil" if _boils() else ("rack" if _fries() else "")
 	if want == "":
 		if widget != null and widget.kind in ["rack", "boil"]:
 			widget.visible = false
@@ -266,7 +272,7 @@ func _show_item(kind: String) -> void:
 		_item_node.position = Vector3(0, 0.9, 0)
 		add_child(_item_node)
 	elif kind != "":
-		var on_heat := is_heat_tool() and mode() == "stove" and not _boils()
+		var on_heat := is_heat_tool() and mode() == "stove" and not _boils() and not on_rack()
 		_shown_look = _look(cook) if on_heat else BuildFood.look_for(kind, quality)
 		_item_node = BuildFood.item(kind, quality, _shown_look, marinated)
 		match mode():
@@ -342,7 +348,7 @@ func show_dish() -> void:
 
 ## Quality of whatever is here right now; a stove reads it off the timer.
 func current_quality() -> float:
-	if not is_heat_tool():
+	if not is_heat_tool() or on_rack():
 		return quality
 	if _boils():
 		return float(Prep.boil(cook, q("boil")).quality)
@@ -403,9 +409,9 @@ func clear_food() -> void:
 	refresh()
 
 
-## Whether a fryer's piece has been lifted onto the drain rack.
+## Whether a fried piece (a fryer's, or a hob's frying) has been lifted to drain.
 func on_rack() -> bool:
-	return is_heat_tool() and mode() == "fryer" and result != ""
+	return is_heat_tool() and _fries() and result != ""
 
 
 ## Whether a fryer's piece is still draining on the rack.
@@ -515,7 +521,7 @@ func is_cooking() -> bool:
 		return false
 	match mode():
 		"stove":
-			return not _boils() or item.begins_with("raw")
+			return (not _boils() or item.begins_with("raw")) and not on_rack()
 		"fryer":
 			return not on_rack()
 		"pot":
@@ -560,14 +566,14 @@ func _update_cooking_visuals() -> void:
 		if _ring:
 			_ring.material_override = Build.mat(Color("#ff8a3c") if is_cooking() else Color(Build.STEEL_DARK), 1.6 if is_cooking() else 0.0)
 		return
-	if mode() == "fryer" and widget != null and widget.kind == "rack":
+	if _fries() and widget != null and widget.kind == "rack":
 		widget.visible = rest > 0.0
 		widget.show_state({"left": rest / Prep.FRY_REST})
-	_bar.visible = is_cooking() or (mode() == "stove" and not _boils() and item.begins_with("prep"))
+	_bar.visible = is_cooking() or (mode() == "stove" and not _boils() and not on_rack() and item.begins_with("prep"))
 	_needle.rotation.z = -deg_to_rad(_dial_angle(cook))
 	if _ring:
 		_ring.material_override = Build.mat(Color("#ff8a3c") if is_cooking() else Color(Build.STEEL_DARK), 1.6 if is_cooking() else 0.0)
-	var look := _shown_look if item != "" else ""
+	var look := _shown_look if item != "" and not on_rack() else ""
 	_fx.steam.visible = look == "raw" or look == "nearly" or look == "perfect"
 	_fx.spatter.visible = look == "nearly" or look == "perfect"
 	_fx.smoke.visible = look == "dry"

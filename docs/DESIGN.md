@@ -431,7 +431,8 @@ Win by earning five stars from the critic, then choose to stop (Play again) or k
   fry window and slide to burnt 0.6 as long; a specialist (1.6) the reverse; a pot boils
   in `BOIL_TIME / q`. Stand-ins work: a board slices, a slicer chops, and the
   hob (the starting stove, T-117) grills, fries and boils at base in its own pan, never
-  turning into a fryer or pot; its upgrades each keep one job (char grill, fryer, stock
+  turning into a fryer or pot, though each job keeps its own minigame there (fried food is
+  taken off in the window and drains before pick-up, as from a fryer; boiling uses the pot's ring); its upgrades each keep one job (char grill, fryer, stock
   pot) at the specialist's quality and refuse the others. The menu counts them as tools. The auto slicer plays itself: always good, no burst.
   `REGULARS_DEMO=tree`, `tree_stove`, `tree_counter`, `tree_fern`, `upgraded`.
 - **New jobs (PRD 8.6).** Five more jobs, each a specialist branch of an existing tree
