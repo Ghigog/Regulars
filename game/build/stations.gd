@@ -259,9 +259,8 @@ static func _ingredient_station(n: Node3D, id: String, ready: bool, as_box := fa
 		inner.scale = Vector3.ONE * 0.8
 		n.add_child(inner)
 		n = inner
-		var body := {"cold": "#eef3f4", "ice": "#4fa3b8", "ready": Build.STEEL, "crate": Build.WOOD}
-		if body.has(kind):
-			Build.box(n, Vector3(0, 0.6, 0), Vector3(0.84, 0.3, 0.8), body[kind])
+		if BOX_BODY.has(kind):
+			Build.box(n, Vector3(0, 0.6, 0), Vector3(0.84, 0.3, 0.8), BOX_BODY[kind])
 		if kind == "cold":   # a frost-blue band: kept cold, by shape as well as colour
 			Build.box(n, Vector3(0, 0.75, 0.41), Vector3(0.6, 0.08, 0.02), "#8fc3cf")
 	if marinated and as_box:
@@ -445,10 +444,16 @@ const PASS_FRONT := 0.09
 
 
 ## A supply block (a box of food set down in a cell of its own): the box at full size,
-## standing on the floor, `level` 1 the box stacked on top of the one below. A chilled
-## kind's box is its own cold box, so it needs no fridge.
+## `level` 1 the box stacked on top of the one below. A chilled kind's box is its own
+## cold box, so it needs no fridge. The lower box stands as tall as a counter: its top,
+## where its food shows, at the worktop's 0.9 on a plinth of its own colour (a sack or
+## basket on a wooden stand of that height), and the upper box sits on it as before.
 const BLOCK_SCALE := 1.2
 const BLOCK_STEP := 0.62   # how high the upper box of a stack stands, unscaled
+const BLOCK_TOP := 0.9     # a counter's worktop
+const BOX_TOP := 0.24      # a box's top over its own bottom, unscaled (its low body)
+## The low body of a box by its kind (a sack or basket has none).
+const BOX_BODY := {"cold": "#eef3f4", "ice": "#4fa3b8", "ready": Build.STEEL, "crate": Build.WOOD}
 
 
 static func supply_block(n: Node3D, box: String, level := 0) -> void:
@@ -457,11 +462,31 @@ static func supply_block(n: Node3D, box: String, level := 0) -> void:
 	var ing := Catalog.ingredient_of(box)
 	var ready: bool = Catalog.ITEMS.get(box, {}).get("ready", false)
 	var kind := "ready" if ready else _store_kind(ing)
-	var lift := 0.0 if kind in ["cold", "ice", "ready", "crate"] else -0.24   # a sack or basket has no low body
-	at.position.y = (lift + level * BLOCK_STEP) * BLOCK_SCALE
+	var lift := 0.0 if BOX_BODY.has(kind) else -BOX_TOP   # a sack or basket has no low body
+	var rise := BLOCK_TOP - BOX_TOP * BLOCK_SCALE   # where the lower box's bottom stands
+	var bottom := rise + level * BLOCK_STEP * BLOCK_SCALE
+	if level == 0:
+		if BOX_BODY.has(kind):
+			_block_plinth(n, rise, BOX_BODY[kind])
+		else:
+			bottom = BLOCK_TOP
+			_block_plinth(n, BLOCK_TOP, Build.WOOD)
+	at.position.y = bottom + lift * BLOCK_SCALE
 	at.scale = Vector3.ONE * BLOCK_SCALE
 	n.add_child(at)
 	station(at, box, 1)
+
+
+## What a supply block's lower box stands on, from the floor to `h`: a darker toe-kick
+## and a body the box's width, so box and plinth read as one counter-high unit.
+static func _block_plinth(n: Node3D, h: float, col: String) -> void:
+	var w := 0.84 * 0.8 * BLOCK_SCALE   # the box's own footprint (see the as_box body)
+	var d := 0.8 * 0.8 * BLOCK_SCALE
+	var p := Node3D.new()
+	p.name = "plinth"
+	n.add_child(p)
+	Build.box(p, Vector3.ZERO, Vector3(w - 0.06, 0.12, d - 0.06), _shade(col, 0.25))
+	Build.box(p, Vector3(0, 0.1, 0), Vector3(w, h - 0.1, d), col)
 
 
 ## The marks a tree step puts on its tool. An efficient step shows as brass studs on
