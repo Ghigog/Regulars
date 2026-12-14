@@ -1,7 +1,7 @@
 class_name GameCard
 extends RefCounted
 ## The storage card (review item 4): E on a piece at night opens its card, with its actions
-## (upgrade, move, turn, sell), its boxes and the fridge offer; hold E to move it.
+## (upgrade, move, turn, sell) and its boxes; hold E to move it.
 
 var game: Game
 
@@ -49,7 +49,7 @@ func reach_action(ch: Player) -> String:
 	ch.set_meta("reach", service)   # in service the cell is picked as if reaching: the shelf's, not the floor piece's
 	var cell := reach_cell(ch)
 	var out := ""
-	if not game.highs.has(cell) and not (service and _tall_with_two_kinds(cell)):
+	if not game.highs.has(cell) and not (service and game.world.is_stack_at(cell)):
 		pass
 	elif service:
 		var st: Station = game.world.station_at(cell, ch)
@@ -61,14 +61,6 @@ func reach_action(ch: Player) -> String:
 	return out
 
 
-## A tall fridge holding two or more food kinds: Reach takes the second.
-func _tall_with_two_kinds(cell: Vector2i) -> bool:
-	if not game.world.is_tall_at(cell):
-		return false
-	var base: Array = game.kitchen.take_stock(cell).get("base", [])
-	return base.filter(func(b: String) -> bool: return not Kitchen.is_cleaning(b)).size() >= 2
-
-
 ## The piece a card would open for on a cell: reaching, what hangs on the wall (or nothing);
 ## else what stands there (a tool on a counter before the counter), never the wall piece.
 func _card_layer_at(c: Vector2i, ch: Player) -> String:
@@ -77,7 +69,7 @@ func _card_layer_at(c: Vector2i, ch: Player) -> String:
 		return "high" if game.highs.has(c) else ""
 	if st == null:
 		return "high" if game.highs.has(c) else ""   # over bare floor there is nothing to choose between
-	return "top" if Kitchen.is_top(st.type) and not Kitchen.grows_from_counter(st.node) else "base"
+	return "top" if Kitchen.is_top(st.type) else "base"
 
 
 ## Whether E in front of a chef opens a card (a station, or a piece on the wall). A rug
@@ -136,8 +128,8 @@ func card_station() -> Station:
 	return game.highs.get(game.storing_cell) if game.card_layer == "high" else game.stations.get(game.storing_cell)
 
 
-## Whether the open card's piece keeps boxes (a counter, shelf, cabinet or fridge, or a
-## stove, which keeps its counter's). A tool on a counter does not: that is the counter's.
+## Whether the open card's piece keeps boxes (a counter, shelf, cabinet or supply block).
+## A tool on a counter does not: that is the counter's.
 func card_keeps_boxes() -> bool:
 	var st := card_station()
 	if st == null or game.card_layer == "top":
@@ -153,8 +145,7 @@ func card_actions() -> Array[Dictionary]:
 	var st := card_station()
 	if st == null:
 		return out
-	var look := {"id": st.type, "tier": st.tier, "node": st.node,
-		"base": st.base if st.type == "counter" else "", "counter": Kitchen.grows_from_counter(st.node)}
+	var look := {"id": st.type, "tier": st.tier, "node": st.node, "base": st.base if st.type == "counter" else ""}
 	if storage_tree() != "":
 		out.append(look.merged({"act": "upgrades"}))
 	if card_keeps_boxes():
@@ -245,7 +236,7 @@ func _card_turn(ch: Player, c: Vector2i, layer: String) -> bool:
 	var st := card_station()
 	if st == null:
 		return false
-	if card_keeps_boxes() or st.type == "counter" or Kitchen.grows_from_counter(st.node):
+	if card_keeps_boxes() or st.type == "counter":
 		st.place_at(st.cell, (st.facing + 1) % 4)
 		game.audio.sfx("pickup")
 		return true
@@ -324,11 +315,8 @@ func _tick_card_hold(ch: Player, held: bool, delta: float) -> void:
 		card_act("move")
 
 
-## Whether the piece E would lift there keeps boxes itself (a double counter being split
-## does not: its boxes stay with the counter left standing).
+## Whether the piece E would lift there keeps boxes itself.
 func _keeps_boxes(st: Station, layer: String) -> bool:
-	if layer == "base" and Kitchen.unstacked(st.base) != "" and st.stacked:
-		return false
 	return layer in ["base", "high"] and Kitchen.slots_of(game.kitchen.get_piece(st.cell, layer)) > 0
 
 
@@ -340,8 +328,8 @@ func _lift_layer(c: Vector2i, ch: Player) -> String:
 		return "high" if game.highs.has(c) else ""
 	if st != null and st.has_node("till"):
 		return "till"   # the till comes off before what it stands on
-	if st != null and Kitchen.is_top(st.type) and not Kitchen.grows_from_counter(st.node):
-		return "top"   # a stove is its counter upgraded: it lifts whole
+	if st != null and Kitchen.is_top(st.type):
+		return "top"
 	return "base" if st != null else ""
 
 
@@ -354,8 +342,6 @@ func lift_name(ch: Player = null) -> String:
 	if game.wall_nodes.has(GamePlacing.snap_edge(p)):
 		return GamePlacing.piece_name({"id": "screen", "tier": 1}).to_lower()
 	var c := Grid.to_cell(p)
-	if game.kitchen.floor_boxes.has(c):
-		return GamePlacing.piece_name({"id": game.kitchen.floor_boxes[c], "tier": 1}).to_lower()
 	var layer := _lift_layer(c, ch)
 	if layer == "till":
 		return "till"
@@ -373,6 +359,8 @@ func _card_name(ch: Player) -> String:
 	var c := Grid.to_cell(game.room_edit._piece_in_front(ch))
 	var layer := _card_layer_at(c, ch)
 	var st: Station = game.highs.get(c) if layer == "high" else game.stations.get(c)
+	if st != null and st.type == "crate" and not st.boxes.is_empty():
+		return GamePlacing.piece_name({"id": st.boxes.back(), "tier": 1}).to_lower()   # a supply block is named for its top box
 	return "" if st == null else GamePlacing.piece_name({"id": st.type, "tier": st.tier}).to_lower()
 
 
@@ -391,51 +379,33 @@ func _storage_rank(bp: Dictionary) -> int:
 	return 1 if game.kitchen.store_refusal(game.storing_cell, bp.id) == "" else 2
 
 
-## What making the open card's counter a fridge would cost, when that is all that keeps
-## box `id` out of it (review, item 11); 0 when it is not on offer.
-func fridge_offer(id: String) -> int:
-	var st := card_station()
-	if st == null or game.card_layer != "base" or st.type != "counter" or st.item != "":
-		return 0
-	var why := game.kitchen.store_refusal(game.storing_cell, id)
-	if why != "Needs a fridge":
-		return 0
-	var key := storage_tree()
-	if key == "" or not Upgrades.can_buy(key, "fridge", 999999, game.ledger.level()):
-		return 0
-	return Upgrades.step_price("fridge")
-
-
-## Takes a box out of the open card's cell, or puts one in. The card stays open. A box
-## that needs a fridge, on a counter that can become one, makes it one first.
+## Takes a box out of the open card's cell, or puts one in. The card stays open, unless
+## the last box of a supply block came out: the block is gone with it.
 func _storage_buy(bp: Dictionary) -> bool:
 	var ok := false
 	var node_price := Upgrades.price(bp.id) if not bp.get("stored", false) and Catalog.is_box_node(bp.id) else 0
 	if game.ledger.money < node_price:   # a node bought outright is paid for whole (EPIC-132)
 		game.audio.sfx("fail")
 		return false
-	if not bp.get("stored", false) and fridge_offer(bp.id) > 0:
-		var ch := game.shopper
-		var st := card_station()
-		ch.hand = {"id": st.type, "tier": st.tier, "price": 0, "facing": st.facing, "moving": true,
-			"node": st, "in_place": true, "layer": "base", "from": Vector3i(st.cell.x, st.cell.y, 0), "from_facing": st.facing}
-		var made := game.upgrades.buy_upgrade("fridge", ch)
-		ch.hand = {}
-		if not made:
-			return false
+	var cell: Vector2i = game.storing_cell
 	if bp.get("stored", false):
-		ok = game.kitchen.unstore(game.storing_cell, bp.id)
+		ok = game.kitchen.unstore(cell, bp.id)
 	else:
-		ok = game.placing._store_box(game.storing_cell, bp.id)
+		ok = game.placing._store_box(cell, bp.id)
 	if not ok:
 		game.audio.sfx("fail")
+		game.hud.day_ui.say(game.kitchen.store_refusal(cell, bp.id))
 		return false
 	game.ledger.spend(node_price)
-	game.world._show_boxes(game.storing_cell)
-	var st := game.world.station_at(game.storing_cell)
-	if st:
-		st.used()   # a fridge or cabinet swings its door open
+	game.world._show_boxes(cell)
 	game.menu_stock.menu_changed()
 	game.audio.sfx("putdown")
+	if game.kitchen.has_crate(cell) and game.kitchen.stock(cell).is_empty():
+		game.world.drop_empty_crate(cell)
+		game.session.close_shop()
+		return true
+	var st := game.world.station_at(cell)
+	if st:
+		st.used()   # a cabinet swings its door open
 	game.hud.shop_ui._refresh_catalog()
 	return true

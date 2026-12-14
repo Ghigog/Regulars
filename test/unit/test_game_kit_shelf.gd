@@ -56,10 +56,9 @@ func test_a_cabinet_keeps_the_sponge_and_the_tool_turns_with_the_piece():
 	assert_almost_eq((cab.get_node("kit_tool") as Node3D).rotation.y, cab.facing * PI / 2, 0.001)
 
 
-func test_a_shelf_over_stored_food_refuses_the_sponge():
-	var counter := _counter()
+func test_a_shelf_over_a_food_block_refuses_the_sponge():
 	var shelf: Station = game.world.add_high("shelf", C)
-	game.kitchen.store(C, "bun")
+	var block: Station = game.menu_stock.stock_box("bun", C)
 	_face_wall_cell()
 	_reach()
 	CleanKit.hold(game.player, "sponge", 0)
@@ -67,15 +66,14 @@ func test_a_shelf_over_stored_food_refuses_the_sponge():
 	game.cooking.use_station(shelf, false, game.player)
 	assert_eq(CleanKit.held_tool(game.player), "sponge", "the sponge stays in hand")
 	assert_eq(shelf.kit_tool, "")
-	assert_not_null(counter)
+	assert_not_null(block)
 
 
 func test_food_is_refused_where_a_shelf_keeps_the_sponge():
-	_counter()
 	var shelf: Station = game.world.add_high("shelf", C)
 	game.clean_kit.keep(shelf, "sponge", 0)
 	assert_true(game.kitchen.holds_cleaning(C))
-	assert_eq(game.kitchen.store_refusal(C, "bun"), "No food with chemicals")
+	assert_eq(game.kitchen.store_refusal(C, "box_bun"), "No food with chemicals")
 
 
 func test_a_mop_is_not_kept_on_a_shelf():

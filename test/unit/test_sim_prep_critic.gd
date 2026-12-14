@@ -147,7 +147,7 @@ func test_a_themed_search_lists_untagged_pieces_and_that_themes_own():
 		for id: String in Catalog.ITEMS:
 			var node := Kitchen.node_of(id)
 			var treat := Treatments.key_of(id)   # PRD 9.5: laying tools and later boxes are not in the catalog's list
-			if not Catalog.ITEMS[id].has("theme") and (node == "" or (Kitchen.is_root(node) and not Kitchen.TOP_LINKS.has(node))) \
+			if not Catalog.ITEMS[id].has("theme") and (node == "" or Kitchen.is_root(node)) \
 					and (treat == "" or (Treatments.ON_SALE and Treatments.is_box(id) and Treatments.is_root(treat))) \
 					and (Catalog.STAFF_ON_SALE or not Catalog.ITEMS[id].get("staff", false)) \
 					and (Catalog.SEAT_PIECES_ON_SALE or not Catalog.ITEMS[id].get("seat", false)) \

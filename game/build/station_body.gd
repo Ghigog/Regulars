@@ -4,10 +4,8 @@ extends RefCounted
 
 
 static func _station_body(n: Node3D, type: String, tier: int, base := "", pass_look := false, node := "", joined := 0, candle := Vector2.ZERO) -> void:
-	# BuildStations._counter/_pass then draw the white fridge body; set every time so a redraw clears it
-	n.set_meta("fridge_base", base == "fridge")
-	if base == "double_counter":
-		BuildStations._double(n, type == "counter", BuildStations.PASS_FRONT if pass_look else 0.0)
+	if type == "crate":
+		return   # a supply block is drawn as its boxes (Station.set_boxes)
 	if Treatments.is_box(type):
 		BuildClean.treatment_box(n, Treatments.key_of(type))
 		return
@@ -149,15 +147,10 @@ static func _station_body(n: Node3D, type: String, tier: int, base := "", pass_l
 			Build.ball(n, Vector3(0.05, 1.18, -0.02), 0.05, Build.STEEL_DARK)
 			Build.box(n, Vector3(-0.15, 1.05, 0.08), Vector3(0.22, 0.04, 0.24), "#c9d0d1", 0.0, Build.R_WOOD)
 		"stove":
-			# Sheet 8: a steel-teal range with a raised back, four burners, a row of
-			# knobs and an oven door with a window and a bar handle.
+			# Sheet 8: a steel-teal hob with a raised back, one burner (it cooks one thing
+			# at a time), a knob and an oven door with a window and a bar handle.
 			BuildStations._counter(n, Build.STEEL, Build.STEEL_DARK, false)
 			Build._add(n, Build.bevel_mesh(Vector3(0.96, 0.2, 0.1), 0.03), Vector3(0, 0.99, -0.44), Color(Build.STEEL), 0.0)
-			for bx: float in [-0.22, 0.22]:
-				for bz: float in [-0.17, 0.22]:
-					if bx < 0.0 and bz < 0.0:
-						continue  # the working burner, below
-					Build.lathe(n, Vector3(bx, 0.9, bz), [[0.0, 0.0], [0.13, 0.0], [0.14, 0.012], [0.0, 0.012]], "#2b2f31", 0.0, Build.R_WOOD)
 			var ring := Build.lathe(n, Vector3(Build.PAN.x, 0.9, Build.PAN.z), [[0.1, 0.0], [0.115, 0.012], [0.15, 0.012], [0.165, 0.0]], Build.STEEL_DARK)
 			ring.name = "ring"
 			# The frying pan lives on the back burner; the patty sits in it.
@@ -168,13 +161,12 @@ static func _station_body(n: Node3D, type: String, tier: int, base := "", pass_l
 			Build._add(n, Build.bevel_mesh(Vector3(0.6, 0.045, 0.045), 0.02), Vector3(0, 0.66, 0.52), Color("#c9d0d1"), 0.0, Build.R_WOOD)
 			for hx: float in [-0.26, 0.26]:
 				Build.box(n, Vector3(hx, 0.64, 0.48), Vector3(0.04, 0.04, 0.05), "#c9d0d1", 0.0, Build.R_WOOD)
-			for i in 4:
-				Build.ball(n, Vector3(-0.3 + i * 0.2, 0.79, 0.475), 0.04, "#2b2f31")
+			Build.ball(n, Vector3(0.0, 0.79, 0.475), 0.05, "#2b2f31")
 		"counter":
-			if pass_look and not Kitchen.is_tall(base):   # a tall fridge stands whole, the pass broken round it
-				BuildStations._pass(n, base in ["", "counter"])   # a bare length shows its front
+			if pass_look:
+				BuildStations._pass(n, true)   # a bare length shows its front
 			else:
-				BuildStations._counter(n, Build.CABINET, Build.WORKTOP, base != "double_counter")
+				BuildStations._counter(n, Build.CABINET, Build.WORKTOP)
 		"pass":
 			BuildStations._pass(n)
 		"cups", "tray_stack":

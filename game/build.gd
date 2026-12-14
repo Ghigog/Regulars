@@ -36,7 +36,7 @@ const BEVEL := 0.05   # soft, but small enough that slabs still read as slabs (s
 const R_MATTE := 0.9   # walls, fabric, skin, plastic
 const R_WOOD := 0.6    # wood and metal
 const R_GLOSS := 0.4   # tile and food
-const PAN := Vector3(-0.22, 0, -0.17)  # the stove's working burner, from the cell centre
+const PAN := Vector3(-0.04, 0, -0.06)  # the stove's one burner, from the cell centre
 
 static var _mats := {}
 static var _meshes := {}

@@ -225,8 +225,6 @@ func move(action: String) -> void:
 ## A refusal shakes the card.
 func buy() -> bool:
 	if state_of(selected) == "next" and game.upgrades.buy_upgrade(selected):
-		if Upgrades.is_link(selected):
-			return true   # a stove stood on the counter: the card has shut
 		set_root(selected)
 		var card: Control = cards[root_key]
 		card.pivot_offset = CARD / 2.0
@@ -494,7 +492,7 @@ class Card extends Control:
 			row.add_child(ic)
 			row.add_child(Pip.new(float(jobs[job]), Kitchen.is_auto(key)))
 		if Kitchen.slots_of(key) > 0:
-			row.add_child(HudWidgets.Icon.new("job_chill" if Kitchen.chills(key) else "job_store", 34))
+			row.add_child(HudWidgets.Icon.new("job_store", 34))
 			var n: Label = screen._text(row, 16, "x%d" % Kitchen.slots_of(key), LINE)
 			n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if Upgrades.is_treatment(key):   # a floor treatment's box (PRD 9.5): what laying it costs

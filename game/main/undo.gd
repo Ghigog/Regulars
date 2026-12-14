@@ -374,12 +374,7 @@ func _undo_upgraded(s: Dictionary) -> String:
 		cell = st.cell
 		s.high = st.high
 		var placing := game.placing
-		if Upgrades.is_link(to):   # a stove grown on a counter: the top comes off, the counter stays
-			var spent := placing.spent_tonight(st)
-			game.world._off_counter(st)
-			st.queue_free()
-			placing.set_spent_tonight(game.stations[cell], spent - price)
-		elif (Station.is_seat(st.type) or Station.is_table(st.type)) and Upgrades.catalog_id(from) != st.type:
+		if (Station.is_seat(st.type) or Station.is_table(st.type)) and Upgrades.catalog_id(from) != st.type:
 			up = game.upgrades._remake_seat(st, from, true, -price)
 		else:
 			if Upgrades.is_tiered(from):

@@ -381,7 +381,7 @@ func trim_prompts(count: int) -> void:
 		hud._prompts[p].sheet.visible = false
 
 
-## Rebuilds the order column from the game's open tickets.
+## Rebuilds the order column: the open tickets, then each table's served order.
 func refresh_tickets() -> void:
 	if hud.ticket_rail == null:
 		return
@@ -418,6 +418,47 @@ func refresh_tickets() -> void:
 				hud._label(box, 14, it.name)
 				box.add_child(HudWidgets.Marks.new(hud.game, int(tk.id), line, it.ingredients.size()))
 				line += 1
+	for st: Station in hud.game.paying.dining_tables():
+		_served_card(st)
+
+
+## Below the open tickets, set aside: what a table has been served, by count, to write
+## its bill from. It stays until the party leaves.
+func _served_card(table: Station) -> void:
+	var served: Array[Guest] = hud.game.paying.served_at(table)
+	if served.is_empty():
+		return
+	var count := {}   # menu item id -> how many
+	var item := {}    # menu item id -> the item
+	for g in served:
+		for it: Dictionary in g.ordered_items():
+			count[int(it.id)] = int(count.get(int(it.id), 0)) + 1
+			item[int(it.id)] = it
+	var card := HudWidgets.Sheet.new("inset", 10, 6)
+	hud.ticket_rail.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 2)
+	card.add_child(col)
+	var head := HBoxContainer.new()
+	col.add_child(head)
+	hud._label(head, 18, "Table %d" % hud.game.paying.table_number(table)).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var tag := hud._label(head, 14, "Served")
+	tag.modulate.a = 0.6
+	var faces := HBoxContainer.new()   # who sat there, to tell the table by
+	faces.add_theme_constant_override("separation", 2)
+	col.add_child(faces)
+	for g in served:
+		faces.add_child(HudWidgets.Face.new(Color(g.info.shirt), str(g.info.name).left(1)))
+	for course in Menu.COURSES:
+		for id: int in item:
+			var it: Dictionary = item[id]
+			if it.get("course", "") != course:
+				continue
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 4)
+			col.add_child(row)
+			row.add_child(HudWidgets.Icon.new(Icons.dish_id(it), 22, false))
+			hud._label(row, 14, "%d x %s" % [count[id], it.name])
 
 
 func say(s: String) -> void:

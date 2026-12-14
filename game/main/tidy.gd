@@ -86,7 +86,7 @@ func play() -> void:
 	var i := 0
 	for m: Dictionary in _moves:
 		var to: Variant = m.to
-		if to is DishSlot or is_instance_valid(to):
+		if is_instance_valid(to):
 			_fly(m, to, i * GAP)
 		i += 1
 	_moves.clear()

@@ -77,7 +77,7 @@ func pour_pick(st: Station, taps: Array[String], cup: Dish = null) -> String:
 
 
 ## Why a menu item is off tonight, worded for the menu screen: a kind with no box says
-## what it needs ("Patty: needs a fridge"), else the menu's own reason. "" if it is on.
+## what it needs ("Patty: needs a box"), else the menu's own reason. "" if it is on.
 func item_off_reason(it: Dictionary) -> String:
 	var why := Menu.off_reason(it, kitchen_stock(), kitchen_tools())
 	if why == "" or it.get("off", false):
@@ -91,22 +91,15 @@ func item_off_reason(it: Dictionary) -> String:
 				return "%s: needs a %s" % [Pantry.name_of(ing), POURED_FROM.get(ing, "soda fountain")]
 			if Pantry.is_derived(ing):
 				return "%s: needs %s" % [Pantry.name_of(ing), Pantry.name_of(Pantry.source_of(ing)).to_lower()]
-			if Kitchen.is_frozen(ing):
-				return "%s: needs a freezer" % Pantry.name_of(ing)
-			if Kitchen.is_chilled(ing) and not game.kitchen.has_fridge():
-				return "%s: needs a fridge" % Pantry.name_of(ing)
 			return "%s: needs a box" % Pantry.name_of(ing)
 	return why
 
 
-## Puts a box of an ingredient in the room for tests and demos: into the counter at
-## `cell` (one is set there, upgraded to a fridge for a chilled kind, if the cell is
-## free), else nowhere. Returns the station holding it, or null.
+## Puts a box of an ingredient in the room for tests and demos: a supply block of its own
+## at `cell`, or stacked on the one there. Returns the block, or null.
 func stock_box(kind: String, cell: Vector2i, ready := false, facing := 0, marinated := false) -> Station:
 	var box := Pantry.box_id(kind, ready, marinated)
-	if not game.stations.has(cell):
-		game.world.add_station("counter", cell, 1, facing, "freezer" if Kitchen.is_frozen(box) else ("fridge" if Kitchen.is_chilled(box) else ""))
-	if not game.placing._store_box(cell, box):
+	if not game.world.set_down_box(cell, box, facing):
 		return null
 	return game.stations[cell]
 
@@ -143,12 +136,13 @@ func tonight_menu() -> Array[Dictionary]:
 ## (a Burger in the diner, a Fish roll by the sea).
 func test_kitchen() -> void:
 	var fm := GameWorld.fixed_main()
-	# Built from pieces (PRD 8.4): the grilled kind's box in an under-counter fridge,
-	# two stoves on counters, the bread's box in a plain counter.
+	# Built from pieces (PRD 8.4): the grilled kind's supply block, two stoves on
+	# counters, the bread's supply block.
 	if not game.stations.has(Vector2i(0, 2)):
 		stock_box(fm.grill, Vector2i(0, 2))
 	for at: Vector2i in [Vector2i(0, 3), Vector2i(0, 4)]:
 		if not game.stations.has(at):
+			game.world.add_station("counter", at, 1, 1)
 			game.world.add_station("stove", at, 1, 1)
 	if not game.stations.has(Vector2i(0, 6)):
 		stock_box(fm.bread, Vector2i(0, 6), false, 1)
@@ -242,6 +236,8 @@ func stations_of(type: String) -> Array[Station]:
 
 ## Something about tonight's menu changed: the board by the door and the notes follow.
 func menu_changed() -> void:
+	if game.menu_board == null:
+		return   # still loading: the board is built after the room
 	game.menu_board.refresh(tonight_menu())
 	if game.phase == Game.Phase.BUILD and not game.shopping:
 		game.hud.hints_ui.show_build()
@@ -257,9 +253,6 @@ func open_block() -> String:
 	for id in Game.ESSENTIALS:
 		if game.placing.missing(id):
 			return "The kitchen needs a %s. Buy one in the shop (%s)." % [GamePlacing.piece_name({"id": id, "tier": 1}).to_lower(), game.controls.glyph("shop")]
-	var cold := game.kitchen.out_of_cold()
-	if not cold.is_empty():
-		return _out_of_cold_line(cold)
 	if game.world.dish_home("cups") == null and tonight_menu().any(func(it: Dictionary) -> bool: return it.course == "drink"):
 		return "Drinks go out in cups: the kitchen needs a cup stack. Buy one in the shop (%s)." % game.controls.glyph("shop")
 	if not Menu.has_main(tonight_menu()):
@@ -269,18 +262,6 @@ func open_block() -> String:
 	if night_cost() > game.ledger.money:
 		return "Tomorrow's stock costs $%d. You have $%d. %s" % [night_cost(), game.ledger.money, money_remedy()]
 	return ""
-
-
-## "Patty is out of the fridge. Put it back in a fridge before opening." for boxes set down out of the cold.
-static func _out_of_cold_line(boxes: Array[String]) -> String:
-	var names: Array[String] = []
-	var frozen := false
-	for b in boxes:
-		names.append(Pantry.name_of(Pantry.kind_of(b)))
-		frozen = frozen or Kitchen.is_frozen(b)
-	var cold := "freezer" if frozen else "fridge"
-	var list := names[0] if names.size() == 1 else ", ".join(names.slice(0, -1)) + " and " + names[-1]
-	return "%s %s out of the %s. Put %s back in a %s before opening." % [list, "is" if names.size() == 1 else "are", cold, "it" if names.size() == 1 else "them", cold]
 
 
 ## The receipt's nudges (review, item 11): each side or drink on tonight's menu that

@@ -5,7 +5,7 @@ extends Control
 ## slip is for whichever table it is handed to. Below, tonight's menu in its three courses
 ## with a count beside each item. Use (E, A, a click) adds one; Backspace, X or a right click takes one off.
 ## "Print" puts the slip in the chef's hand. It never shows what a table ordered: the
-## player remembers, or reads the guest card.
+## served orders kept on the side of the order column are the reference.
 
 const DIRS := {"up": Vector2.UP, "down": Vector2.DOWN, "left": Vector2.LEFT, "right": Vector2.RIGHT}
 

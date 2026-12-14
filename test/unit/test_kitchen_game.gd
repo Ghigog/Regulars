@@ -53,24 +53,17 @@ func test_lifting_a_tool_leaves_its_counter_and_both_sell():
 
 
 
-func test_a_stove_lifts_and_sells_whole_with_its_counter():
+func test_a_stove_lifts_off_its_counter_like_any_tool():
 	_game()
 	var c := Vector2i(0, 3)
 	assert_eq(game.stations[c].type, "stove")
-	game.world.add_high("hood", c)
-	game.player.set_meta("reach", true)
+	assert_eq(game.stations[c].base, "counter", "the starter hob stands on a counter")
 	assert_true(game.placing.pick_up(_at(0, 3)))
-	assert_eq(game.player.hand.id, "hood", "the hood over it, with Reach (PRD 8.5)")
-	assert_true(game.placing.sell_hand())
-	game.player.set_meta("reach", false)
-	assert_true(game.placing.pick_up(_at(0, 3)))
-	assert_eq(game.player.hand.id, "stove", "then the stove, its counter and all")
-	assert_eq((game.player.hand.node as Station).base, "counter")
-	assert_false(game.stations.has(c), "no bare counter left behind")
+	assert_eq(game.player.hand.id, "stove", "the hob comes off first")
+	assert_eq(game.stations[c].type, "counter", "its counter stays")
 	var before: int = game.ledger.money
 	assert_true(game.placing.sell_hand())
-	assert_eq(game.ledger.money, before + (Kitchen.price_of("stove") + Kitchen.price_of("counter")) / 2)
-	assert_false(game.kitchen.cells.has(c))
+	assert_eq(game.ledger.money, before + Kitchen.price_of("stove") / 2)
 
 
 
@@ -91,13 +84,13 @@ func test_a_moved_tool_goes_back_onto_its_counter():
 
 
 
-func test_a_moved_stove_goes_on_the_floor_never_onto_a_counter():
+func test_a_moved_stove_goes_onto_a_counter_never_the_floor():
 	_game()
-	var stove: Station = game.stations[Vector2i(0, 4)]
-	assert_true(game.placing.pick_up(_at(0, 4)))
-	assert_eq(game.player.hand.get("node"), stove)
-	assert_false(game.placing.can_place(Vector3i(4, 3, 0)), "not onto the pass: it is a counter itself")
-	assert_true(game.placing.place(Vector3i(2, 5, 0)), "onto open floor")
+	assert_true(game.placing.pick_up(_at(0, 3)))
+	var stove: Station = game.player.hand.get("node")
+	assert_false(game.placing.can_place(Vector3i(2, 5, 0)), "not onto open floor")
+	game.world.add_station("counter", Vector2i(2, 5))
+	assert_true(game.placing.place(Vector3i(2, 5, 0)), "onto a counter")
 	assert_eq(game.stations[Vector2i(2, 5)], stove)
 	assert_eq(stove.base, "counter")
 	assert_eq(game.kitchen.get_piece(Vector2i(2, 5), "top"), "stove")
@@ -116,7 +109,7 @@ func test_a_counter_on_a_counter_is_refused():
 	assert_false(game.placing.place(spot))
 	assert_eq(game.ledger.money, money, "nothing spent")
 	assert_eq(game.stations[c].base, "counter")
-	assert_eq(game.kitchen.slots(c), 1)
+	assert_eq(game.kitchen.slots(c), 2)
 	game.placing.cancel_hand()
 
 
@@ -128,17 +121,6 @@ func test_a_moved_counter_is_refused_on_a_counter_and_goes_on_the_floor():
 	assert_false(game.placing.can_place(Vector3i(3, 5, 0)))
 	assert_eq(game.placing.place_refusal(Vector3i(3, 5, 0)), GamePlacing.TAKEN)
 	assert_true(game.placing.place(Vector3i(6, 6, 0)), "open floor still works")
-
-
-func test_a_tool_goes_on_a_tree_bought_double_counter():
-	_game()
-	var c := Vector2i(2, 5)
-	game.world.add_station("counter", c, 1, 0, "double_counter")
-	assert_eq(game.kitchen.slots(c), 2)
-	assert_true(game.placing.pick_catalog("board"))
-	assert_true(game.placing.place(Vector3i(2, 5, 0)), "a tool on a double counter")
-	game.placing.cancel_hand()
-	assert_eq(game.stations[c].base, "double_counter")
 
 
 func test_the_starting_pass_is_counters_that_sell_and_take_tools():
@@ -187,7 +169,7 @@ func test_a_tops_surface_holds_one_thing_and_empty_hands_take_it_first():
 func test_a_node_behaves_as_the_catalog_piece_it_grew_from():
 	for pair: Array in [["range", "stove"], ["two_hob_range", "stove"], ["char_grill", "stove"], ["fryer", "fryer"],
 			["twin_fryer", "fryer"], ["sharp_knife", "board"], ["auto_slicer", "slicer"], ["two_tap_fountain", "fountain"],
-			["wine_rack", "wine_barrel"], ["fridge", "counter"], ["long_counter", "counter"]]:
+			["wine_rack", "wine_barrel"]]:
 		assert_eq(Kitchen.family_of(pair[0]), pair[1], pair[0])
 
 
@@ -200,9 +182,9 @@ func test_tree_keys_for_kitchen_pieces_and_tiered_pieces():
 	assert_eq(Upgrades.key_of("chair"), "chair@1")
 	assert_eq(Upgrades.key_of("table"), "", "a table tile has one tier")
 	assert_eq(Upgrades.key_of("bin"), "", "a bin has no tree")
-	for key: String in ["board", "stove", "counter", "fountain", "wine_barrel", "plant@1", "jukebox@2", "chair@1", "hood"]:
+	for key: String in ["board", "stove", "fountain", "wine_barrel", "plant@1", "jukebox@2", "chair@1", "hood"]:
 		assert_true(Upgrades.has_tree(key), key)   # the hood grows into an extractor (PRD 9.5)
-	for key: String in ["", "cabinet"]:
+	for key: String in ["", "cabinet", "counter"]:
 		assert_false(Upgrades.has_tree(key), key + " has nowhere to go")
 	assert_eq(Upgrades.catalog_id("jukebox@3"), "jukebox")
 	assert_eq(Upgrades.children("plant@3"), [] as Array[String], "three tiers in all")
@@ -220,9 +202,6 @@ func test_efficient_steps_run_along_a_row_and_specialists_fork_below():
 	assert_eq([stove.char_grill, stove.pot, stove.steamer, stove.fryer, stove.twin_fryer],
 		[Vector2i(1, 1), Vector2i(1, 2), Vector2i(2, 3), Vector2i(1, 4), Vector2i(2, 4)])
 	assert_eq(Upgrades.extent(stove), Vector2i(3, 5))
-	var counter := Upgrades.layout("counter")
-	assert_eq([counter.double_counter, counter.long_counter, counter.fridge, counter.tall_fridge, counter.glass_fridge],
-		[Vector2i(1, 0), Vector2i(2, 0), Vector2i(1, 1), Vector2i(2, 2), Vector2i(3, 2)], "fridge nodes are in the counter's tree")
 	assert_eq(Upgrades.layout("slicer").keys().size(), 4, "a tree is drawn from the held piece on")
 	assert_eq(Upgrades.layout("plant@1"), {"plant@1": Vector2i(0, 0), "plant@2": Vector2i(1, 0), "plant@3": Vector2i(2, 0)})
 
@@ -231,7 +210,7 @@ func test_efficient_steps_run_along_a_row_and_specialists_fork_below():
 func test_a_step_costs_the_new_price_less_the_old_and_only_from_its_parent():
 	assert_eq(Upgrades.step_price("slicer"), 35)
 	assert_eq(Upgrades.step_price("auto_slicer"), 60)
-	assert_eq(Upgrades.step_price("fridge"), 35)
+	assert_eq(Upgrades.step_price("range"), 30)
 	assert_eq(Upgrades.step_price("plant@2"), Catalog.price_of("plant", 2) - Catalog.price_of("plant"))
 	assert_true(Upgrades.can_buy("board", "slicer", 35, 1))
 	assert_false(Upgrades.can_buy("board", "slicer", 34, 1), "not enough money")
@@ -248,35 +227,19 @@ func test_tools_lose_their_catalog_tiers_and_later_nodes_leave_the_shop():
 		assert_eq(int(Catalog.ITEMS[id].tiers), 1, id)
 	var ids := Catalog.search("", "Kitchen", "diner").map(func(bp: Dictionary) -> String: return bp.id)
 	assert_has(ids, "board")
-	for id: String in ["stove", "fryer", "pot", "slicer"]:
-		assert_does_not_have(ids, id, id + " is a step up the counter's, stove's or board's tree")
+	assert_has(ids, "stove", "the hob is a shop piece of its own")
+	for id: String in ["fryer", "pot", "slicer"]:
+		assert_does_not_have(ids, id, id + " is a step up the stove's or board's tree")
 	var nodes := Catalog.search("", "Kitchen", "diner").filter(func(bp: Dictionary) -> bool: return bp.has("tree"))
 	assert_eq(nodes, [], "steps are bought on the lifted piece, not in the shop")
 
 
 
-func test_a_stove_grows_from_a_bare_counter_for_its_whole_price():
-	assert_true(Upgrades.children("counter").has("stove"), "a branch of the counter's tree")
-	assert_eq(Upgrades.parent("stove"), "counter")
-	assert_eq(Kitchen.parent_of("stove"), "", "still a root piece in the room: it lifts off its counter")
-	assert_eq(Upgrades.step_price("stove"), Kitchen.price_of("stove"), "the counter stays, so the stove is paid in full")
+func test_a_stove_is_a_root_of_its_own_tree_and_a_counter_has_none():
+	assert_eq(Upgrades.parent("stove"), "", "the hob is bought in the shop")
+	assert_true(Upgrades.children("counter").is_empty(), "nothing grows from a counter")
 	assert_eq(Upgrades.step_price("range"), Kitchen.price_of("range") - Kitchen.price_of("stove"))
-	assert_true(Upgrades.can_buy("counter", "stove", 999, 1))
-	assert_false(Upgrades.can_buy("double_counter", "stove", 999, 1))
-	assert_true(Upgrades.layout("counter").has("fryer"), "the counter's tree shows the way to the fryer")
-
-
-
-func test_a_full_fridge_says_it_is_full_not_that_it_needs_a_fridge():
-	var k := Kitchen.new()
-	var c := Vector2i(1, 1)
-	k.set_cell(c, "counter")
-	assert_true(k.store(c, "box_bun"))
-	k.set_cell(c, "fridge")   # upgraded where it stands: the bun stays in its one slot
-	assert_eq(k.store_refusal(c, "box_patty"), "The fridge is full. Take a box out first")
-	k.set_cell(c, "counter")
-	k.unstore(c, "box_bun")
-	assert_eq(k.store_refusal(c, "box_patty"), "Needs a fridge")
+	assert_true(Upgrades.layout("stove").has("fryer"), "the stove's tree shows the way to the fryer")
 
 
 
@@ -353,39 +316,6 @@ func test_buying_a_step_turns_the_held_piece_into_it():
 	assert_true(game.placing.pick_up(_at(2, 5)))
 	game.ledger.day += 1   # a later night: no same-night return
 	assert_eq(game.placing.sell_value(), Kitchen.price_of("slicer") / 2, "sold for its whole price, as before: half")
-
-
-
-func test_an_upgraded_counter_becomes_a_fridge_and_does_not_stack():
-	_game()
-	game.world.add_station("counter", Vector2i(2, 5))
-	game.world.add_station("counter", Vector2i(3, 5))
-	assert_true(game.placing.pick_up(_at(2, 5)))
-	game.session.open_shop()
-	assert_true(game.upgrades.buy_upgrade("fridge"))
-	game.session.close_shop()
-	assert_eq((game.hand.node as Station).base, "fridge")
-	assert_false(game.placing.can_place(Vector3i(3, 5, 0)), "a fridge is not a counter to stack")
-	assert_true(game.placing.place(Vector3i(2, 5, 0)))
-	assert_eq(game.kitchen.get_piece(Vector2i(2, 5), "base"), "fridge")
-	assert_eq(game.kitchen.chilled_slots(Vector2i(2, 5)), 1)
-	game.world.add_station("stove", Vector2i(2, 5))
-	assert_eq(game.stations[Vector2i(2, 5)].type, "stove", "a tool still goes on its top")
-	assert_eq(game.stations[Vector2i(2, 5)].base, "fridge")
-
-
-
-func test_a_tree_bought_double_counter_lifts_off_whole():
-	_game()
-	game.world.add_station("counter", Vector2i(2, 5))
-	assert_true(game.placing.pick_up(_at(2, 5)))
-	game.session.open_shop()
-	assert_true(game.upgrades.buy_upgrade("double_counter"))
-	game.session.close_shop()
-	assert_true(game.placing.place(Vector3i(2, 5, 0)))
-	assert_true(game.placing.pick_up(_at(2, 5)))
-	assert_eq((game.hand.node as Station).base, "double_counter")
-	assert_false(game.stations.has(Vector2i(2, 5)), "nothing is left behind")
 
 
 

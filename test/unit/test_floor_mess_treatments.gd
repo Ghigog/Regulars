@@ -255,24 +255,16 @@ func test_an_extractor_cuts_grease_more_than_a_hood_and_its_smell():
 
 # ---------- 9.5: chemicals never with food ----------
 
-func test_chemicals_and_food_never_share_a_cell_and_chemicals_stay_out_of_fridges():
+func test_chemicals_and_food_never_share_a_cell():
 	var k := Kitchen.new()
-	k.set_cell(Vector2i(0, 0), "counter")
 	k.set_cell(Vector2i(1, 0), "counter")
-	k.set_cell(Vector2i(2, 0), "fridge")
-	assert_true(k.store(Vector2i(0, 0), "box_bun"))
+	assert_true(k.set_down(Vector2i(0, 0), "box_bun"))
 	assert_false(k.can_store(Vector2i(0, 0), "box_cleaner"))
+	assert_eq(k.store_refusal(Vector2i(0, 0), "box_primer"), "No chemicals with food", "never on a supply block")
 	assert_true(k.store(Vector2i(1, 0), "box_cleaner"))
-	assert_false(k.can_store(Vector2i(2, 0), "box_cleaner"), "never in a fridge")
-	assert_eq(k.store_refusal(Vector2i(2, 0), "box_cleaner"), "No chemicals in a fridge")
 	assert_true(k.holds_cleaning(Vector2i(1, 0)))
 	assert_false(k.holds_food(Vector2i(1, 0)))
-	k.unstore(Vector2i(0, 0), "box_bun")
-	k.set_cell(Vector2i(0, 0), "double_counter")
-	assert_true(k.store(Vector2i(0, 0), "box_bun"))
-	assert_eq(k.store_refusal(Vector2i(0, 0), "box_primer"), "No chemicals with food", "not even in the other slot")
-	k.set_cell(Vector2i(1, 0), "double_counter")
-	assert_eq(k.store_refusal(Vector2i(1, 0), "box_bun"), "No food with chemicals")
+	assert_eq(k.store_refusal(Vector2i(1, 0), "box_bun"), "Food stands in its own block. Set it on the floor")
 	assert_true(k.store(Vector2i(1, 0), "box_primer"), "two chemicals share happily")
 	assert_eq(k.store_refusal(Vector2i(1, 0), "box_primer"), "One of each a cell")
 

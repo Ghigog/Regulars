@@ -65,42 +65,10 @@ func buy_upgrade(to: String, ch: Player = null) -> bool:
 ## nothing to undo (a sponge turned into a mop bucket pays itself back); else the piece
 ## that stands after the upgrade ("box" for a treatment's box).
 func _buy(to: String, ch: Player, from: String) -> Variant:
-	var link := Upgrades.is_link(to)   # a stove grown on a counter
-	if link and not (ch.hand.node is Station and (ch.hand.node as Station).item == ""):
-		game.audio.sfx("fail")
-		game.hud.day_ui.say("Clear the counter first, then grow it into a %s." % Upgrades.name_of(to).to_lower())
-		return false
 	if game.phase != Game.Phase.BUILD or from == "" or not Upgrades.can_buy(from, to, game.ledger.money, game.ledger.level()) \
 			or not game.ledger.spend(Upgrades.step_price(to)):
 		game.audio.sfx("fail")
 		return false
-	if link and not ch.hand.get("in_place", false):   # a lifted counter grows in hand
-		var was: Station = ch.hand.node
-		var grown := Station.new()
-		game.add_child(grown)
-		grown.setup(to, was.cell, 1, was.facing, was.base, was.pass_look)
-		grown.visible = false
-		game.placing._bought_tonight(grown, game.placing.spent_tonight(was) + Upgrades.step_price(to))
-		was.queue_free()
-		ch.hand.node = grown
-		ch.hand.id = grown.type
-		ch.hand.tier = 1
-		game.menu_stock.menu_changed()
-		game.audio.sfx("coin")
-		game.hud.hints_ui.show_build()
-		return grown
-	if link:
-		var under: Station = ch.hand.node
-		var cell := under.cell
-		var facing := under.facing
-		game.session.close_shop()   # the counter settles; the card and its tree shut
-		var top := game.world.add_station(to, cell, 1, facing)
-		game.placing._bought_tonight(top, Upgrades.step_price(to))
-		game.audio.burst(Grid.center(cell) + Vector3(0, 1.0, 0), "stars", 0.4)
-		game.hud.day_ui.say("The counter is a %s now. Open it with E to upgrade it further." % Upgrades.name_of(to).to_lower())
-		game.menu_stock.menu_changed()
-		game.audio.sfx("coin")
-		return top
 	if Upgrades.is_box_key(to):   # a box: it is the new treatment's or food box's now (PRD 9.5)
 		if ch.hand.get("in_place", false):   # still in its slot, upgraded from the card
 			var cell := Vector2i(ch.hand.from.x, ch.hand.from.y)
@@ -137,12 +105,6 @@ func _buy(to: String, ch: Player, from: String) -> Variant:
 		return true
 	game.placing._bought_tonight(st, Upgrades.step_price(to))   # an upgrade bought tonight comes back whole too
 	if ch.hand.get("in_place", false):   # the storage card: upgraded where it stands
-		if Kitchen.is_tall(to) and game.kitchen.get_piece(st.cell, "high") != "":
-			game.ledger.refund(Upgrades.step_price(to))
-			st.set_meta("fresh", game.placing.spent_tonight(st) - Upgrades.step_price(to))
-			game.audio.sfx("fail")
-			game.hud.day_ui.say("A tall fridge needs the wall above clear. Take down what hangs there first.")
-			return false
 		if Upgrades.is_tiered(to):   # a table or fern a tier up where it stands
 			st.tier = Upgrades.tier_of(to)
 			st.set_base(st.base)
@@ -159,10 +121,7 @@ func _buy(to: String, ch: Player, from: String) -> Variant:
 			st.queue_free()
 			ch.hand.node = up
 			ch.hand.id = up.type
-		elif st.type == "counter" or (Kitchen.slots_of(to) > 0 and not Kitchen.is_top(st.type)):
-			st.set_base(to)   # a counter or fridge a step up: the same piece, redrawn
-			game.kitchen.set_cell(st.cell, to)
-		else:   # a stove or any other tool up its tree where it stands: made anew in place
+		else:   # a tool on its counter up its tree where it stands: made anew in place
 			var up := _remake_in_place(st, to)
 			ch.hand.node = up
 			ch.hand.id = up.type
@@ -174,13 +133,10 @@ func _buy(to: String, ch: Player, from: String) -> Variant:
 		st.tier = Upgrades.tier_of(to)
 		st.set_base(st.base)   # redraws it at the new tier
 		ch.hand.tier = st.tier
-	elif st.type == "counter":
-		st.set_base(to)
 	else:   # a tool: it may now work as another (a stove into a fryer), so it is made anew
 		var up := Station.new()
 		game.add_child(up)
 		up.setup(to, st.cell, st.tier, st.facing, st.base, st.pass_look)
-		up.stacked = st.stacked
 		up.visible = false
 		game.placing._bought_tonight(up, game.placing.spent_tonight(st))   # what was paid tonight goes with it
 		game.clean_kit.upgrade_home(st, up, Kitchen.tool_of(to))   # a bucket's mop goes with it (PRD 9.5)
@@ -192,7 +148,7 @@ func _buy(to: String, ch: Player, from: String) -> Variant:
 	return ch.hand.node
 
 
-## A stove (its counter upgraded) bought up its tree where it stands, its card open: it
+## A tool on a counter bought up its tree where it stands, its card open: it
 ## may now work as another piece (a fryer), so a new one takes its place, its counter's
 ## boxes, the till and what was paid tonight with it, and the hand holds the new one.
 func _remake_in_place(st: Station, to: String) -> Station:
@@ -201,7 +157,6 @@ func _remake_in_place(st: Station, to: String) -> Station:
 	var up := Station.new()
 	game.add_child(up)
 	up.setup(to, st.cell, st.tier, st.facing, st.base, st.pass_look)
-	up.stacked = st.stacked
 	var till := st.get_node_or_null("till")
 	if till:
 		till.reparent(up, false)
