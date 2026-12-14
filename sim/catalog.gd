@@ -58,7 +58,11 @@ const BASE_ITEMS := {
 	"screen": {"name": "Partition wall", "price": 10, "level": 1, "category": "Build", "tiers": 1,
 		"blurb": "Blocks guests' view"},
 	"counter": {"name": "Counter", "price": 15, "level": 1, "category": "Kitchen", "tiers": 1,
-		"blurb": "Extra worktop"},
+		"blurb": "Extra worktop. Keeps chemicals underneath"},
+	# A supply block: a box of food set down in a cell of its own (Kitchen "crate"). Never
+	# sold: it is what a box from the Pantry tab becomes when put down.
+	"crate": {"name": "Supply block", "price": 0, "level": 1, "category": "Kitchen", "tiers": 1, "tree_only": true,
+		"blurb": "A box of food standing on its own, kept cold if it needs it. Another stacks on top"},
 	# The wall layer (PRD 8.5): a shelf stands low, or hangs high over another piece on a
 	# wall; a cabinet and a hood only hang. Prices match Kitchen.NODES.
 	"shelf": {"name": "Wall shelf", "price": 10, "level": 1, "category": "Kitchen", "tiers": 1,
@@ -128,7 +132,7 @@ const BASE_ITEMS := {
 	"tray_stack": {"name": "Tray stack", "price": 40, "level": 1, "category": "Kitchen", "tiers": 1,
 		"blurb": "Take a tray: it holds two more plates or cups"},
 	"stove": {"name": "Hob", "price": 50, "level": 1, "category": "Kitchen", "tiers": 1, "tool_of": "grill",
-		"blurb": "Grills, fries and boils in its one pan. Upgrade it in hand to focus on one job"},
+		"blurb": "Grills, fries and boils on its one burner. Goes on a counter. Upgrade it to focus on one job"},
 	"fryer": {"name": "Fryer", "price": 70, "level": 1, "category": "Kitchen", "tiers": 1, "tool_of": "fry",
 		"blurb": "Fries cut potatoes and calamari"},
 	"pot": {"name": "Stock pot", "price": 60, "level": 1, "category": "Kitchen", "tiers": 1, "tool_of": "boil",
@@ -138,53 +142,53 @@ const BASE_ITEMS := {
 	"slicer": {"name": "Slicer", "price": 60, "level": 1, "category": "Kitchen", "tiers": 1, "tool_of": "slice",
 		"blurb": "Slices cheese and lemons"},
 	"box_bun": {"name": "Bun box", "price": 0, "level": 1, "category": "Pantry", "tiers": 1, "theme": "diner",
-		"ingredient": "bun", "box": true, "blurb": "Stocks it every night. A counter slot, or a fridge"},
+		"ingredient": "bun", "box": true, "blurb": "Stocks it every night. Takes a block of floor"},
 	"box_patty": {"name": "Patty box", "price": 0, "level": 1, "category": "Pantry", "tiers": 1, "theme": "diner",
-		"ingredient": "patty", "box": true, "blurb": "Stocks it every night. A fridge slot only"},
+		"ingredient": "patty", "box": true, "blurb": "Stocks it every night. Takes a block of floor, kept cold"},
 	"box_lettuce": {"name": "Lettuce box", "price": 0, "level": 1, "category": "Pantry", "tiers": 1, "theme": "diner",
-		"ingredient": "lettuce", "box": true, "blurb": "Stocks it every night. A counter slot, or a fridge"},
+		"ingredient": "lettuce", "box": true, "blurb": "Stocks it every night. Takes a block of floor"},
 	"box_tomato": {"name": "Tomato box", "price": 0, "level": 1, "category": "Pantry", "tiers": 1, "theme": "diner",
-		"ingredient": "tomato", "box": true, "blurb": "Stocks it every night. A counter slot, or a fridge"},
+		"ingredient": "tomato", "box": true, "blurb": "Stocks it every night. Takes a block of floor"},
 	"box_onion": {"name": "Onion sack", "price": 0, "level": 1, "category": "Pantry", "tiers": 1, "theme": "diner",
-		"ingredient": "onion", "box": true, "blurb": "Stocks it every night. A counter slot, or a fridge"},
+		"ingredient": "onion", "box": true, "blurb": "Stocks it every night. Takes a block of floor"},
 	"box_cheese": {"name": "Cheese box", "price": 0, "level": 1, "category": "Pantry", "tiers": 1, "theme": "diner",
-		"ingredient": "cheese", "box": true, "blurb": "Stocks it every night. A fridge slot only"},
+		"ingredient": "cheese", "box": true, "blurb": "Stocks it every night. Takes a block of floor, kept cold"},
 	"box_potato": {"name": "Potato sack", "price": 0, "level": 1, "category": "Pantry", "tiers": 1, "theme": "diner",
-		"ingredient": "potato", "box": true, "blurb": "Stocks it every night. A counter slot, or a fridge"},
+		"ingredient": "potato", "box": true, "blurb": "Stocks it every night. Takes a block of floor"},
 	"box_corn": {"name": "Corn box", "price": 0, "level": 1, "category": "Pantry", "tiers": 1, "theme": "diner",
-		"ingredient": "corn", "box": true, "blurb": "Stocks it every night. A counter slot, or a fridge"},
+		"ingredient": "corn", "box": true, "blurb": "Stocks it every night. Takes a block of floor"},
 	"box_roll": {"name": "Bread basket", "price": 0, "level": 1, "category": "Pantry", "tiers": 1, "theme": "seaside",
-		"ingredient": "roll", "box": true, "blurb": "Stocks it every night. A counter slot, or a fridge"},
+		"ingredient": "roll", "box": true, "blurb": "Stocks it every night. Takes a block of floor"},
 	"box_fish": {"name": "Fish box", "price": 0, "level": 1, "category": "Pantry", "tiers": 1, "theme": "seaside",
-		"ingredient": "fish", "box": true, "blurb": "Stocks it every night. A fridge slot only"},
+		"ingredient": "fish", "box": true, "blurb": "Stocks it every night. Takes a block of floor, kept cold"},
 	"box_calamari": {"name": "Calamari box", "price": 0, "level": 1, "category": "Pantry", "tiers": 1, "theme": "seaside",
-		"ingredient": "calamari", "box": true, "blurb": "Stocks it every night. A fridge slot only"},
+		"ingredient": "calamari", "box": true, "blurb": "Stocks it every night. Takes a block of floor, kept cold"},
 	"box_lemon": {"name": "Lemon box", "price": 0, "level": 1, "category": "Pantry", "tiers": 1, "theme": "seaside",
-		"ingredient": "lemon", "box": true, "blurb": "Stocks it every night. A counter slot, or a fridge"},
+		"ingredient": "lemon", "box": true, "blurb": "Stocks it every night. Takes a block of floor"},
 	"box_courgette": {"name": "Courgette box", "price": 0, "level": 1, "category": "Pantry", "tiers": 1, "theme": "seaside",
-		"ingredient": "courgette", "box": true, "blurb": "Stocks it every night. A counter slot, or a fridge"},
+		"ingredient": "courgette", "box": true, "blurb": "Stocks it every night. Takes a block of floor"},
 	"box_pepper": {"name": "Pepper box", "price": 0, "level": 1, "category": "Pantry", "tiers": 1, "theme": "seaside",
-		"ingredient": "pepper", "box": true, "blurb": "Stocks it every night. A counter slot, or a fridge"},
+		"ingredient": "pepper", "box": true, "blurb": "Stocks it every night. Takes a block of floor"},
 	"box_new_potato": {"name": "New potato sack", "price": 0, "level": 1, "category": "Pantry", "tiers": 1, "theme": "seaside",
-		"ingredient": "new_potato", "box": true, "blurb": "Stocks it every night. A counter slot, or a fridge"},
+		"ingredient": "new_potato", "box": true, "blurb": "Stocks it every night. Takes a block of floor"},
 	"box_beans": {"name": "Bean box", "price": 0, "level": 1, "category": "Pantry", "tiers": 1, "theme": "seaside",
-		"ingredient": "beans", "box": true, "blurb": "Stocks it every night. A counter slot, or a fridge"},
+		"ingredient": "beans", "box": true, "blurb": "Stocks it every night. Takes a block of floor"},
 	# PRD 8.6: boxes of the new kinds. Derived kinds (grated cheese, lemonade, milkshake, steamed corn) and
 	# dispenser drinks have none.
 	"box_sourdough": {"name": "Sourdough loaves", "price": 0, "level": 1, "category": "Pantry", "tiers": 1, "theme": "diner",
-		"ingredient": "sourdough", "box": true, "blurb": "Stocks it every night. A counter slot, or a fridge. Saw it"},
+		"ingredient": "sourdough", "box": true, "blurb": "Stocks it every night. Takes a block of floor. Saw it"},
 	"box_orange_juice": {"name": "Orange crate", "price": 0, "level": 1, "category": "Pantry", "tiers": 1, "theme": "diner",
-		"ingredient": "orange_juice", "box": true, "blurb": "Stocks it every night. A counter slot, or a fridge. Juice it"},
+		"ingredient": "orange_juice", "box": true, "blurb": "Stocks it every night. Takes a block of floor. Juice it"},
 	"box_ice_cream": {"name": "Ice cream tub", "price": 0, "level": 1, "category": "Pantry", "tiers": 1, "theme": "diner",
-		"ingredient": "ice_cream", "box": true, "blurb": "Stocks it every night. A freezer slot only. Blend it for milkshakes"},
+		"ingredient": "ice_cream", "box": true, "blurb": "Stocks it every night. Takes a block of floor, kept frozen. Blend it for milkshakes"},
 	"box_breadcrumbs": {"name": "Stale bread bag", "price": 0, "level": 1, "category": "Pantry", "tiers": 1, "theme": "seaside",
-		"ingredient": "breadcrumbs", "box": true, "blurb": "Stocks it every night. A counter slot, or a fridge. Grate it to coat fish"},
+		"ingredient": "breadcrumbs", "box": true, "blurb": "Stocks it every night. Takes a block of floor. Grate it to coat fish"},
 	"box_crusty_loaf": {"name": "Loaf basket", "price": 0, "level": 1, "category": "Pantry", "tiers": 1, "theme": "seaside",
-		"ingredient": "crusty_loaf", "box": true, "blurb": "Stocks it every night. A counter slot, or a fridge. Saw it"},
+		"ingredient": "crusty_loaf", "box": true, "blurb": "Stocks it every night. Takes a block of floor. Saw it"},
 	"box_mussels": {"name": "Mussel net", "price": 0, "level": 1, "category": "Pantry", "tiers": 1, "theme": "seaside",
-		"ingredient": "mussels", "box": true, "blurb": "Stocks it every night. A fridge slot only. Steam them"},
+		"ingredient": "mussels", "box": true, "blurb": "Stocks it every night. Takes a block of floor, kept cold. Steam them"},
 	"box_fruit_smoothie": {"name": "Berry box", "price": 0, "level": 1, "category": "Pantry", "tiers": 1, "theme": "seaside",
-		"ingredient": "fruit_smoothie", "box": true, "blurb": "Stocks it every night. A counter slot, or a fridge. Blend it"},
+		"ingredient": "fruit_smoothie", "box": true, "blurb": "Stocks it every night. Takes a block of floor. Blend it"},
 	# PRD 8.6: the new jobs' tools. Reached only through their trees, so never in the shop.
 	"grater": {"name": "Grater", "price": 70, "level": 1, "category": "Kitchen", "tiers": 1, "tool_of": "grate",
 		"blurb": "Grates cheese and breadcrumbs"},
@@ -293,28 +297,16 @@ static func sells_node(key: String) -> bool:
 
 
 ## The blueprint the shop sells for a tree node, upgrades and all, priced as the whole
-## way there: a tiered piece at its tier; a counter at its node ("base", a fridge); a
-## tool or wall piece built as its node ("up"). A tool whose tree grows from a counter
-## (a stove's line, Kitchen.TOP_LINKS) comes on its own counter ("counter"), priced with it.
+## way there: a tiered piece at its tier; a tool or wall piece built as its node ("up").
 static func tree_blueprint(key: String) -> Dictionary:
 	if is_box_node(key):
 		return {"id": key, "tier": 1, "tree": key}
 	if Upgrades.is_tiered(key):
 		return {"id": Upgrades.catalog_id(key), "tier": Upgrades.tier_of(key), "tree": key}
-	var fit := Kitchen.fit_of(key)
-	if fit in ["counter", "tall"]:
-		if key == "counter":
-			return {"id": "counter", "tier": 1, "tree": key}
-		var bp := node_blueprint(key)
-		bp.tree = key
-		return bp
 	var id := Kitchen.family_of(key)
-	if Kitchen.is_root(key) and not Kitchen.TOP_LINKS.has(key):
+	if Kitchen.is_root(key):
 		return {"id": id, "tier": 1, "tree": key}
-	var out := {"id": id, "tier": 1, "node": key, "up": key, "tree": key}
-	if fit == "top" and Upgrades.root(key) == "counter":
-		out.counter = true
-	return out
+	return {"id": id, "tier": 1, "node": key, "up": key, "tree": key}
 
 
 ## What a blueprint costs: a catalog piece at its tier, or a shop node's full price.
@@ -322,7 +314,7 @@ static func bp_price(bp: Dictionary) -> int:
 	if is_box_node(bp.id):
 		return Upgrades.price(bp.id)
 	if bp.get("up", "") != "":
-		return Kitchen.price_of(bp.up) + (Kitchen.price_of("counter") if bp.get("counter", false) else 0)
+		return Kitchen.price_of(bp.up)
 	if bp.get("base", "") != "":
 		return Kitchen.price_of(bp.base)
 	return price_of(bp.id, int(bp.tier))
@@ -340,7 +332,7 @@ static func bp_blurb(bp: Dictionary) -> String:
 
 ## Where a Kitchen piece sits in the tab, in kitchen order: storage, cooking tools,
 ## drinks, the hood, washing up, cleaning, the desk. Other tabs are one group.
-const KITCHEN_GROUPS := {"counter": 0, "fridge": 0, "shelf": 0, "cabinet": 0, "hood": 3,
+const KITCHEN_GROUPS := {"counter": 0, "shelf": 0, "cabinet": 0, "hood": 3,
 	"bin": 4, "sink": 4, "cups": 4, "tray_stack": 4, "till": 4, "dish_rack": 4, "mop_bucket": 5, "sponge": 5, "robot_dock": 5, "desk": 6}
 
 
@@ -485,8 +477,8 @@ static func search(query := "", category := "", theme := "", level := 0, show_lo
 		if not sold_in(id, theme):
 			continue
 		var node := Kitchen.node_of(id)
-		if node != "" and (not Kitchen.is_root(node) or Kitchen.TOP_LINKS.has(node)):
-			continue   # reached only through its tree (PRD 8.3), or a counter's (a stove)
+		if node != "" and not Kitchen.is_root(node):
+			continue   # reached only through its tree (PRD 8.3)
 		if Treatments.is_laying_tool(id) or (Treatments.is_box(id) and (not Treatments.ON_SALE or not Treatments.is_root(Treatments.key_of(id)))):
 			continue   # a laying tool is listed by the game while its box is stored (PRD 9.5)
 		if is_box_node(id):
@@ -527,7 +519,6 @@ static func search(query := "", category := "", theme := "", level := 0, show_lo
 
 
 ## Every node above `root` in its upgrade tree, the root itself left out, in tree order.
-## Stove lines grown from a counter (Kitchen.TOP_LINKS) are included under the counter.
 static func tree_nodes(root: String) -> Array[String]:
 	var out: Array[String] = []
 	if root == "" or not Upgrades.has_tree(root):

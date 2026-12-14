@@ -29,7 +29,6 @@ var aim := Vector3(0, 0, 1)       # the way the chef is really looking (any of 8
 var _velocity := Vector3.ZERO
 var _held_node: Node3D
 var _held_size := 1.0   # the carried item's pop factor, 0.4 to 1.0
-const HELD_TILT := 25.0   # degrees a carried item tips its top to the front of the chef
 var _held_fit := 1.0    # the carried item's scale (BuildFood.item_fit); dish groups carry their own
 var _body: Peg
 var _stride := 0.0
@@ -305,12 +304,15 @@ func cell() -> Vector2i:
 	return Grid.to_cell(position)
 
 
-## The cell the chef would use right now, chosen by nearness: any station within
-## REACH that has something to do, the closest winning, with a small nudge toward
-## the one the chef faces. A table also counts as near when one of its seated
-## guests is, so walking up to the guest is enough to serve them. With nothing
+## The cell the chef would use right now. While Aim is held, exactly the one of the 8
+## cells around the chef that they face (see `aimed_cell`). Otherwise chosen by nearness:
+## any station within REACH that has something to do, the closest winning, with a small
+## nudge toward the one the chef faces. A table also counts as near when one of its
+## seated guests is, so walking up to the guest is enough to serve them. With nothing
 ## useful in reach, the cell straight ahead.
 func target_cell() -> Vector2i:
+	if aiming:
+		return aimed_cell()
 	var here := cell()
 	var best := here + facing
 	var best_score := -INF
@@ -331,13 +333,32 @@ func target_cell() -> Vector2i:
 			var action: String = game.cooking.prompt_for(st, self)
 			if dist > REACH or action == "":
 				continue
-			var score := -dist + (2.0 if aiming else 0.4) * to.normalized().dot(aim)   # aimed: the one looked at wins
+			var score := -dist + 0.4 * to.normalized().dot(aim)
 			if action.begins_with("Serve"):
 				score += 0.5   # a waiting guest beats a counter to put the plate on
 			if score > best_score:
 				best_score = score
 				best = n
 	return best
+
+
+## The neighbour cell the chef faces, diagonals included: the cell they stand on plus
+## `aim_dir(aim)`, never one further and never by distance, so where in their own cell
+## they stand does not matter. Facing a seated guest's chair points at that guest's
+## table. A piece behind a wall or partition is never aimed at; the cell itself still is.
+func aimed_cell() -> Vector2i:
+	var here := cell()
+	var n := here + aim_dir(aim)
+	if game.seat_taken.has(n):
+		for dx in range(-1, 2):
+			for dy in range(-1, 2):
+				var t := n + Vector2i(dx, dy)
+				var st: Station = game.world.station_at(t, self)
+				if st != null and st.seats.has(n):
+					return t
+	if game.world.station_at(n, self) != null and not game.grid.reach_open(here, n):
+		return here
+	return n
 
 
 ## The grid direction, diagonals included, nearest a look direction: each of the 8 ways
@@ -482,10 +503,11 @@ func move(input: Vector2, delta: float, hold := false) -> void:
 	if floori(_stride / PI) != before and pace > 0.3:
 		game.audio.sfx("step", 0.15)
 	_body.position.y = absf(sin(_stride)) * 0.07 * pace
-	# Lean into a run (or back while reaching up), and tip whatever is carried so its top faces the camera.
+	# Lean into a run (or back while reaching up).
 	var lean := REACH_LEAN if game.card.reaching(self) else 0.3 * pace
 	_body.rotation.x = lerpf(_body.rotation.x, lean, 1.0 - exp(-10.0 * delta))
 	if _held_node:
-		# In the body's own frame, so the item turns with the chef and never swings off the hands.
-		_held_node.basis = Basis(Vector3.RIGHT, deg_to_rad(HELD_TILT)).scaled(Vector3.ONE * _held_size * _held_fit)
+		# In the body's own frame, so the item turns with the chef and never swings off the hands,
+		# but undoing the lean, so whatever is carried stays level and never looks like it will slide off.
+		_held_node.basis = Basis(Vector3.RIGHT, -_body.rotation.x).scaled(Vector3.ONE * _held_size * _held_fit)
 	_body.rotation.y = lerp_angle(_body.rotation.y, atan2(aim.x, aim.z), 1.0 - exp(-18.0 * delta))

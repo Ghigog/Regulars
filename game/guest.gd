@@ -347,19 +347,21 @@ func _set_meal(kind: String, quality: float) -> void:
 	add_child(_meal)
 
 
-## A small folded menu card held up in front of the chest, tilted toward the face.
+## A small folded menu card held up in front of the chest: it rises from the hands and leans
+## away, its print facing the reader, so they read it looking straight ahead.
 func _hold_card() -> void:
 	_free_card()
 	var to_table := (Grid.center(table.cell) - position).normalized()
 	_card = Node3D.new()
-	_card.position = to_table * 0.4 + Vector3(0, 1.05, 0)
+	_card.position = to_table * 0.3 + Vector3(0, 0.8, 0)
 	_card.rotation.y = atan2(to_table.x, to_table.z)
-	_card.rotation.x = -0.5
-	Build.box(_card, Vector3(0, -0.25, 0), Vector3(0.5, 0.5, 0.03), Build.PAPER)
-	Build.box(_card, Vector3(0, -0.25, 0.012), Vector3(0.05, 0.5, 0.03), Build.TRIM)   # the fold
-	for i in 3:   # lines of print on each leaf
-		for side in [-1.0, 1.0]:
-			Build.box(_card, Vector3(side * 0.12, -0.1 - i * 0.13, 0.03), Vector3(0.15, 0.045, 0.01), Build.TRIM)
+	_card.rotation.x = 0.35   # the top tips away from the reader
+	Build.box(_card, Vector3(0, 0.25, 0), Vector3(0.5, 0.5, 0.03), Build.PAPER)
+	Build.box(_card, Vector3(0, 0.25, -0.012), Vector3(0.05, 0.5, 0.03), Build.TRIM)   # the fold
+	for face in [-0.03, 0.03]:   # lines of print on each leaf, inside and out, so it reads from any side
+		for i in 3:
+			for side in [-1.0, 1.0]:
+				Build.box(_card, Vector3(side * 0.12, 0.4 - i * 0.13, face), Vector3(0.15, 0.045, 0.01), Build.TRIM)
 	add_child(_card)
 
 
@@ -576,7 +578,7 @@ func _refresh(delta: float) -> void:
 	# Bored guests slump; guests about to snap lean in; disgust pitches them back.
 	var lean := 0.0
 	if state == "reading":
-		lean = 0.3   # head down over the card
+		lean = 0.0   # upright, eyes ahead on the card
 	elif seated_waiting():
 		lean = -0.2 if mood.disgust_level() >= 2 else (0.14 if p < 0.25 else (0.07 if p < 0.5 else 0.0))
 	elif state == "leaving" and stormed:

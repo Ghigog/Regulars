@@ -27,17 +27,17 @@ func _open_first_night() -> void:
 	autosave()
 
 
-## Night zero's starting goodies (review, item 7): the starting main's stove and fridge,
-## built already, its two boxes stocked, a cup stack beside the plates and a sponge kept on the jar shelf. Only in a new
+## Night zero's starting goodies (review, item 7): the starting main's stove on its
+## counter, its two boxes set down as supply blocks, a cup stack beside the plates and a sponge kept on the jar shelf. Only in a new
 ## kitchen that has none of them yet.
 func _starter_kitchen() -> void:
 	if not game.ledger.history.is_empty() or game.world.find_station("stove") != null:
 		return
 	var fm := GameWorld.fixed_main()
 	if not game.stations.has(Vector2i(0, 2)):
-		game.menu_stock.stock_box(fm.grill, Vector2i(0, 2), false, 1)   # the corner fridge, the chilled kind in it
+		game.menu_stock.stock_box(fm.grill, Vector2i(0, 2), false, 1)   # the chilled kind, in its own cold box
 	if not game.stations.has(Vector2i(0, 3)):
-		game.world.add_station("stove", Vector2i(0, 3), 1, 1)   # a counter grown into a stove
+		game.world.add_station("stove", Vector2i(0, 3), 1, 1)   # a hob on its counter
 	if not game.stations.has(Vector2i(0, 4)):
 		game.menu_stock.stock_box(fm.bread, Vector2i(0, 4), false, 1)
 	if game.world.find_station("cups") == null and not game.stations.has(Vector2i(1, 2)):
@@ -262,11 +262,12 @@ func shop_items(query := "", category := "") -> Array[Dictionary]:
 		var acts := game.card.card_actions()
 		if not game.card.card_keeps_boxes():
 			return acts
+		var crate := game.kitchen.has_crate(game.storing_cell)
 		for box: String in game.kitchen.stock(game.storing_cell):
-			if Kitchen.is_dish(box):
-				continue   # a rack or cup stack lifts with E, not from the card
 			found.append({"id": box, "tier": 1, "stored": true})
 		for bp in Catalog.search(query, "Pantry", Scenery.theme_id, game.ledger.level()):
+			if Kitchen.is_food(bp.id) != crate:
+				continue   # food stacks on a supply block; chemicals go in a counter or shelf
 			if not game.kitchen.stock(game.storing_cell).has(bp.id):
 				found.append(bp)
 		found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:   # what fits first

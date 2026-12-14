@@ -110,8 +110,18 @@ func _draw_cards() -> void:
 		l.outline_modulate = Color(Build.PAPER)
 		l.text = str(t.seats)
 		l.position = Vector3(mid.x, CARD_HEIGHT, mid.z)
+		l.visible = false   # shown by `GameTableCards` only while the paper card is down
 		game.add_child(l)
 		cards.append(l)
+
+
+## The small seat-count label of the table led by `lead_st`, or null.
+func small_card(lead_st: Station) -> Label3D:
+	var n := game.paying.table_number(lead_st)
+	for i in mini(list.size(), cards.size()):
+		if n in list[i].pieces:
+			return cards[i]
+	return null
 
 
 func _run_of(st: Station) -> Dictionary:

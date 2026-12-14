@@ -37,6 +37,19 @@ Win by earning five stars from the critic, then choose to stop (Play again) or k
   then of what stands below (a tool on a counter before the counter). High slots are storage like any other; a cabinet hung over bare
   floor is reached from below or beside it. Floor laid behind a wall, or a door or
   archway through it, is refused while a piece hangs on it alone.
+- **Supply blocks (owner's request, Dec 2026; supersedes the fridge, counter-upgrade and
+  dish-storage parts of the two bullets below and of 8.3).** A food box bought in the shop
+  is set down on a free floor cell as a block of its own (`Kitchen` node "crate", drawn by
+  its boxes: `BuildStations.supply_block`); it keeps itself cold or frozen, so there are no
+  fridges or freezers. A second kind stacks on it (two to a stack, one kind each): E takes
+  the lower kind, Reach (RT) looks up and takes the upper, as the tall fridge did. A block
+  under a hung piece holds one box, and nothing hangs over a stack of two. Lifting a block
+  takes its top box; the last box takes the block with it. Counters, shelves and cabinets
+  keep only chemicals and cleaning tools, never food, and the counter has no tree (two
+  slots). The dish rack and cup stack only stand on the floor. The stove is sold in the
+  shop's Kitchen tab and stands on a counter like any tool; its tree (range, fryer, ...)
+  grows from there, and it has one burner. Old saves: fridges and counter upgrades load as
+  plain counters, and food or dishes kept in them are set out on the nearest free cell.
 - **Storage (PRD 8.4) and lifting a piece.** Ingredients live in storage the player
   builds. At night (owner's review of night zero, which replaced review item 4's card),
   E (or a click) **lifts** a piece: the till off its counter first, a tool off its
@@ -346,7 +359,7 @@ Win by earning five stars from the critic, then choose to stop (Play again) or k
   the touch Reach button) is the high layer: E alone is always what stands below (till, tool, counter,
   bin, sink), Reach+E always what hangs above (wall shelf, cabinet); a second keycap chip
   "Alt + E: Take cheese" shows while something hangs there, and the Reach button on touch only then.
-  Reach and Aim are followed from key events, not polled: a lost key-up (the Mac screenshot shortcut takes Cmd's) is cleared by the next event that says the modifier is up, or by the window losing focus. In service, Esc (B) opens the pause card even with a cup or plate in hand (it stays there); it still cancels a prep minigame or throws away a held bill slip first.
+  Reach and Aim are followed from key events, not polled: a lost key-up (the Mac screenshot shortcut takes Cmd's) is cleared by the next event that says the modifier is up, or by the window losing focus. In service, Esc (or touch Back) opens the pause card even with a cup or plate in hand (it stays there); it still cancels a prep minigame or throws away a held bill slip first. A controller's B never opens it, in service or build; Start does.
   A tall fridge (tall fridge, freezer, glass fridge) has two levels: E takes the lower kind (the
   first box), Reach+E the upper (the second), each putting back or swapping per level; the chip
   and the touch button show only when it holds two kinds, and a third kind on a glass fridge still
@@ -710,8 +723,11 @@ Win by earning five stars from the critic, then choose to stop (Play again) or k
   bill screen, a small paper slip at the top right that leaves the room undimmed (the other chef keeps playing), with a read-only line of the waiting tables by number and party
   size (at the till marked; there is no table to pick, the slip is for the table it is
   handed to), then tonight's menu by course with a count beside each (E or click adds, Backspace, X
-  or right click takes off), then Print. It never shows what the table had: the player
-  remembers, or reads "Orders" on the guest card. The slip is held like a plate; Esc (B)
+  or right click takes off), then Print. The slip itself never shows what the table had;
+  the order column does: once a guest's whole order is served their ticket leaves the open
+  rail and their table's order is kept on the side, below the open tickets, as one card
+  per table ("Table N", Served, the faces of who sat there, then "2 x Burger" per item)
+  until the party leaves (`GamePaying.served_at`). `REGULARS_DEMO=served`. The slip is held like a plate; Esc (B)
   or the bin throws it away, and a slip is thrown away once nobody is waiting to pay. At the
   till a slip goes to the first queued guest whose order it matches, else the front one. At the
   table (or at the till, for the guest queued there) the chef holds E for 1 s

@@ -144,8 +144,9 @@ func test_turned_till_round_trips_and_old_saves_face_as_before():
 
 
 func test_old_cheese_block_box_becomes_the_cheese_box():
+	game.menu_stock.test_kitchen()
 	var data := SaveGame.capture(game)
-	var cells: Array = game.kitchen.cells.keys()
+	var cells: Array = game.kitchen.cells.keys().filter(func(c: Vector2i) -> bool: return game.kitchen.has_crate(c))
 	var a: Vector2i = cells[0]
 	var b: Vector2i = cells[1]
 	data.stock[a] = {"base": ["box_shredded_cheese"], "high": []}
@@ -308,11 +309,28 @@ func test_an_old_save_with_potato_fries_loads_as_fries():
 	assert_eq(other.town.people.size(), game.town.people.size())
 
 
-func test_a_box_on_the_floor_survives_a_save():
-	game.kitchen.put_floor_box(Vector2i(6, 6), "box_patty")
+func test_a_supply_block_survives_a_save():
+	game.menu_stock.stock_box("patty", Vector2i(6, 6))
+	game.world.set_down_box(Vector2i(6, 6), "box_bun")
 	var other = _reload(SaveGame.capture(game))
-	assert_eq(other.kitchen.floor_boxes, {Vector2i(6, 6): "box_patty"})
-	assert_true(other.world.floor_crates.has(Vector2i(6, 6)))
+	assert_eq(other.stations[Vector2i(6, 6)].type, "crate")
+	assert_eq(other.kitchen.stock(Vector2i(6, 6)), ["box_patty", "box_bun"], "both boxes, lower first")
+
+
+func test_an_old_fridge_becomes_a_counter_and_its_box_a_block_of_its_own():
+	game.menu_stock.test_kitchen()
+	var at: Vector2i = game.menu_stock.storage_of("patty").cell
+	var data: Dictionary = SaveGame.capture(game)
+	for p in data.pieces:
+		if p.cell == at:
+			p.type = "counter"
+			p.base = "fridge"
+			p.node = "fridge"
+	var other = _reload(data)
+	assert_eq(other.stations[at].type, "counter", "fridges retire to counters")
+	var block: Station = other.menu_stock.storage_of("patty")
+	assert_not_null(block, "its patty box is set out")
+	assert_eq(block.type, "crate", "as a supply block of its own")
 
 
 # ---------------------------------------------------------------- tools and dishes left out

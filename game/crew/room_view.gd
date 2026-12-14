@@ -41,8 +41,8 @@ func world() -> Dictionary:
 		var kinds := []
 		var boxed := []
 		for b: String in crew.game.kitchen.stock(c):
-			if Kitchen.is_cleaning(b) or Kitchen.is_dish(b):
-				continue   # chemicals: nothing to cook (PRD 9.5); racks and cup stacks, no food
+			if Kitchen.is_cleaning(b):
+				continue   # chemicals: nothing to cook (PRD 9.5)
 			var si := Pantry.station_ingredient(b)
 			(boxed if si.ready else kinds).append(si.id)
 		if not kinds.is_empty() or not boxed.is_empty():
@@ -305,7 +305,7 @@ func _assembly_cell() -> Vector2i:
 ## box is chemicals, never food (PRD 9.5).
 func _box_with(cell: Vector2i, kind: String, ready := false) -> String:
 	for b: String in crew.game.kitchen.stock(cell):
-		if Kitchen.is_cleaning(b) or Kitchen.is_dish(b):
+		if Kitchen.is_cleaning(b):
 			continue
 		var si := Pantry.station_ingredient(b)
 		if si.get("id", "") == kind and bool(si.get("ready", false)) == ready:
@@ -338,8 +338,6 @@ func _free_surface(near: Vector2i, h: Helper, pass_first := false) -> Variant:
 			continue
 		if GamePaying.holds_till(st):
 			continue   # nothing is set down on the till's counter
-		if Kitchen.has_node(st.base) and Kitchen.fit_of(st.base) == "tall":
-			continue   # a tall fridge or freezer has no worktop
 		if crew.game.kitchen.holds_cleaning(st.cell):
 			continue   # no food set down on chemicals (PRD 9.5)
 		if crew._claims.has(st.cell) and crew._claims[st.cell] != h:
@@ -517,14 +515,11 @@ func rack_with_plates() -> Variant:
 	return crew.game.world.dish_home("dish_rack", Vector2i(-1000, -1000), false, true)
 
 
-## Where a vessel's home is at a cell: the standing rack or cup stack there, else the
-## stored one in its storage; null when there is none.
+## Where a vessel's home is at a cell: the rack or cup stack standing there, or null.
 func dish_at(cell: Vector2i, vessel: String) -> Variant:
 	var type := "cups" if vessel == Dish.CUP else "dish_rack"
 	var st: Station = crew.game.world.station_at(cell)
-	if st != null and st.type == type:
-		return st
-	return DishSlot.new(crew.game, type, cell) if crew.game.kitchen.dish_layer(cell, type) != "" else null
+	return st if st != null and st.type == type else null
 
 
 func _nearest(type: String, near: Vector2i, with_room := false) -> Station:

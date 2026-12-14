@@ -12,6 +12,10 @@ func _reach(on: bool) -> void:
 
 ## A counter with a box of buns below and a wall shelf with cheese above it.
 func _stocked_counter() -> void:
+	if game.stations.has(C) and game.stations[C].type != "counter":
+		var old: Station = game.stations[C]
+		game.world._unregister(old)
+		old.free()
 	if not game.stations.has(C):
 		game.world.add_station("counter", C)
 	if not game.highs.has(C):

@@ -239,21 +239,15 @@ func test_a_till_guest_running_out_drags_the_tables_bars_low_and_is_named():
 	assert_string_contains(game.hud.toast.text, game.town.people[at_till.idx].name, "and it is the till guest")
 
 
-func test_one_press_makes_a_counter_the_fridge_a_box_needs():
+func test_a_blocks_card_says_a_box_never_runs_out_and_a_counters_has_no_fridge_offer():
 	_to_build()
 	game.ledger.money = 200
-	var c := _plain_counter()
-	assert_true(game.card.open_storage(c))
-	var price: int = game.card.fridge_offer("box_patty")
-	assert_eq(price, Upgrades.step_price("fridge"))
-	assert_true(game.placing.buy({"id": "box_patty", "tier": 1}))
-	assert_eq(game.stations[c].base, "fridge", "the counter is a fridge now")
-	assert_true(game.kitchen.stock(c).has("box_patty"), "with the box in")
-	assert_eq(game.ledger.money, 200 - price)
-	assert_true(game.card.storing(), "the card stays open")
-	game.session.close_shop()
-	assert_true(game.card.open_storage(_plain_counter()))
+	game.menu_stock.stock_box("lettuce", Vector2i(3, 5))
+	assert_true(game.card.open_storage(Vector2i(3, 5)))
 	assert_string_contains(game.hud.shop_ui._storage_info({"id": "box_bun", "tier": 1}).blurb, "Unlimited tonight", "a box says it never runs out")
+	assert_true(game.placing.buy({"id": "box_patty", "tier": 1}))
+	assert_eq(game.kitchen.stock(Vector2i(3, 5)), ["box_lettuce", "box_patty"], "a chilled kind stacks on any block")
+	assert_eq(game.ledger.money, 200, "taking a box is free")
 	game.session.close_shop()
 
 

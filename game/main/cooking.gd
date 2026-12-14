@@ -143,7 +143,7 @@ func _use_station(st: Station, dry_run := false, ch: Player = null) -> String:
 	if drinks_here:
 		# A drink station fills the cup in hand (PRD: drinks go out in cups).
 		var cup := _cup_in_hand(ch, ing)
-		# A machine stacked on a fridge or shelf: no cup in hand, so the boxes below are the use.
+		# A machine on a counter or shelf: no cup in hand, so the boxes below are the use.
 		if cup == null and _use_storage(st, true, ch)[0] != "":
 			return _finish_use(st, _use_storage(st, dry_run, ch), dry_run, ch)
 		if cup != null:
@@ -425,9 +425,8 @@ func _finish_use(st: Station, r: Array, dry_run: bool, ch: Player) -> String:
 	return act
 
 
-## A rack's plates or a cup stack's cups, standing on its own cell or kept in a slot: one
-## set of rules for both. `home` is the Station or the DishSlot. Returns [action, refusal].
-func _use_dishes(home: Variant, dry_run: bool, ch: Player) -> Array:
+## A rack's plates or a cup stack's cups, standing on its own cell. Returns [action, refusal].
+func _use_dishes(home: Station, dry_run: bool, ch: Player) -> Array:
 	var held := ch.held
 	var q := ch.held_quality
 	var held_ing := Tray.parse(held)
@@ -490,19 +489,8 @@ func _use_dishes(home: Variant, dry_run: bool, ch: Player) -> Array:
 func _use_storage(st: Station, dry_run: bool, ch: Player) -> Array:
 	var stock: Dictionary = game.kitchen.take_stock(st.cell)   # a hung piece keeps its own boxes: Reach takes those
 	var layer: Array = stock.get("high", []) if game.highs.get(st.cell) == st else stock.get("base", [])
-	var boxes := layer.filter(func(b: String) -> bool: return not Kitchen.is_cleaning(b) and not Kitchen.is_dish(b))
-	var r := _use_boxes(st, boxes, dry_run, ch)
-	if r[0] != "" or r[1] != "":
-		return r
-	# A rack or cup stack kept here works as the standing piece does (`use` swings the door).
-	var best := ["", ""]
-	for id: String in layer.filter(func(b: String) -> bool: return Kitchen.is_dish(b)):
-		var rd := _use_dishes(DishSlot.new(game, id, st.cell), dry_run, ch)
-		if rd[0] != "":
-			return rd
-		if best[1] == "":
-			best = rd
-	return best
+	var boxes := layer.filter(func(b: String) -> bool: return not Kitchen.is_cleaning(b))
+	return _use_boxes(st, boxes, dry_run, ch)
 
 
 ## The ingredient boxes in a cell's storage. Returns [action, refusal].
@@ -510,7 +498,7 @@ func _use_boxes(st: Station, boxes: Array, dry_run: bool, ch: Player) -> Array:
 	if boxes.is_empty():
 		return ["", ""]
 	var held := ch.held
-	if game.world.is_tall_at(st.cell):   # a tall piece has two levels: plain use is the lower, Reach the upper
+	if game.world.is_stack_at(st.cell):   # a stack of two supply blocks: plain use is the lower, Reach looks up to the upper
 		var upper: bool = game.card.reaching(ch)
 		if upper and boxes.size() < 2:
 			return ["", ""]
@@ -535,7 +523,7 @@ func _use_boxes(st: Station, boxes: Array, dry_run: bool, ch: Player) -> Array:
 	return ["", ""]
 
 
-## One level of a tall piece (0 lower, 1 upper): empty hands take its kind; holding it puts
+## One level of a stack of supply blocks (0 lower, 1 upper): empty hands take its kind; holding it puts
 ## it back, holding the other level's kind swaps. Returns [action, refusal].
 func _use_level(boxes: Array, level: int, dry_run: bool, ch: Player) -> Array:
 	var mine: String = boxes[level]
@@ -832,7 +820,7 @@ const PRESS_DONE := {"chop": "chopped", "slice": "sliced", "grate": "grated", "s
 ## What a press tool would make of what is held: [job, kind made], or ["", ""]. The
 ## held kind's own job first, where this piece does it; else a kind made from it whose
 ## job this piece does (lemon: lemonade at a juicer). Raw only, except a kind that
-## needs no prep of its own (ice cream comes out of the freezer ready).
+## needs no prep of its own (ice cream comes out of its cold box ready).
 static func press_job(st: Station, held_ing: Dictionary) -> Array:
 	if held_ing.is_empty():
 		return ["", ""]

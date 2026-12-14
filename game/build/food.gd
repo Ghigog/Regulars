@@ -584,8 +584,6 @@ static func dish(d: Dish, items: Array = []) -> Node3D:
 	return n
 
 
-## How far carried dishes are tipped to the camera over the 25 degree held tilt, in degrees.
-const CARRY_TIP := 14.0
 ## Carried dishes: two in the hands sit one over each mitten (the carry hands are 0.34 apart,
 ## see Peg `_hand_target`). On a tray the dishes are a plate and a hair apart, across (TRAY_GAP)
 ## and front to back (TRAY_ROW), and the board is grown 0.1 round the four of them.
@@ -595,8 +593,8 @@ const TRAY_ROW := TRAY_GAP
 const TRAY_BOARD := Vector2(TRAY_GAP + PLATE_WIDTH + 0.1, TRAY_ROW + PLATE_WIDTH + 0.1)
 
 
-## Several dishes carried: side by side in the hands, slightly overlapped, tipped toward the
-## camera and low in front of the chef so the face stays clear; or on a tray (`on_tray`) two by two.
+## Several dishes carried: side by side in the hands, level and low in front of the chef so
+## the face stays clear; or on a tray (`on_tray`) two by two.
 static func carried(dishes: Array, on_tray: bool) -> Node3D:
 	var n := Node3D.new()
 	var h := (TRAY_GAP if on_tray else CARRY_GAP) / 2.0
@@ -606,11 +604,10 @@ static func carried(dishes: Array, on_tray: bool) -> Node3D:
 		_tray_board(n, TRAY_BOARD)
 		for s in spots.size():
 			spots[s] += Vector3(0, 0.035, TRAY_ROW / 2.0)
-	var tip := Basis(Vector3.RIGHT, deg_to_rad(0.0 if on_tray else CARRY_TIP))
 	for i in dishes.size():
 		var d := dish(dishes[i])
 		d.position = spots[mini(i, spots.size() - 1)]
-		d.basis = tip.scaled(Vector3.ONE * ITEM_SCALE)
+		d.scale = Vector3.ONE * ITEM_SCALE   # level, like everything carried
 		n.add_child(d)
 	return n
 
@@ -730,22 +727,21 @@ static func item(kind: String, quality := 1.0, look := "", marinated := false) -
 			Build.cyl(n, Vector3(0, 0.012, 0), 0.057, 0.025, "#8a5a3a")   # a last drop in the bottom
 			Build.box(n, Vector3(0.025, 0.25, 0), Vector3(0.016, 0.16, 0.016), Build.PAPER).rotation.z = 0.35
 		"tool:mop", "tool:sponge_mop", "tool:flat_mop", "tool:wringer_mop", "tool:scrubber", "tool:cleaner_mop", "tool:strong_mop":
-			# Held out at the side, head on the floor, the pole leaning out (PRD 9.4). Held
-			# items are tipped 25 degrees to the front (Player.HELD_TILT); a pole stands back
-			# up so it reads at full length, leaning out a little. The scrubber is pushed.
+			# Held out at the side, head on the floor, the pole leaning out a little so it
+			# reads at full length (PRD 9.4). The scrubber is pushed.
 			var m := BuildClean.mop(n, quality, kind.trim_prefix("tool:"))
 			wear_at = m
 			wear_pos = Vector3(0, 0.1, 0.2) if kind == "tool:scrubber" else Vector3(0, 0.06, 0.12 if kind == "tool:flat_mop" else 0.1)   # on the head
-			m.basis = Basis(Vector3.RIGHT, deg_to_rad(-Player.HELD_TILT)) * Basis(Vector3(0, 0, 1), -0.2)
-			m.position = Vector3(0.45, -0.55, 0.1)
+			m.basis = Basis(Vector3(0, 0, 1), -0.2)
+			m.position = Vector3(0.45, -0.54, -0.14)
 			if kind == "tool:scrubber":
-				m.position = Vector3(0.5, -0.55, 0.35)
+				m.position = Vector3(0.5, -0.65, 0.08)
 		"tool:sponge", "tool:scourer", "tool:grease_scraper", "tool:spill_kit":
 			wear_at = BuildClean.hand_tool(n, kind.trim_prefix("tool:"), quality);   # fitted by its holder, like any item
 			wear_pos = Vector3(0, float(HAND_TOOL_TOP.get(kind.trim_prefix("tool:"), 0.14)) + 0.05, 0.0)   # on top of the tool
 		"bill":  # a printed bill (PRD 11): a paper slip held up, inked lines, a coral total
 			var slip := Node3D.new()
-			slip.rotation.x = -1.0   # tipped up to the camera, so it reads as paper
+			slip.rotation.x = -0.56   # held up to the camera, so it reads as paper
 			n.add_child(slip)
 			Build._add(slip, Build.bevel_mesh(Vector3(0.26, 0.012, 0.36), 0.004), Vector3(0, 0.12, 0), Color(Build.PAPER), 0.0)
 			for k in 4:

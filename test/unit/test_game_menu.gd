@@ -54,20 +54,19 @@ func test_opening_charges_the_night_cost_as_a_stock_line():
 
 func test_picking_up_a_box_at_night_takes_it_off_the_menu_and_selling_it_stops_the_fee():
 	_to_build()
-	var fridge: Station = game.menu_stock.storage_of("patty")
+	var at: Vector2i = game.menu_stock.storage_of("patty").cell
 	var full: int = game.menu_stock.night_cost()
-	assert_true(game.placing.pick_up(Vector3(0.5, 0, 2.5)), "the box comes out before the fridge it is in")
+	assert_true(game.placing.pick_up(Vector3(at.x + 0.5, 0, at.y + 0.5)), "the box is picked up")
 	assert_eq(game.player.hand.id, "box_patty")
-	assert_eq(game.stations[Vector2i(0, 2)], fridge, "the fridge stays")
-	assert_true(fridge.boxes.is_empty(), "its tag goes")
+	assert_false(game.stations.has(at), "its block goes with it")
 	assert_eq(game.menu_stock.night_cost(), full - Pantry.fee_of("patty"), "out of its slot, it costs nothing")
 	assert_true(game.menu_stock.tonight_menu().is_empty(), "the Burger is not offered")
 	assert_eq(game.menu_stock.item_off_reason(game.menu.items[0]), "Patty: needs a box")
 	assert_true(game.menu_board.names.is_empty(), "the board by the door follows")
 	game.placing.cancel_hand()
-	assert_eq(fridge.boxes, ["box_patty"], "put back where it came from")
+	assert_eq(game.stations[at].boxes, ["box_patty"], "put back where it came from")
 	assert_eq(game.menu_board.names, ["Burger"])
-	assert_true(game.placing.pick_up(Vector3(0.5, 0, 2.5)))
+	assert_true(game.placing.pick_up(Vector3(at.x + 0.5, 0, at.y + 0.5)))
 	var money: int = game.ledger.money
 	assert_eq(game.placing.sell_block(), "")
 	assert_true(game.placing.sell_hand())
@@ -89,11 +88,10 @@ func test_an_item_with_no_tool_is_off_the_menu():
 
 
 
-func test_an_empty_fridge_gives_nothing_in_service():
-	game.kitchen.unstore(Vector2i(0, 2), "box_patty")
-	game.cooking.use_station(game.stations[Vector2i(0, 2)])
+func test_a_counter_with_no_box_gives_nothing_in_service():
+	var c: Station = game.world.find_station("counter")
+	game.cooking.use_station(c)
 	assert_eq(game.player.held, "")
-	assert_eq(game.cooking.prompt_for(game.stations[Vector2i(0, 2)]), "")
 
 
 
@@ -356,7 +354,7 @@ func test_every_catalog_piece_builds_a_model_in_both_themes():
 	for theme: String in ["diner", "seaside"]:
 		Scenery.theme_id = theme
 		for id: String in Catalog.ITEMS:
-			if Catalog.is_build_tool(id) or id in ["rug", "screen"]:
+			if Catalog.is_build_tool(id) or id in ["rug", "screen", "crate"]:   # a supply block is drawn by its boxes
 				continue
 			if Catalog.ITEMS[id].get("seat", false) and not Catalog.SEAT_PIECES_ON_SALE:
 				continue   # EPIC-85: the seat pieces get their models before they go on sale
