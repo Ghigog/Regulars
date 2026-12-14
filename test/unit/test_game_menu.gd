@@ -81,7 +81,7 @@ func test_an_item_with_no_tool_is_off_the_menu():
 		var st: Station = game.stations[c]
 		game.world._unregister(st)
 		st.queue_free()
-	assert_eq(Menu.off_reason(game.menu.items[0], game.menu_stock.kitchen_stock(), game.menu_stock.kitchen_tools()), "No grill")
+	assert_eq(Menu.off_reason(game.menu.items[0], game.menu_stock.kitchen_stock(), game.menu_stock.kitchen_tools()), "Requires a grill")
 	assert_true(game.menu_stock.tonight_menu().is_empty())
 	var g: Guest = game.seating.spawn_guest(0)
 	assert_true(game.serving.order_for(g).main.is_empty(), "nothing is offered")
@@ -450,3 +450,33 @@ func test_a_drinks_picture_fits_the_frame_and_a_mains_is_unchanged():
 		tray = ms._view.spin.get_child(ms._view.spin.get_child_count() - 1)
 		assert_lte(MenuScreen._height_of(tray) * tray.scale.x, MenuScreen.VIEW_HEIGHT * 0.8 + 0.001, "%s stands inside the view's height" % it.name)
 		assert_lte(tray.scale.x, main_k + 0.001)
+
+
+
+func test_fries_are_greyed_until_the_kitchen_can_cut_the_potatoes():
+	# The test kitchen's stoves fry, but nothing in it chops: potatoes in, no board.
+	_to_build()
+	game.menu_stock.stock_box("potato", Vector2i(1, 6))
+	assert_eq(game.menu_stock.kind_block("potato"), "Requires a chopping board")
+	assert_eq(game.menu_stock.kind_block("fries"), "Requires a chopping board", "fries start with a cut potato")
+	assert_eq(game.menu_stock.kind_block(GameWorld.fixed_main().grill), "", "the stoves grill")
+	game.menu.add("side", ["fries"], "Fries")
+	assert_eq(game.menu_stock.item_off_reason(game.menu.items[1]), "Requires a chopping board")
+	assert_false(game.menu_stock.tonight_menu().has(game.menu.items[1]), "not offered tonight")
+	game.menu.remove(int(game.menu.items[1].id))
+	game.menu_stock.open_menu()
+	var ms: MenuScreen = game.hud.menu
+	ms.new_item("side")
+	assert_true(ms.select("add:fries"), "the fries still show among the kitchen's kinds")
+	game.coop.act(0, "use")
+	assert_true(ms.editing().ingredients.is_empty(), "but they cannot go in")
+	assert_eq(ms._refused, "Fries: requires a chopping board", "said under the chips, for keys and pads")
+	var chip: Button = ms._targets[ms._sel]
+	assert_eq(chip.tooltip_text, "Requires a chopping board", "and on hover")
+	assert_almost_eq(chip.modulate.a, 0.45, 0.01, "greyed")
+	game.world.add_station("slicer", Vector2i(1, 5), 1, 1)   # a slicer chops too
+	assert_eq(game.menu_stock.kind_block("fries"), "")
+	ms.render()
+	assert_true(ms.select("add:fries"))
+	game.coop.act(0, "use")
+	assert_eq(ms.editing().ingredients, ["fries"])

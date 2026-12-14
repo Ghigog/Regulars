@@ -412,14 +412,31 @@ func test_night_cost_sums_stocked_fees():
 func test_item_off_menu_without_stock_or_tool():
 	var item := {"ingredients": ["bun", "patty"], "off": false}
 	assert_eq(Menu.off_reason(item, _stations(["bun", "patty"]), ["grill"]), "")
-	assert_eq(Menu.off_reason(item, _stations(["bun", "patty"]), []), "No grill")
+	assert_eq(Menu.off_reason(item, _stations(["bun", "patty"]), []), "Requires a grill")
 	assert_eq(Menu.off_reason(item, _stations(["bun"]), ["grill"]), "No patty")
 	assert_eq(Menu.off_reason(item, _stations(["bun", "patty"], [], ["patty"]), ["grill"]), "Patty not stocked")
 	var salad := {"ingredients": ["lettuce"], "off": false}
-	assert_eq(Menu.off_reason(salad, _stations(["lettuce"]), []), "No chopping board")
+	assert_eq(Menu.off_reason(salad, _stations(["lettuce"]), []), "Requires a chopping board")
 	assert_eq(Menu.off_reason(salad, _stations(["lettuce"], ["lettuce"]), []), "", "ready-made needs no tool")
 	item.off = true
 	assert_eq(Menu.off_reason(item, _stations(["bun", "patty"]), ["grill"]), "Off tonight")
+
+
+
+func test_a_kind_made_from_another_needs_every_tool_on_the_way():
+	# Fries: the potato is chopped (a board, or a slicer standing in), then fried.
+	assert_eq(Menu.tools_for("fries"), ["chop", "fry"] as Array[String])
+	assert_eq(Menu.missing_tool("fries", ["fry"]), "chop", "a fryer alone cannot cut the potatoes")
+	assert_eq(Menu.missing_tool("fries", ["chop"]), "fry")
+	assert_eq(Menu.missing_tool("fries", ["chop", "fry"]), "")
+	assert_eq(Menu.missing_tool("lemonade", ["juice"]), "", "a press takes its source straight from the box")
+	assert_eq(Menu.missing_tool("bun", []), "", "no step, no tool")
+	var fries := {"ingredients": ["fries"], "off": false}
+	var st := [{"ingredient": "potato", "ready": false, "stocked": true},
+		{"ingredient": "fries", "ready": false, "stocked": true, "derived": true}]
+	assert_eq(Menu.off_reason(fries, st, ["fry"]), "Requires a chopping board")
+	assert_eq(Menu.off_reason(fries, st, ["chop"]), "Requires a fryer")
+	assert_eq(Menu.off_reason(fries, st, ["chop", "fry"]), "")
 
 
 

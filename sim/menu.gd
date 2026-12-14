@@ -154,7 +154,7 @@ static func night_cost(stations: Array) -> int:
 	return total
 
 
-## Why an item cannot be made tonight ("No fryer", "Onion not stocked"), or "".
+## Why an item cannot be made tonight ("Requires a fryer", "Onion not stocked"), or "".
 ## `tools` lists the tools in the room ("grill", "fry", ...).
 static func off_reason(item: Dictionary, stations: Array, tools: Array) -> String:
 	if item.get("off", false):
@@ -175,10 +175,38 @@ static func off_reason(item: Dictionary, stations: Array, tools: Array) -> Strin
 			return "No %s" % Pantry.name_of(ing).to_lower()
 		if not raw and not ready:
 			return "%s not stocked" % Pantry.name_of(ing)
-		var tool := Pantry.tool_of(ing)
-		if not ready and Pantry.TOOL_STATION.has(tool) and not tools.has(tool):
-			return "No %s" % Pantry.TOOL_NAMES[tool]
+		var lack := missing_tool(ing, tools, ready)
+		if lack != "":
+			return requires(lack)
 	return ""
+
+
+## The tools a kind takes on its way to a tray, source first: fries need the potato
+## chopped, then fried (see `HelperWork.two_step`). A Prepared box (`ready`) has had its
+## cold prep done, so it needs none.
+static func tools_for(ing: String, ready := false) -> Array[String]:
+	var out: Array[String] = []
+	if ready or not Pantry.has(ing):
+		return out
+	if HelperWork.two_step(ing):
+		out.append(Pantry.tool_of(Pantry.source_of(ing)))
+	if Pantry.needs_prep(ing):
+		out.append(Pantry.tool_of(ing))
+	return out
+
+
+## The first tool a kind takes that the room lacks ("chop", "fry"), or "".
+## `tools` lists the tools in the room, stand-ins counted (a slicer chops).
+static func missing_tool(ing: String, tools: Array, ready := false) -> String:
+	for t: String in tools_for(ing, ready):
+		if not tools.has(t):
+			return t
+	return ""
+
+
+## What a missing tool is called where the menu greys a dish: "Requires a fryer".
+static func requires(tool: String) -> String:
+	return "Requires a %s" % Pantry.TOOL_NAMES.get(tool, tool)
 
 
 ## The items that can be offered tonight.

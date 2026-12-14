@@ -95,6 +95,21 @@ func item_off_reason(it: Dictionary) -> String:
 	return why
 
 
+## Why a kind the kitchen stocks cannot go on a menu item: the tool it takes that the
+## room lacks ("Requires a slicer"), or "". A Prepared box needs no tool for its prep.
+func kind_block(ing: String) -> String:
+	var ready := false
+	var any := false
+	for s: Dictionary in kitchen_stock():
+		if s.ingredient == ing:
+			any = true
+			ready = ready or s.ready
+	if not any:
+		return ""
+	var lack := Menu.missing_tool(ing, kitchen_tools(), ready)
+	return Menu.requires(lack) if lack != "" else ""
+
+
 ## Puts a box of an ingredient in the room for tests and demos: a supply block of its own
 ## at `cell`, or stacked on the one there. Returns the block, or null.
 func stock_box(kind: String, cell: Vector2i, ready := false, facing := 0, marinated := false) -> Station:

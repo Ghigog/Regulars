@@ -260,6 +260,8 @@ func _demo_menu(demo: String) -> void:
 	game.menu_stock.stock_box("cheese", Vector2i(1, 6), true)
 	game.menu_stock.stock_box("potato", Vector2i(2, 6))
 	game.world.add_station("fryer", Vector2i(3, 6))
+	if demo != "menu_tool":
+		game.world.add_station("board", Vector2i(4, 6))   # cuts the potatoes for the fries
 	game.world.add_station("fountain", Vector2i(1, 2))
 	var cheese := game.menu.add("main", ["bun", "patty", "cheese"], "Cheeseburger", "dear")
 	game.menu.add("main", ["bun", "patty", "cheese", "patty", "cheese"], "Double Stack", "dear")
@@ -280,6 +282,10 @@ func _demo_menu(demo: String) -> void:
 		game.hud.menu.start_naming()
 	elif demo == "menu_drink":
 		game.hud.menu.open_item(soda)
+	elif demo == "menu_tool":   # no board: the fries chip greyed, pressed, and the reason under the chips
+		game.hud.menu.new_item("side")
+		game.hud.menu.select("add:fries")
+		game.hud.menu.press()
 
 
 ## PRD 11's demos. pay_call: a table ready to pay calling the chef in sight, a second
