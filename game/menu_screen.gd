@@ -28,6 +28,7 @@ var _edit := {}          # the item open on its page (a menu item, or a draft wi
 var _named := false      # the item has a name of the player's, so it no longer follows its ingredients
 var _naming := ""        # "", "type" (keys and touch: the name field) or "grid" (pad: the letter grid)
 var _name_text := ""     # the letter grid's name so far
+var _refused := ""       # why the last chip pressed could not go in ("Fries: requires a chopping board")
 var _targets: Array[Control] = []
 var _sel := 0
 var _sel_key := ""
@@ -133,6 +134,7 @@ func _list() -> void:
 			_label(row, 24, "$%d" % Menu.price_of(it, _mult()))
 			if why != "":
 				row.modulate.a = 0.45
+				b.tooltip_text = why
 				var note := _label(box, 18, why)
 				note.add_theme_color_override("font_color", Hud.CORAL.darkened(0.25))
 		if items.is_empty():
@@ -231,7 +233,14 @@ func _page() -> void:
 	for ing in _chips(it):
 		any = true
 		var on: bool = it.ingredients.has(ing)
+		var block: String = game.menu_stock.kind_block(ing)
 		var b := _paper_button(flow, "add:" + ing, _toggle.bind(ing), "" if on else "+ " + Pantry.name_of(ing), 20)
+		if block != "":
+			# Stocked, but the room lacks a tool on its way to a plate (fries with no
+			# board to cut the potatoes): greyed, and hovering says which tool.
+			b.tooltip_text = block
+			if not on:
+				b.modulate.a = 0.45
 		if on:
 			var inner := HBoxContainer.new()
 			inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -245,6 +254,10 @@ func _page() -> void:
 			b.disabled = true
 			b.modulate.a = 0.45
 			_targets.erase(b)
+	if _refused != "":
+		var why_not := _label(right, 18, _refused)
+		why_not.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		why_not.add_theme_color_override("font_color", Hud.CORAL.darkened(0.25))
 	if not any:
 		var none := _label(right, 20, "No %s in the kitchen yet: buy %s in the shop." % (["drinks", "a soda fountain or a wine barrel"] if it.course == "drink" else ["food", "a box: press E on a counter"]))
 		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -487,6 +500,7 @@ func kitchen_ingredients() -> Array[String]:
 
 
 func _open(it: Dictionary) -> void:
+	_refused = ""
 	_edit = it
 	_named = it.name != Menu.default_name(it.ingredients)
 	_naming = ""
@@ -497,6 +511,7 @@ func _open(it: Dictionary) -> void:
 
 ## A new item: a draft until its first ingredient goes in.
 func _new(course: String) -> void:
+	_refused = ""
 	_edit = {"id": -1, "name": "", "course": course, "ingredients": [], "price_level": "fair", "off": false}
 	_named = false
 	_naming = ""
@@ -544,6 +559,13 @@ func _toggle(ing: String) -> void:
 	var ings := Menu.toggled(_edit.ingredients, ing)
 	if not ings.is_empty() and Menu.refusal(_edit.course, ings) != "":
 		game.audio.sfx("fail")
+		return
+	_refused = "" if was else game.menu_stock.kind_block(ing)
+	if _refused != "":
+		_refused = "%s: %s" % [Pantry.name_of(ing), _refused.to_lower()]
+		game.audio.sfx("fail")
+		render()   # keys and pads have no hover: the reason shows under the chips
+		select("add:" + ing)
 		return
 	game.audio.sfx("putdown" if was else "pickup")
 	_set_ingredients(ings)
