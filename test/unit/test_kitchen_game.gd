@@ -368,8 +368,16 @@ func test_a_hob_fries_in_its_own_pan_and_never_becomes_a_fryer():
 	assert_eq(stove._item_node.position.x, Build.PAN.x, "the fries sit in the pan")
 	assert_eq(stove._item_node.position.z, Build.PAN.z)
 	assert_eq(game.cooking.use_station(stove), "Take off the heat")
+	assert_eq(game.player.held, "", "fried food drains first, as from a fryer")
+	assert_true(stove.on_rack())
+	assert_false(stove.is_cooking(), "draining is not cooking")
+	assert_eq(stove.widget.kind, "rack", "the fryer's drain gauge, not the dial")
+	assert_eq(game.cooking.use_station(stove, true), "Still draining")
+	for i in int((Prep.FRY_REST + 0.2) / 0.1):
+		game.step(0.1)
+	assert_eq(game.cooking.use_station(stove), "Pick up")
 	assert_eq(game.player.held, "prep:fries")
-	assert_eq(game.player.held_quality, Prep.GOOD, "good fries straight away")
+	assert_eq(game.player.held_quality, Prep.GOOD, "good fries")
 	assert_eq(stove.heat, "", "an empty hob is a hob again")
 	assert_eq(stove.mode(), "stove")
 

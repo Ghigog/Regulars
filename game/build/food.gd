@@ -258,10 +258,9 @@ static func ingredient(n: Node3D, id: String, state: String, look := "", y := 0.
 			if state == "raw":   # pale sticks, as in the basket
 				for k in 6:
 					Build.box(n, Vector3(-0.06 + (k % 3) * 0.06, y + 0.015 + (k / 3) * 0.03, -0.03 + (k % 2) * 0.04), Vector3(0.17, 0.026, 0.026), col, 0.0, Build.R_GLOSS).rotation.y = 0.3 + k * 0.5
-			else:
-				Build._add(n, Build.lathe_mesh([[0.0, 0.0], [0.05, 0.0], [0.09, 0.14], [0.0, 0.14]], 12), Vector3(0, y, 0), Color(Build.CORAL), 0.0)
-				for k in 6:
-					Build.box(n, Vector3(-0.05 + (k % 3) * 0.05, y + 0.15, -0.02 + (k / 3) * 0.04), Vector3(0.025, 0.12, 0.025), col, 0.0, Build.R_GLOSS).rotation.z = 0.2 * (k % 3 - 1)
+			else:   # cooked and loose (off the hob, in hand, on a worktop): a scattered golden heap; the carton comes with the plate
+				for k in 8:
+					Build.box(n, Vector3(-0.07 + (k % 4) * 0.045, y + 0.015 + (k / 4) * 0.028, -0.04 + (k % 3) * 0.035), Vector3(0.15, 0.026, 0.026), col, 0.0, Build.R_GLOSS).rotation.y = 0.2 + k * 0.7
 		"cob":
 			Build.cyl(n, Vector3(0, y + 0.05, 0), 0.05, 0.24, col, 0.0, Build.R_GLOSS).rotation.z = PI / 2
 			if state == "prep" and id == "steamed_corn":   # a melting pat of butter
@@ -482,10 +481,11 @@ static func _layer(n: Node3D, id: String, y: float, first: bool, last: bool, coa
 		"cob":
 			Build.cyl(n, Vector3(0, y + 0.045, 0), 0.045, 0.22, col, 0.0, Build.R_GLOSS).rotation.z = PI / 2
 			return 0.09
-		"sticks":
-			for k in 7:
-				Build.box(n, Vector3(-0.08 + (k % 4) * 0.05, y + 0.015 + (k / 4) * 0.025, -0.03 + (k % 3) * 0.03), Vector3(0.12, 0.025, 0.025), col, 0.0, Build.R_GLOSS).rotation.y = k * 0.7
-			return 0.05
+		"sticks":   # plated fries stand in a little coral carton
+			Build._add(n, Build.lathe_mesh([[0.0, 0.0], [0.05, 0.0], [0.09, 0.14], [0.0, 0.14]], 12), Vector3(0, y, 0), Color(Build.CORAL), 0.0)
+			for k in 6:
+				Build.box(n, Vector3(-0.05 + (k % 3) * 0.05, y + 0.15, -0.02 + (k / 3) * 0.04), Vector3(0.025, 0.12, 0.025), col, 0.0, Build.R_GLOSS).rotation.z = 0.2 * (k % 3 - 1)
+			return 0.15
 		"spud":
 			for k in 7:
 				Build.box(n, Vector3(-0.08 + (k % 4) * 0.05, y + 0.015 + (k / 4) * 0.025, -0.03 + (k % 3) * 0.03), Vector3(0.12, 0.025, 0.025), col, 0.0, Build.R_GLOSS).rotation.y = k * 0.7

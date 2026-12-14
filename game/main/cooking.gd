@@ -197,6 +197,15 @@ func _use_station(st: Station, dry_run := false, ch: Player = null) -> String:
 					ch.set_held("")
 			elif held == "" and st.heat == "boil" and st.item.begins_with("raw"):
 				why = "Still boiling"
+			elif held == "" and st.on_rack():
+				# Fried in the hob's pan, it drains like a fryer's before it can be taken.
+				if st.draining():
+					why = "Still draining"
+				else:
+					act = "Pick up"
+					if not dry_run:
+						ch.set_held(st.item, st.quality, [], false, st.marinated)
+						st.set_item("")
 			elif held == "" and st.item != "":
 				act = "Take out" if st.heat == "boil" else "Take off the heat"
 				if not dry_run:
@@ -209,8 +218,11 @@ func _use_station(st: Station, dry_run := false, ch: Player = null) -> String:
 					else:
 						var done_job := "fry" if st.heat == "fry" else "grill"
 						var res: Dictionary = (Prep.fry if done_job == "fry" else Prep.grill).call(st.cook, st.q(done_job))
-						ch.set_held(Tray.kind(res.state, p.id), res.quality, [], false, marinated)
-						st.set_item("")
+						if done_job == "fry" and res.state == "prep":
+							st.lift_to_rack(Tray.kind("prep", p.id), res.quality, res.result)   # the fry minigame: drain first
+						else:
+							ch.set_held(Tray.kind(res.state, p.id), res.quality, [], false, marinated)
+							st.set_item("")
 						game.prep_games._prep_done(game.chefs.find(ch), st, done_job, res.result, marinated)
 			elif not held_ing.is_empty() and st.item == "":
 				why = "%s doesn't go on the hob" % Pantry.name_of(held_ing.id)
