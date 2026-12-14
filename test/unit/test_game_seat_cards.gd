@@ -80,3 +80,22 @@ func test_cards_follow_a_split_table():
 	r.b.queue_free()
 	game.table_cards.tick()
 	assert_eq(_text(r.a), "2")
+
+
+func test_small_numeral_shows_only_while_the_card_is_down():
+	var r := _room()
+	var small: Label3D = game.tables.small_card(r.lone)
+	assert_not_null(small)
+	assert_eq(small.text, "2")
+	assert_false(small.visible, "hidden while the paper card stands")
+	game.seat_taken[r.lone.seats[0]] = autofree(Guest.new())
+	game.table_cards.tick()
+	var card: Node3D = game.table_cards.card_of(r.lone)
+	card.visible = false   # the fold finished
+	game.table_cards.tick()
+	assert_true(small.visible, "shown once the group sits and the card is down")
+	assert_false(game.tables.small_card(r.a).visible, "the free table keeps its paper card only")
+	game.seat_taken.clear()
+	game.table_cards.tick()
+	assert_true(card.visible)
+	assert_false(small.visible, "hidden again the moment the card pops back up")

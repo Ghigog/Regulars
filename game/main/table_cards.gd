@@ -3,7 +3,8 @@ extends RefCounted
 ## The seat-count card on every free table (EPIC 28): one paper tent card at the centre of
 ## each table (the middle of its tiles) showing how many chairs it seats. Shown in the
 ## build phase and on free tables in service; it folds flat when a group sits and pops back
-## up with a squash once the table is free and clear (no plates left on any tile).
+## up with a squash once the table is free and clear (no plates left on any tile). The small
+## numeral `GameTables` keeps over each table stands in for it while it is down: one at a time.
 
 const FOLD_TIME := 0.15
 const TOP := 0.8   # tabletop height the card stands on
@@ -187,6 +188,9 @@ func tick() -> void:
 		(c.node as Node3D).position = centre(lead)
 		if want != c.shown:
 			_set_shown(c, want)
+		var small := game.tables.small_card(lead)
+		if small != null:
+			small.visible = not (c.node as Node3D).visible and not covered.has(lead)
 	_started = _started or not leads.is_empty()
 
 
